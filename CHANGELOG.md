@@ -5,6 +5,12 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.1] - Unreleased
+
+### Fixed
+
+- **Privacy Filter (optional):** a value it finds is hidden to its last letter. Before, the last piece was handled as a separate value, so the end of a name or the last digit of a number could stay visible (#15).
+
 ## [1.13.0] - 2026-12-30
 
 Documents that still show something private after redaction: 9.2% on generated, held-back documents, from 56.5% before this work, and 2.7% on
