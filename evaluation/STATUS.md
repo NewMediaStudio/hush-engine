@@ -47,6 +47,17 @@ What is left on test is names (90% fully hidden).
 `tests/test_robustness.py` also scans in four threads. Apple's name finder shared one text between threads: a segmentation fault without the lock in `nlp/nltagger_engine.py`.
 `data/popular_names/world_names.json` comes from `tools/world_names.py`. It leaves out US and UK names, because golden-synthetic was made with those.
 
+## The long-running benchmark
+`tests/benchmark_accuracy.py` has 485 recorded runs since February 2026 in `tests/benchmark_history`. The runs below are in `benchmark_history_archive_2026-12-30_1.13.0.json`. The released engine scored the same today as in April, so past runs compare directly. They ran in a copy of the repository, so `benchmark_history.json` is unchanged.
+
+| F1 (recall / precision) | Released | 1.13.0 | 1.13.0 + Letopis |
+|---|---|---|---|
+| `--golden` | 99.7 (99.7 / 99.6) | 99.8 (100.0 / 99.6) | 99.8 (100.0 / 99.6) |
+| `--samples 1000 --datasets kaggle_golden_1000.json` | 93.2 (92.0 / 94.4) | 95.0 (97.0 / 93.2) | 95.2 (97.2 / 93.2) |
+
+Most wrong names on the essays are real names the answer key leaves out, or phrases such as "Design Thinking" and "Mind Mapping". The benchmark has no lower-case text, so it hardly shows what Letopis adds. Letopis made the essay run 41% slower.
+The PDF mode does not run: `tests/data/training/benchmark_template.html` is missing and was never in git.
+
 ## Training
 `tools/train_lgbm_ner.py` split single words at random after making noisy copies, and chose the threshold on the data it then reported. Now a name, with all its copies, stays on one side of a 70/10/10/10 split (train, early stopping, threshold, test). The metadata records options, seed, commit, input file hashes and results, and the engine uses the saved threshold.
 The 0.99 it reports on its own generated sentences says little: they come from the same templates. Decide with `python -m evaluation --models DIR --compare ...`.
