@@ -108,7 +108,7 @@ class VisionQRDetector:
 
         if not success:
             sys.stderr.write(f"[QRDetector] Vision QR detection failed: {error}\n")
-            return []
+            raise RuntimeError("QR codes could not be checked on this image")
 
         results = request.results()
         if not results:

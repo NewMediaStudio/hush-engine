@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SUPPORTED = ["3.10", "3.11", "3.12"]
 # Apple's text recognition fails when many processes use it at once, so these files run one at a time
-ONE_AT_A_TIME = ["test_boxes_cover_text", "test_image_pipeline", "test_no_network", "test_photos", "test_presets",
+ONE_AT_A_TIME = ["test_temp_files", "test_boxes_cover_text", "test_image_pipeline", "test_no_network", "test_photos", "test_presets",
                  "test_robustness", "test_vision_ocr"]
 # tests/benchmark_accuracy.py: lowest recall and precision, a little under 1.13.0
 BENCHMARK = {"golden set": (["--golden"], "golden_test_set.json", 99.5, 99.0),
@@ -205,6 +205,8 @@ def main():
             scanned = re.search(r"^SCANNED (.*)", text, re.M)
             add("Sample files, network blocked", bool(scanned) and not problems,
                 f"{scanned[1]} hidden, saved and read again" + (f". Known: {'; '.join(allowed)}" if allowed else "") + (f": {'; '.join(problems[:8])}" if problems else "") if scanned else text.strip()[-300:])
+            left = [p.name for p in (home / ".hush/tmp").rglob("*")]
+            add("Nothing left behind", bool(scanned) and not left, f"{len(left)} files or folders left in ~/.hush/tmp after the scan")
             speed = re.search(r"^SPEED (\d+) characters of prose ([\d.]+) s", text, re.M)
             add("Speed", bool(speed) and float(speed[2]) < 15, f"{speed[1]} characters in {speed[2]} s (limit 15)" if speed else "no result")
 

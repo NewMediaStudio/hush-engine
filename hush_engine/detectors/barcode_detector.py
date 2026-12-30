@@ -160,7 +160,7 @@ class VisionBarcodeDetector:
 
         if not success:
             sys.stderr.write(f"[BarcodeDetector] Vision barcode detection failed: {error}\n")
-            return []
+            raise RuntimeError("Barcodes could not be checked on this image")
 
         results = request.results()
         if not results:

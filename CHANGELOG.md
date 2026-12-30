@@ -28,6 +28,8 @@ Documents that still show something private after redaction: 9.2% on generated, 
 - **PDFs:** a redacted copy keeps the page size of the original. Pages came out four times too large.
 - **Photos:** `.heic` files open and save on a Mac without extra packages. Photos taken with the phone turned stay upright.
 - **Spreadsheets:** every cell of every sheet is scanned, and names in the first row count even if there are no headings.
+- **Temporary files:** page previews are deleted when the engine quits. Each engine has its own folder, so starting a second one no longer deletes files the first is using. A new preview no longer deletes the one before it, which may not have been read yet; previews go after a minute.
+- **Faces, QR codes and barcodes:** if one of these checks fails, the scan returns an error. Before, it looked as if nothing was there.
 - **Names:** a name followed by 's is hidden ("Maria Garcia's email"). After a word split over two lines, names were covered a few letters too early.
 - Two values side by side, such as a phone number and an SSN, no longer cancel each other.
 - Saved switches and thresholds apply during detection.
