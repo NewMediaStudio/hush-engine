@@ -29,6 +29,12 @@ False alarms rose from 14.0 to 14.9 per essay on kaggle.
 - `detectors/names_addresses.py`: trims name spans before filtering, finds labelled names, court parties, whole addresses.
 - De-duplication keeps the longer span. It used to keep the more confident one and uncover the rest.
 
+## Images, PDFs and spreadsheets
+- `ocr/vision_ocr.py`: boxes come from Vision's word positions. The old code asked the wrong object, hid the error, and guessed positions from equal letter widths, so parts of a match stayed visible beside the box.
+- Apple's accurate mode silently skips whole lines (four of five in a Courier test page). A fast pass now finds them and each is read again.
+- `tests/test_boxes_cover_text.py` checks pixels in four fonts and a PDF: the old code fails 9 of 14, the new code none. The text scores above cannot show this kind of leak.
+- `spreadsheet.py`: every cell, every sheet, hidden ones too. The copy is a new workbook with values and formatting only. `.xls` is refused with a clear message.
+
 ## Optional filters in the app's Preferences
 | Filter | Verdict | Fully hidden before | Now |
 |---|---|---|---|
@@ -41,7 +47,7 @@ False alarms rose from 14.0 to 14.9 per essay on kaggle.
 
 ## Next
 1. Remaining names, mostly first names alone and repeated mentions.
-2. Spreadsheets: scan every cell and sheet (today a sample of rows, one sheet).
+2. National ID check digits: `stdnum.gb.nino` does not exist in python-stdnum 2.2, so the import fails and every check in `pii_detector.py` is off. `NATIONAL_ID_MODULES` also has wrong names.
 3. Settings: `enabled_entities` and `thresholds` are saved but never applied.
 6. Compliance presets as data. 7. Release gate in CI. 8. Training with grouped splits. 9. Compare outside models.
 

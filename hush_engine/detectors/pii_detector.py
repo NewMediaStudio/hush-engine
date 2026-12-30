@@ -9240,6 +9240,10 @@ class PIIDetector:
         # Pass 4: Filter out common false positives
         entities = self._filter_false_positives(entities, text)
 
+        # "checked row", "their way": a street needs a number or a capital letter
+        entities = [e for e in entities if e.entity_type != "LOCATION" or not e.text.isascii()
+                    or any(c.isdigit() or c.isupper() for c in e.text)]
+
         # Pass 4.5: Exact formats and labelled values, which need no such filter
         entities.extend(
             PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end,

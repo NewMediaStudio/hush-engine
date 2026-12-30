@@ -70,6 +70,7 @@ except ImportError:
     PDFPLUMBER_AVAILABLE = False
     pdfplumber = None
 
+from .. import spreadsheet
 from ..anonymizers import ImageAnonymizer, SpreadsheetAnonymizer
 from ..image_optimizer import optimize_image
 from ..pdf import PDFProcessor
@@ -85,7 +86,6 @@ import stat
 import tempfile
 from dataclasses import dataclass
 
-import pandas as pd
 from PIL import Image
 
 # Maximum number of parallel workers for PDF page processing
@@ -1511,187 +1511,37 @@ class FileRouter:
         }
 
     def detect_pii_spreadsheet(self, input_path: str) -> List[Dict[str, Any]]:
-        """
-        Detect PII in a spreadsheet without saving
-
-        Args:
-            input_path: Path to spreadsheet
+        """Check every cell of every sheet, hidden ones included, without saving.
 
         Returns:
-            List of detection dictionaries (one per column with PII)
+            One detection per column (or sheet name) with private values. See
+            hush_engine.spreadsheet.find for the fields.
         """
-        print(f"Analyzing spreadsheet: {input_path}")
-
-        # Get user's locale preferences (None for spreadsheets = use all patterns)
-        # Spreadsheets often contain international data, so we don't restrict by locale
-        user_locales = self.get_user_locales()
-
-        # Load file
-        ext = Path(input_path).suffix.lower()
-        if ext == '.csv':
-            df = pd.read_csv(input_path)
-        else:
-            df = pd.read_excel(input_path, engine='openpyxl')
-
-        print(f"  → Loaded {df.shape[0]} rows, {df.shape[1]} columns")
-
-        # Analyze columns
-        pii_detections = []
-
-        for column in df.columns:
-            non_null = df[column].dropna()
-            if len(non_null) == 0:
-                continue
-
-            # Sample
-            sample = non_null.sample(n=min(20, len(non_null)), random_state=42)
-            sample_text = " | ".join(str(val) for val in sample)
-
-            # Detect (use locales=None for international spreadsheet data)
-            entities = self.detector.analyze_text(sample_text, locales=user_locales)
-            high_conf = [e for e in entities if e.confidence >= 0.5]
-
-            if high_conf:
-                entity_types = [e.entity_type for e in high_conf]
-                primary_type = max(set(entity_types), key=entity_types.count)
-
-                pii_detections.append({
-                    'entity_type': primary_type,
-                    'text': f"Column: {column}",
-                    'confidence': sum(e.confidence for e in high_conf) / len(high_conf),
-                    'column': column,
-                    'entity_types': list(set(entity_types)),
-                    'bbox': None
-                })
-                print(f"  → Column '{column}': {primary_type}")
-
-        print(f"  → Total: {len(pii_detections)} columns with PII")
-        return pii_detections
+        return spreadsheet.find(spreadsheet.read(input_path), self.detector, self.get_user_locales())
 
     def save_scrubbed_spreadsheet(
         self,
         input_path: str,
         output_path: str,
         detections: List[Dict[str, Any]],
-        selected_indices: List[int]
+        selected_indices: List[int],
+        replacement: Optional[str] = None,
     ):
-        """
-        Save scrubbed spreadsheet with only selected columns anonymized
+        """Save a copy with only the selected detections removed.
 
         Args:
-            input_path: Input spreadsheet path
-            output_path: Output spreadsheet path
-            detections: All detected PII columns
-            selected_indices: Indices of columns to scrub
+            detections: What detect_pii_spreadsheet returned
+            selected_indices: Which of them to remove
+            replacement: Text for removed cells (default: a label such as [REDACTED NAME])
         """
-        # Load file
-        ext = Path(input_path).suffix.lower()
-        if ext == '.csv':
-            df = pd.read_csv(input_path)
-        else:
-            df = pd.read_excel(input_path, engine='openpyxl')
-
-        # Build entity map for selected columns only
-        entity_map = {}
-        for idx in selected_indices:
-            detection = detections[idx]
-            entity_map[detection['column']] = detection['entity_types']
-
-        # Anonymize
-        if entity_map:
-            scrubbed_df = self.spreadsheet_anonymizer.anonymize_dataframe(df, entity_map)
-        else:
-            scrubbed_df = df.copy()
-
-        # Save
-        if ext == '.csv':
-            scrubbed_df.to_csv(output_path, index=False)
-        else:
-            scrubbed_df.to_excel(output_path, index=False, engine='openpyxl')
-
-        print(f"Saved scrubbed spreadsheet to: {output_path}")
+        book = spreadsheet.read(input_path)
+        spreadsheet.redact(book, [detections[i] for i in selected_indices], replacement)
+        spreadsheet.write(book, output_path)
 
     def scrub_spreadsheet(self, input_path: str) -> Dict[str, Any]:
-        """
-        Scrub a spreadsheet file
-
-        Args:
-            input_path: Path to spreadsheet
-
-        Returns:
-            Dictionary with results
-        """
-        print(f"Scrubbing spreadsheet: {input_path}")
-
-        # Get user's locale preferences (spreadsheets often have international data)
-        user_locales = self.get_user_locales()
-
-        # Load file
-        ext = Path(input_path).suffix.lower()
-        if ext == '.csv':
-            df = pd.read_csv(input_path)
-        else:  # xlsx, xls
-            df = pd.read_excel(input_path, engine='openpyxl')
-
-        print(f"  → Loaded {df.shape[0]} rows, {df.shape[1]} columns")
-
-        # Analyze columns
-        column_analysis = {}
-
-        for column in df.columns:
-            non_null = df[column].dropna()
-            if len(non_null) == 0:
-                continue
-
-            # Sample
-            sample = non_null.sample(n=min(20, len(non_null)), random_state=42)
-            sample_text = " | ".join(str(val) for val in sample)
-
-            # Detect (use user's locale preference)
-            entities = self.detector.analyze_text(sample_text, locales=user_locales)
-            high_conf = [e for e in entities if e.confidence >= 0.5]
-
-            if high_conf:
-                entity_types = [e.entity_type for e in high_conf]
-                primary_type = max(set(entity_types), key=entity_types.count)
-
-                column_analysis[column] = {
-                    'primary_type': primary_type,
-                    'entity_types': list(set(entity_types))
-                }
-                print(f"  → Column '{column}': {primary_type}")
-
-        # Build entity map
-        entity_map = {}
-        for column, info in column_analysis.items():
-            entity_map[column] = info['entity_types']
-
-        # Anonymize
-        if entity_map:
-            scrubbed_df = self.spreadsheet_anonymizer.anonymize_dataframe(df, entity_map)
-        else:
-            scrubbed_df = df.copy()
-
-        # Save
+        """Remove everything private from a spreadsheet and save a copy."""
         output_path = self.get_output_path(input_path)
-
-        if ext == '.csv':
-            scrubbed_df.to_csv(output_path, index=False)
-        else:
-            scrubbed_df.to_excel(output_path, index=False, engine='openpyxl')
-
-        print(f"  → Scrubbed {len(column_analysis)} columns")
-        print(f"  → Saved to: {output_path}")
-
-        return {
-            'input': input_path,
-            'output': output_path,
-            'type': 'spreadsheet',
-            'rows': df.shape[0],
-            'columns': df.shape[1],
-            'pii_columns': len(column_analysis),
-            'column_analysis': column_analysis
-        }
+        return spreadsheet.scrub(input_path, output_path, self.detector, self.get_user_locales())
 
     def scrub_file(self, file_path: str) -> Dict[str, Any]:
         """
