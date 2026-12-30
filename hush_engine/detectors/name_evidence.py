@@ -7,8 +7,12 @@ document also says "launch", "start-up" as a username.
 """
 
 import re
-from typing import Iterable, Iterator, List, Set
+from functools import lru_cache
+from pathlib import Path
+from typing import FrozenSet, Iterable, Iterator, List, Set
 
+import hush_engine.data
+from hush_engine.data.countries_database import get_countries_database
 from hush_engine.data.names_database import get_names_database
 
 from .names_addresses import unwrapped
@@ -46,10 +50,23 @@ _NEVER = {
 }
 
 
+# "Mr. Story": whatever the word, a title makes it a name
+_TITLE = re.compile(r"\b(?:mr|mrs|ms|miss|mx|dr|prof|professor|rev|sir|judge|justice)\b\.?\s*$", re.IGNORECASE)
 _LAST_FIRST = re.compile(rf"(?<![\w@./\-])({_WORD}), ({_WORD})(?![\w@]|[-./]\w)")
 # These say plainly that a user name follows
 _CERTAIN_USER = re.compile(
     r"\b(?:Assigned to|Comment by|Created by|Updated by|Closed by) (?P<a>[a-z][a-z]{5,24})(?=:| \()|\bUser (?P<b>[a-z]{5,24})(?= (?:logged|signed) )")
+
+
+@lru_cache(maxsize=1)
+def _ordinary_words() -> FrozenSet[str]:
+    """See tools/common_words.py. No known names among them."""
+    path = Path(hush_engine.data.__file__).with_name("common_words.txt")
+    return frozenset(path.read_text(encoding="utf-8").split())
+
+
+def _is_country(word: str) -> bool:
+    return word.lower() not in {"jordan", "chad", "georgia", "israel"} and get_countries_database().is_country(word)
 
 
 def _plain(word: str) -> str:
@@ -114,7 +131,7 @@ def known_names(text: str, found: Iterable) -> Iterator[Match]:
         word = re.sub(r"['’]s$", "", m.group())
         inside = m.start() > 0 and text[max(0, m.start() - 2):m.start()].strip(" \u00a0(\"“") not in (".", "!", "?", "")
         if word in parts or (names.is_first_name(word) and word.lower() not in _AMBIGUOUS and len(word) > 3
-                             and inside and not _common(word, lower)):
+                             and inside and not _common(word, lower) and not _is_country(word)):
             parts.add(word)
     for m in singles:
         word = re.sub(r"['’]s$", "", m.group())
@@ -167,7 +184,16 @@ def implausible(entity, text: str, lower: Set[str]) -> bool:
     value, names = entity.text.strip(), get_names_database()
     if entity.entity_type == "PERSON":
         words = value.split()
-        return bool(words) and all(_common(w, lower) and not names.is_name(w) for w in words)
+        if words and all(_common(w, lower) and not names.is_name(w) for w in words):
+            return True
+        if _is_country(value):
+            return True
+        # "Design Thinking", "Launch": ordinary words, none of them a known name
+        parts = re.findall(r"[^\W\d_]+", re.sub(r"['’]s?\b", "", value))
+        if not parts or _TITLE.search(text[max(0, entity.start - 12):entity.start]) or _TITLE.match(value.split()[0]):
+            return False
+        return all(len(w) < 3 or w.lower() in _ordinary_words() for w in parts) and not any(
+            names.is_name(_plain(w)) for w in parts)
     if entity.entity_type == "USERNAME":
         if re.fullmatch(r"\d+(?:st|nd|rd|th|s|am|pm|km|kg|mg|ml|cm|mm|gb|mb|px)", value, re.IGNORECASE):
             return True

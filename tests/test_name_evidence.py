@@ -50,3 +50,17 @@ def test_every_mention_of_a_name_is_hidden(detector):
 ])
 def test_not_invented(detector, text):
     assert [e for e in detector.analyze_text(text) if e.entity_type in ("PERSON", "USERNAME")] == []
+
+
+def test_ordinary_words_are_not_names():
+    from hush_engine.detectors.name_evidence import implausible
+    from hush_engine.detectors.pii_detector import PIIEntity
+
+    def dropped(text, value):
+        at = text.index(value)
+        return implausible(PIIEntity("PERSON", value, at, at + len(value), 0.8), text, set())
+    assert dropped("We used Design Thinking here.", "Design Thinking")
+    assert dropped("He moved to India.", "India")
+    assert not dropped("Ask Mr. Story about it.", "Story")
+    assert not dropped("Ask Grace Mapping about it.", "Grace Mapping")
+    assert not dropped("Ask Xqzwv about it.", "Xqzwv")

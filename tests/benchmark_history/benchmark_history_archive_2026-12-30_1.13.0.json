@@ -1,5 +1,5 @@
 {
-  "archived_at": "2026-12-30T14:36:18.292600",
+  "archived_at": "2026-12-30T14:45:19.405906",
   "runs": [
     {
       "timestamp": "2026-12-30T12:20:05.430373",
@@ -960,6 +960,326 @@
       "duration_seconds": 32.21271800994873,
       "dataset": "golden_test_set.json",
       "commit": "fd59ff0"
+    },
+    {
+      "timestamp": "2026-12-30T14:40:11.042535",
+      "samples": 1000,
+      "sets": 10,
+      "engine_version": "1.13.0 (ordinary words)",
+      "ground_truth_count": 2647,
+      "csv_total_detections": 3224,
+      "csv_overall_recall": 1.0,
+      "csv_overall_precision": 0.9956315981070258,
+      "csv_overall_f1": 0.9978110178766874,
+      "csv_metrics_by_type": {
+        "PERSON": {
+          "tp": 727,
+          "tp_precision": 918,
+          "tp_cross": 0,
+          "fp": 2,
+          "total": 727,
+          "detected": 975,
+          "precision": 0.9978260869565218,
+          "recall": 1.0,
+          "f1": 0.9989118607181718
+        },
+        "CREDIT_CARD": {
+          "tp": 116,
+          "tp_precision": 116,
+          "tp_cross": 0,
+          "fp": 0,
+          "total": 116,
+          "detected": 116,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "DATE_TIME": {
+          "tp": 510,
+          "tp_precision": 643,
+          "tp_cross": 0,
+          "fp": 0,
+          "total": 510,
+          "detected": 643,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "NATIONAL_ID": {
+          "tp": 107,
+          "tp_precision": 107,
+          "tp_cross": 0,
+          "fp": 0,
+          "total": 107,
+          "detected": 146,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "AGE": {
+          "tp": 54,
+          "tp_precision": 54,
+          "tp_cross": 0,
+          "fp": 0,
+          "total": 54,
+          "detected": 54,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "USERNAME": {
+          "tp": 237,
+          "tp_precision": 232,
+          "tp_cross": 5,
+          "fp": 0,
+          "total": 239,
+          "detected": 337,
+          "precision": 1.0,
+          "recall": 0.9916317991631799,
+          "f1": 0.995798319327731
+        },
+        "EMAIL": {
+          "tp": 326,
+          "tp_precision": 326,
+          "tp_cross": 0,
+          "fp": 0,
+          "total": 326,
+          "detected": 326,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "ADDRESS": {
+          "tp": 302,
+          "tp_precision": 302,
+          "tp_cross": 0,
+          "fp": 10,
+          "total": 302,
+          "detected": 343,
+          "precision": 0.967948717948718,
+          "recall": 1.0,
+          "f1": 0.9837133550488599
+        },
+        "PHONE": {
+          "tp": 188,
+          "tp_precision": 191,
+          "tp_cross": 0,
+          "fp": 0,
+          "total": 188,
+          "detected": 193,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "COMPANY": {
+          "tp": 78,
+          "tp_precision": 78,
+          "tp_cross": 0,
+          "fp": 0,
+          "total": 78,
+          "detected": 91,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "csv_recall_by_type": {
+        "PERSON": {
+          "tp": 727,
+          "total": 727,
+          "recall": 1.0
+        },
+        "CREDIT_CARD": {
+          "tp": 116,
+          "total": 116,
+          "recall": 1.0
+        },
+        "DATE_TIME": {
+          "tp": 510,
+          "total": 510,
+          "recall": 1.0
+        },
+        "NATIONAL_ID": {
+          "tp": 107,
+          "total": 107,
+          "recall": 1.0
+        },
+        "AGE": {
+          "tp": 54,
+          "total": 54,
+          "recall": 1.0
+        },
+        "USERNAME": {
+          "tp": 237,
+          "total": 239,
+          "recall": 0.9916317991631799
+        },
+        "EMAIL": {
+          "tp": 326,
+          "total": 326,
+          "recall": 1.0
+        },
+        "ADDRESS": {
+          "tp": 302,
+          "total": 302,
+          "recall": 1.0
+        },
+        "PHONE": {
+          "tp": 188,
+          "total": 188,
+          "recall": 1.0
+        },
+        "COMPANY": {
+          "tp": 78,
+          "total": 78,
+          "recall": 1.0
+        }
+      },
+      "pdf_total_detections": 0,
+      "pdf_overall_recall": null,
+      "pdf_overall_precision": null,
+      "pdf_overall_f1": null,
+      "pdf_metrics_by_type": {},
+      "pdf_recall_by_type": {},
+      "duration_seconds": 21.643788814544678,
+      "dataset": "golden_test_set.json",
+      "commit": "ace371d + ordinary words"
+    },
+    {
+      "timestamp": "2026-12-30T14:45:19.405906",
+      "samples": 1000,
+      "sets": 10,
+      "engine_version": "1.13.0 (ordinary words)",
+      "ground_truth_count": 1606,
+      "csv_total_detections": 2035,
+      "csv_overall_recall": 0.9697766097240473,
+      "csv_overall_precision": 0.9425543781372002,
+      "csv_overall_f1": 0.9559717382739744,
+      "csv_metrics_by_type": {
+        "PERSON": {
+          "tp": 1322,
+          "tp_precision": 1518,
+          "tp_cross": 0,
+          "fp": 69,
+          "total": 1365,
+          "detected": 1728,
+          "precision": 0.9565217391304348,
+          "recall": 0.9684981684981685,
+          "f1": 0.9624726983916871
+        },
+        "URL": {
+          "tp": 109,
+          "tp_precision": 127,
+          "tp_cross": 0,
+          "fp": 31,
+          "total": 110,
+          "detected": 164,
+          "precision": 0.8037974683544303,
+          "recall": 0.990909090909091,
+          "f1": 0.8875993844575532
+        },
+        "ID": {
+          "tp": 70,
+          "tp_precision": 87,
+          "tp_cross": 0,
+          "fp": 5,
+          "total": 78,
+          "detected": 94,
+          "precision": 0.9456521739130435,
+          "recall": 0.8974358974358975,
+          "f1": 0.9209133524875247
+        },
+        "EMAIL": {
+          "tp": 39,
+          "tp_precision": 39,
+          "tp_cross": 0,
+          "fp": 1,
+          "total": 39,
+          "detected": 40,
+          "precision": 0.975,
+          "recall": 1.0,
+          "f1": 0.9873417721518987
+        },
+        "USERNAME": {
+          "tp": 2,
+          "tp_precision": 0,
+          "tp_cross": 2,
+          "fp": 0,
+          "total": 6,
+          "detected": 0,
+          "precision": 0,
+          "recall": 0.3333333333333333,
+          "f1": 0.0
+        },
+        "PHONE": {
+          "tp": 6,
+          "tp_precision": 6,
+          "tp_cross": 0,
+          "fp": 2,
+          "total": 6,
+          "detected": 9,
+          "precision": 0.75,
+          "recall": 1.0,
+          "f1": 0.8571428571428571
+        },
+        "ADDRESS": {
+          "tp": 0,
+          "tp_precision": 0,
+          "tp_cross": 0,
+          "fp": 0,
+          "total": 2,
+          "detected": 0,
+          "precision": 0,
+          "recall": 0.0,
+          "f1": 0
+        }
+      },
+      "csv_recall_by_type": {
+        "PERSON": {
+          "tp": 1322,
+          "total": 1365,
+          "recall": 0.9684981684981685
+        },
+        "URL": {
+          "tp": 109,
+          "total": 110,
+          "recall": 0.990909090909091
+        },
+        "ID": {
+          "tp": 70,
+          "total": 78,
+          "recall": 0.8974358974358975
+        },
+        "EMAIL": {
+          "tp": 39,
+          "total": 39,
+          "recall": 1.0
+        },
+        "USERNAME": {
+          "tp": 2,
+          "total": 6,
+          "recall": 0.3333333333333333
+        },
+        "PHONE": {
+          "tp": 6,
+          "total": 6,
+          "recall": 1.0
+        },
+        "ADDRESS": {
+          "tp": 0,
+          "total": 2,
+          "recall": 0.0
+        }
+      },
+      "pdf_total_detections": 0,
+      "pdf_overall_recall": null,
+      "pdf_overall_precision": null,
+      "pdf_overall_f1": null,
+      "pdf_metrics_by_type": {},
+      "pdf_recall_by_type": {},
+      "duration_seconds": 304.4164788722992,
+      "dataset": "kaggle_golden_1000.json",
+      "commit": "ace371d + ordinary words"
     }
   ]
 }
