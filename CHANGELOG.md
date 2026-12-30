@@ -18,15 +18,17 @@ from 81.5%. Real essays in lower case: 11%, from 95%.
 
 ## [1.13.0] - 2026-12-30
 
-Documents that still show something private after redaction: 10.7% on generated, held-back documents, from 56.5% before this work, and 2.7% on
+Documents that still show something private after redaction: 9.2% on generated, held-back documents, from 56.5% before this work, and 2.7% on
 150 real essays, from 30.0%. False alarms on the essays fell from 14.0 to 5.5 each.
 
 ### Fixed
 
 - **Images and PDFs:** boxes cover every letter of a match. Lines that Apple's accurate mode skips are read again.
 - **PDFs:** scanning several pages at once could crash inside Apple's name finder. It now handles one text at a time.
+- **PDFs:** a redacted copy keeps the page size of the original. Pages came out four times too large.
 - **Photos:** `.heic` files open and save on a Mac without extra packages. Photos taken with the phone turned stay upright.
 - **Spreadsheets:** every cell of every sheet is scanned, and names in the first row count even if there are no headings.
+- **Names:** a name followed by 's is hidden ("Maria Garcia's email"). After a word split over two lines, names were covered a few letters too early.
 - Two values side by side, such as a phone number and an SSN, no longer cancel each other.
 - Saved switches and thresholds apply during detection.
 - National ID checks that never ran, or rejected valid numbers.

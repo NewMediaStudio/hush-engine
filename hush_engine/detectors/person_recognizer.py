@@ -1235,41 +1235,26 @@ class PersonRecognizer(EntityRecognizer):
         """Load all configured NER models."""
         self._preload_models()
 
-    def _preprocess_text(self, text: str) -> Tuple[str, Dict[int, int]]:
+    def _preprocess_text(self, text: str) -> Tuple[str, Optional[List[int]]]:
         """
-        Preprocess text to handle multi-line names and OCR artifacts.
-
-        Handles:
-        - Hyphenated line breaks: "MOHAM-\\nMED" → "MOHAMMED"
-        - Line breaks splitting names: "John\\nSmith" → "John Smith"
+        Join words split over two lines ("MOHAM-\\nMED") and write words in
+        capitals as "Mohammed", which the name models expect.
 
         Returns:
-            Tuple of (processed_text, position_map) where position_map maps
-            new positions to original positions for accurate span reporting.
+            (processed_text, positions). positions[i] is where character i of
+            the processed text stands in the original, None if nothing moved.
         """
-        # Join hyphenated words split across lines
-        # Pattern: word ending with hyphen followed by newline and continuation
-        processed = re.sub(r'(\w)-\s*\n\s*(\w)', r'\1\2', text)
+        parts, positions, at = [], [], 0
+        for m in re.finditer(r'(?<=\w)-\s*\n\s*(?=\w)', text):
+            parts.append(text[at:m.start()])
+            positions.extend(range(at, m.start()))
+            at = m.end()
+        parts.append(text[at:])
+        positions.extend(range(at, len(text)))
 
-        # Convert ALL CAPS words to Title Case for NER recognition.
-        # NER models (NLTagger, LightGBM) expect Title Case names — they
-        # don't recognize "SARAH MITCHELL" but do recognize "Sarah Mitchell".
-        # Only convert words that are 2+ chars and fully uppercase.
-        def _title_if_upper(m):
-            word = m.group(0)
-            if len(word) >= 2 and word.isupper() and word.isalpha():
-                return word.title()
-            return word
-        processed = re.sub(r'\b[A-Z]{2,}\b', _title_if_upper, processed)
-
-        # If no changes, return original with identity mapping
-        if processed == text:
-            return text, {}
-
-        # Build position mapping (simplified - works for most cases)
-        # For now, return processed text without detailed mapping
-        # This is acceptable as the positions will be approximately correct
-        return processed, {}
+        # Same length: [A-Z] has no letter whose lower case is longer
+        processed = re.sub(r'\b[A-Z]{2,}\b', lambda m: m.group().title(), "".join(parts))
+        return processed, positions if len(parts) > 1 else None
 
     def analyze(
         self,
@@ -1277,6 +1262,18 @@ class PersonRecognizer(EntityRecognizer):
         entities: List[str],
         nlp_artifacts=None,
     ) -> List[RecognizerResult]:
+        """Analyze text for PERSON entities. Positions are those in `text`."""
+        if "PERSON" not in entities:
+            return []
+        processed_text, positions = self._preprocess_text(text)
+        results = self._analyze_processed(processed_text)
+        if positions:
+            for r in results:
+                if r.end > r.start:
+                    r.start, r.end = positions[r.start], positions[min(r.end, len(positions)) - 1] + 1
+        return results
+
+    def _analyze_processed(self, processed_text: str) -> List[RecognizerResult]:
         """
         Analyze text for PERSON entities using smart cascade with ensemble scoring.
 
@@ -1285,19 +1282,11 @@ class PersonRecognizer(EntityRecognizer):
         precision (multiple engines agreeing) and recall (lower threshold works).
 
         Args:
-            text: Text to analyze
-            entities: List of entity types to detect
-            nlp_artifacts: Not used (we use our own NER engines)
+            processed_text: What _preprocess_text returned
 
         Returns:
-            List of RecognizerResult objects
+            List of RecognizerResult objects, with positions in processed_text
         """
-        if "PERSON" not in entities:
-            return []
-
-        # Preprocess text to handle hyphenated line breaks
-        processed_text, _ = self._preprocess_text(text)
-
         # Step 0: OpenAI Privacy Filter in "authoritative" mode short-circuits
         # the whole cascade. The model runs at most once per document; when
         # unavailable (not installed / load failed) we fall through to the

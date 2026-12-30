@@ -160,6 +160,18 @@ def test_selective_redaction():
     print(f"  Saved to: {output_path}")
 
 
+def test_a_saved_pdf_keeps_its_page_size(tmp_path):
+    from pdf2image import pdfinfo_from_path
+
+    from hush_engine.ui.file_router import FileRouter
+    sample = Path(__file__).parent / "data/samples/exports/email-hr.pdf"
+    page = {"entity_type": "PERSON", "text": "x", "confidence": 1.0, "bbox": [10, 10, 50, 50], "page": 1}
+    FileRouter().save_scrubbed_pdf(str(sample), str(tmp_path / "out.pdf"), [page], [0])
+    before, after = pdfinfo_from_path(str(sample)), pdfinfo_from_path(str(tmp_path / "out.pdf"))
+    assert after["Pages"] == before["Pages"]
+    assert after["Page size"].split()[:3] == before["Page size"].split()[:3]
+
+
 def main():
     """Run all integration tests"""
     print("=" * 60)
