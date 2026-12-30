@@ -113,3 +113,16 @@ def test_first_names_without_a_helpful_heading(tmp_path, detector):
     text = (tmp_path / "out.csv").read_text()
     assert not any(n in text for n in ("Maria", "Jennifer", "Michael"))
     assert all(d in text for d in ("Sales", "Marketing", "Finance"))
+
+
+@pytest.mark.parametrize("rows, gone, stays", [
+    ([["Linda Garcia", "Nurse"], ["Robert Chen", "Doctor"]], ["Linda", "Robert"], ["Nurse", "Doctor"]),       # no headings
+    ([["Week", "Linda Garcia"], ["1", "on call"], ["2", "off"]], ["Linda"], ["Week", "on call", "off"]),      # names as headings
+    ([["Account Manager", "Grace Period"], ["Robert Chen", "30"]], ["Robert"], ["Account Manager", "Grace Period"]),
+])
+def test_names_in_the_first_row(tmp_path, detector, rows, gone, stays):
+    with open(tmp_path / "in.csv", "w", newline="") as f:
+        csv.writer(f).writerows(rows)
+    spreadsheet.scrub(tmp_path / "in.csv", tmp_path / "out.csv", detector)
+    out = (tmp_path / "out.csv").read_text()
+    assert not [x for x in gone if x in out] and all(x in out for x in stays)

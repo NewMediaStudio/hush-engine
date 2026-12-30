@@ -5,9 +5,9 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.13.0] - Unreleased
+## [1.13.0] - 2026-12-30
 
-Documents that still show something private after redaction: 10.7% on held-back documents, from 56.5% before this work, and 2.7% on
+Documents that still show something private after redaction: 10.7% on generated, held-back documents, from 56.5% before this work, and 2.7% on
 150 real essays, from 30.0%. False alarms on the essays fell from 14.0 to 5.5 each.
 
 ### Fixed
@@ -15,7 +15,7 @@ Documents that still show something private after redaction: 10.7% on held-back 
 - **Images and PDFs:** boxes cover every letter of a match. Lines that Apple's accurate mode skips are read again.
 - **PDFs:** scanning several pages at once could crash inside Apple's name finder. It now handles one text at a time.
 - **Photos:** `.heic` files open and save on a Mac without extra packages. Photos taken with the phone turned stay upright.
-- **Spreadsheets:** every cell of every sheet is scanned.
+- **Spreadsheets:** every cell of every sheet is scanned, and names in the first row count even if there are no headings.
 - Two values side by side, such as a phone number and an SSN, no longer cancel each other.
 - Saved switches and thresholds apply during detection.
 - National ID checks that never ran, or rejected valid numbers.

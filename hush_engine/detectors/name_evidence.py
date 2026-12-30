@@ -213,5 +213,12 @@ def implausible(entity, text: str, lower: Set[str]) -> bool:
     return False
 
 
+def looks_like_full_name(value: str) -> bool:
+    """"Linda Garcia", unlike "Account Manager" or "Grace Period"."""
+    words, names = value.split(), get_names_database()
+    return (2 <= len(words) <= 4 and all(re.fullmatch(rf"{_WORD}|[A-Z]\.?", w) for w in words)
+            and any(names.is_name(_plain(w)) for w in words) and not any(w.lower() in _ordinary_words() for w in words))
+
+
 def lower_case_words(text: str) -> Set[str]:
     return _words_in_lower_case(text)

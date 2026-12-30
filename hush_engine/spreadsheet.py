@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from . import presets
+from .detectors.name_evidence import looks_like_full_name
 
 MIN_CONFIDENCE = 0.5
 _CHUNK = 25            # values checked together
@@ -195,8 +196,8 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
             body = [v for v, rows in places.items() if v and rows != [0]]
             named = next((kind for pattern, kind in _PRIVATE_HEADING if pattern.match(heading)), None)
             named = named if named and settings.is_enabled(named) else None
-            # A first row that is itself data: digits or "@" are what set it apart from a heading
-            data_first = bool(re.search(r"[\d@]", first)) and bool(scan.check([first]))
+            # A first row that is itself data: digits, "@" or a person's name set it apart from a heading
+            data_first = bool(re.search(r"[\d@]", first) or (not named and looks_like_full_name(first))) and bool(scan.check([first]))
             checked, hits = 0, {}
             to_check = [v for v in body if _worth_checking(v, heading)]
             for i in range(0, len(to_check), _CHUNK):
@@ -204,6 +205,7 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
                 checked = i + _CHUNK
                 if not single_cells and checked >= _ENOUGH and len(hits) >= _MOSTLY * checked:
                     break
+            mostly = len(hits) >= _MOSTLY * len(body)
             if data_first:
                 hits.update(scan.check([first]))
             # A "contact" column can hold addresses, which stay when Email is off
@@ -212,7 +214,7 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
                 hits = hits or {next(v for v in body if v not in left_alone): (named, 0.9)}
             if not hits:
                 continue
-            whole = bool(named) or checked < len(to_check) or (not single_cells and len(hits) >= _MOSTLY * len(body))
+            whole = bool(named) or checked < len(to_check) or (not single_cells and mostly)
             cells = None if whole else sorted(r for v in hits for r in places[v])
             if whole and left_alone:
                 cells = sorted(r for v, rows in places.items() if v and v not in left_alone for r in rows if r or data_first)
