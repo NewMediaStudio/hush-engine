@@ -23,6 +23,7 @@ from .detection_config import SWITCH_FOR
 
 _BIRTH = re.compile(r"birth|\bborn\b|\bd\.?o\.?b\b|naissance|geboren|nacimiento", re.IGNORECASE)
 _CODE = re.compile(r"\b(?:cvv2?|cvc2?|cid|csc|cav2?|security code|card code|pin)\b", re.IGNORECASE)
+_RECORD = re.compile(r"\d(?:[ \-.]?\d){3,}")       # not a blood pressure
 _NEAR = 30
 _BIRTH_NEAR = 120
 
@@ -56,7 +57,7 @@ def subtype(entity_type: str, before: str, value: str = "", after: str = "") -> 
     near = before[-_NEAR:] + " " + value
     if entity_type == "DATE_TIME" and _is_birth_date(before, value, after):
         return "birth_date"
-    if entity_type == "MEDICAL" and len(re.sub(r"\D", "", value)) >= 4:
+    if entity_type == "MEDICAL" and _RECORD.search(re.sub(r"\d+/\d+", "", value)):
         return "record_number"
     if entity_type in ("FINANCIAL", "CREDENTIAL", "CREDIT_CARD") and _CODE.search(near):
         return "security_code"

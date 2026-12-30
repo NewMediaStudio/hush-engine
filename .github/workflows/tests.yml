@@ -31,10 +31,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
-          python -m spacy download en_core_web_lg
 
       - name: Lint with ruff
-        run: ruff check hush_engine/ tools/
+        run: ruff check hush_engine/ tools/ evaluation/
 
       - name: Run tests
         run: pytest tests/ -v --tb=short -x --ignore=tests/benchmark_accuracy.py --ignore=tests/benchmark_llm_comparison.py
+
+      - name: Release gate (leaks and false alarms)
+        if: matrix.python-version == '3.12'
+        run: python -m evaluation.gate

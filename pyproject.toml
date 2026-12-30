@@ -84,6 +84,7 @@ accurate = [
 # OpenAI Privacy Filter (~3GB BF16, Apache-2.0)
 # Bidirectional token classifier for PII spans; opt-in add-on backend.
 privacy-filter = [
+    "scipy>=1.10",               # transformers.pipeline imports it
     "transformers>=4.40.0",
     "torch>=2.0.0",
 ]
@@ -93,6 +94,7 @@ privacy-filter = [
 # where the torch wheel is too heavy. Enable with
 # `HUSH_PRIVACY_FILTER_BACKEND=onnx`.
 privacy-filter-onnx = [
+    "scipy>=1.10",
     "transformers>=4.40.0",
     "optimum[onnxruntime]>=1.20.0",
 ]
@@ -125,7 +127,7 @@ version = {attr = "hush_engine.detection_config.VERSION"}
 [tool.setuptools.package-data]
 # Paths are relative to each package and do not recurse, so model and data
 # directories have to be listed explicitly.
-hush_engine = ["*.json", "*.txt", "models/lgbm/*.txt", "models/lgbm/*.json"]
+hush_engine = ["*.json", "*.txt", "models/lgbm/*.txt", "models/lgbm/*.json", "data/popular_names/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

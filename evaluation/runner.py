@@ -12,10 +12,14 @@ from .scoring import score_document
 _detector = None
 
 
-def _start(verbose, nltagger):
+# Making the import fail is what a computer without the component looks like
+COMPONENTS = {"nltagger": "NaturalLanguage", "lightgbm": "lightgbm"}
+
+
+def _start(verbose, without):
     global _detector
-    if not nltagger:
-        sys.modules["NaturalLanguage"] = None  # makes the import fail, as it does off macOS
+    for component in without:
+        sys.modules[COMPONENTS[component]] = None
     os.environ["HF_HUB_OFFLINE"] = "1"
     if not verbose:
         sys.stderr = open(os.devnull, "w")
@@ -32,13 +36,13 @@ def _run(doc):
     return score_document(doc, [(e.start, e.end, e.entity_type) for e in found]), took
 
 
-def evaluate(docs, workers=6, verbose=False, nltagger=True):
+def evaluate(docs, workers=6, verbose=False, without=()):
     real_home = os.environ.get("HOME")
     with tempfile.TemporaryDirectory(prefix="hush-eval-") as home:
         os.environ["HOME"] = home
         try:
             # Unlike multiprocessing.Pool, this raises if a worker cannot start
-            with ProcessPoolExecutor(workers, mp.get_context("spawn"), _start, (verbose, nltagger)) as pool:
+            with ProcessPoolExecutor(workers, mp.get_context("spawn"), _start, (verbose, tuple(without))) as pool:
                 results = list(pool.map(_run, docs, chunksize=4))
         finally:
             if real_home is not None:

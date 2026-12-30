@@ -187,18 +187,25 @@ def _plain_formats(text: str) -> Iterator[Match]:
 _LINK = r"(?:\s*(?:number|numbers|no\.?|num\.?|nr\.?|#|id|code)){0,2}\s*(?:\([^)\n]{1,20}\))?\s*(?:[:=#]|\bis\b|\bending(?: in)?\b)?\s*"
 _VALUE = r"(?P<value>(?=[A-Z0-9\-./]*\d)[A-Z0-9][A-Z0-9\-./]{1,40}[A-Z0-9](?:[ ]\d{2,6}(?!\w)){0,4})(?![\w])"
 _LABELLED_NUMBERS = [(entity_type, kind, re.compile(rf"(?<![\w])(?:{label}){_LINK}{_VALUE}", re.IGNORECASE)) for entity_type, kind, label in [
-    ("ID", "medical_record_number", r"MRN|medical record|patient id|patient (?=(?:number|no\b|#))|chart (?=(?:number|no\b|#))|encounter(?= (?:number|no\b|#|id))"),
+    ("ID", "medical_record_number", r"MRN|med(?:ical|\.)? rec(?:ord|\.)?s?|(?:health |hospital |patient )?record (?=(?:number|no\b|#))|prescription(?= ?(?:number|no\b|#))|Rx (?=(?:number|no\b|#))|patient id|patient (?=(?:number|no\b|#))|chart (?=(?:number|no\b|#))|encounter(?= (?:number|no\b|#|id))"),
     ("ID", "health_plan_number", r"(?:health plan |plan )?(?:beneficiary|member|subscriber|policy ?holder)(?= ?(?:number|no\b|#|id|:))|medicare|medicaid|"
                                  r"PHN|personal health|health (?:card|insurance)|group (?=(?:number|no\b|#))|policy (?=(?:number|no\b|#))"),
     ("ID", "certificate_or_licence", r"certificate|(?:medical |professional |nursing |state )?licen[cs]e(?! plate)|DEA|NPI|registration (?=(?:number|no\b|#))"),
     ("ID", "device", r"serial|device (?=(?:id|identifier|number|serial))|implant|IMEI|cookie id|advertising id"),
-    ("ID", "personal_number", r"(?:study|student|customer|client|employee|subject|participant)(?= ?(?:number|no\b|#|id\b))|badge (?=(?:number|no\b|#))"),
+    ("ID", "personal_number", r"(?:study|student|customer|client|employee|subject|participant|case|claim)(?= ?(?:number|no\b|#|id\b))|badge (?=(?:number|no\b|#))"),
     ("NATIONAL_ID", "taxpayer_number", r"EIN|TIN|ITIN|tax(?:payer)?(?: identification| id)?|employer identification"),
     ("BANK_NUMBER", "account_number", r"(?:checking |savings |bank |brokerage |loan )?(?:account|acct\.?)|routing|sort code"),
 ]]
 _CARD_CODE = re.compile(
     r"\b(?:CVV2?|CVC2?|CSC|CAV2|security code|card (?:verification|security) (?:code|value|number)|card code|PIN(?: (?:code|number))?|passcode)"
     r"\s*(?:\([^)\n]{1,20}\))?\s*(?:[:=#]|\bis\b)?\s*(?P<value>\d{3,8})(?!\d|[-/]\d)", re.IGNORECASE)
+_CARD_ID = re.compile(r"\bCID\s*[:=#]\s*(?P<value>\d{3,4})(?![\d\-/])")
+_SPOKEN_PASSWORD = re.compile(
+    r"\b(?:password|passwd|pwd|passphrase)[ \t]+(?:is[ \t]+)?(?P<value>(?=\S*\d)(?=\S*[A-Za-z])(?=\S*[A-Z!@#$%^&*])[^\s,;]{6,40})", re.IGNORECASE)
+_EVENT_DATE = re.compile(
+    r"\b(?:surgery|operation|admitted|admission|discharged?|seen|visit(?:ed)?|appointment|follow[- ]?up|exam|died|deceased|born|DOB|hired|started)"
+    r"(?: (?:on|date))?\s*:?\s*(?P<value>(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01]))(?![\d/])", re.IGNORECASE)
+_UNION = re.compile(r"\bmember of (?:the )?(?P<value>(?:[A-Z][\w&'’\-]*[ ]){1,5}(?:trade |labou?r )?union)\b")
 _CARD_CODE_AFTER = re.compile(r"(?<![\d-])(?P<value>\d{3,4})(?=\s*(?:is|=|\()\s*(?:the |my |your )?(?:CVV2?|CVC2?|CSC|security code|PIN)\b)", re.IGNORECASE)
 _TRACK = re.compile(r";\d{12,19}=\d{4,}\??|%B\d{12,19}\^[^\^\n]{2,40}\^\d{4,}[^\n?]{0,60}\??")
 _ZIP = re.compile(r"\b(?:zip|postal)(?: ?code)?\s*[:=#]?\s*(?P<value>\d{5}(?:-\d{4})?|[A-Z]\d[A-Z] ?\d[A-Z]\d)(?!\w)", re.IGNORECASE)
@@ -220,7 +227,9 @@ def _labelled_numbers(text: str) -> Iterator[Match]:
             if m["value"] == m["value"].upper() and not re.fullmatch(r"(?:19|20)\d\d|\d{1,2}", m["value"]):
                 yield Match(m.start("value"), m.end("value"), entity_type, 0.9, kind)
     for pattern, entity_type, kind in [
-        (_CARD_CODE, "CREDENTIAL", "security_code"), (_CARD_CODE_AFTER, "CREDENTIAL", "security_code"), (_ZIP, "LOCATION", "zip_code")]:
+        (_CARD_CODE, "CREDENTIAL", "security_code"), (_CARD_CODE_AFTER, "CREDENTIAL", "security_code"), (_ZIP, "LOCATION", "zip_code"),
+        (_CARD_ID, "CREDENTIAL", "security_code"), (_SPOKEN_PASSWORD, "CREDENTIAL", "password"),
+        (_EVENT_DATE, "DATE_TIME", "month_and_day"), (_UNION, "SENSITIVE", "union")]:
         for m in pattern.finditer(text):
             yield Match(m.start("value"), m.end("value"), entity_type, 0.95, kind)
     for pattern, entity_type, kind in [

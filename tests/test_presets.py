@@ -138,6 +138,11 @@ def under(router):
     ("us_court_5_2", "Account No. 4471220098", "4471220098"), ("us_court_5_2", "Acct. ending 1234567", "1234567"),
     ("canada_pipeda", "PHN 9876 543 210", "9876 543 210"), ("gdpr", "BRCA1 c.68_69delAG variant", "c.68_69delAG"),
     ("california_ccpa", "Student ID 20441923", "20441923"),
+    ("hipaa_safe_harbor", "Med Rec No 992817", "992817"), ("hipaa_safe_harbor", "Record no. 7781234", "7781234"),
+    ("hipaa_safe_harbor", "Prescription number 6610294", "6610294"), ("hipaa_safe_harbor", "Case number 2291-A", "2291-A"),
+    ("hipaa_safe_harbor", "Surgery 4/12", "4/12"), ("pci_dss", "CID: 1234", "1234"),
+    ("gdpr", "She is a member of the Unite trade union", "Unite trade union"),
+    ("california_ccpa", "username mlopez password Hunter" + "2!x", "Hunter" + "2!x"),
 ])
 def test_what_the_presets_promise_is_found(under, preset, text, value):
     start = text.index(value)
@@ -155,3 +160,8 @@ def test_only_the_birth_date_is_a_birth_date():
 def test_medical_words_stay_under_hipaa(under):
     text = "Medical record 2024 asthma"
     assert not any(a <= text.index("asthma") < b for a, b in under("hipaa_safe_harbor", text))
+    assert under("hipaa_safe_harbor", "Blood pressure 120/80") == []
+
+
+def test_a_case_number_stays_in_a_court_filing(under):
+    assert under("us_court_5_2", "Case number 2291-A") == []

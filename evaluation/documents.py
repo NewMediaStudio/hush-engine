@@ -146,6 +146,41 @@ def synthetic(split: str, per_template: int = 12, seed: int = 20261230) -> List[
     return docs
 
 
+def _wrap(text: str, width: int = 60) -> str:
+    """Break lines the way a PDF does, inside names and addresses too."""
+    out, column = [], 0
+    for c in text:
+        column = 0 if c == "\n" else column + 1
+        if c == " " and column >= width:
+            c, column = "\n", 0
+        out.append(c)
+    return "".join(out)
+
+
+def _upper(text: str) -> str:
+    return "".join(u if len(u := c.upper()) == 1 else c for c in text)
+
+
+# Every change keeps the length, so the marked spans stay right
+STRESS = {
+    "capitals": _upper,
+    "lower-case": lambda t: "".join(x if len(x := c.lower()) == 1 else c for c in t),
+    "wrapped-lines": _wrap,
+    "hard-spaces": lambda t: t.replace(" ", "\u00a0"),
+    "curly-marks": lambda t: t.replace("'", "\u2019").replace("-", "\u2011"),
+}
+
+
+def stressed(doc: Document, how: str) -> Document:
+    # Keys and wallets stop being valid in another case
+    skip = {"API_KEY", "SEED_PHRASE", "ETH_WALLET", "EMAIL"} if how in ("capitals", "lower-case", "curly-marks") else set()
+    text = STRESS[how](doc.text)
+    for a, b, kind in doc.spans:
+        if kind in skip:
+            text = text[:a] + doc.text[a:b] + text[b:]
+    return Document(f"{doc.id}+{how}", text, doc.spans, doc.cluster, [*doc.tags, how])
+
+
 # Documents for the optional medical and job title filters. The word lists were
 # written by hand from everyday knowledge, not taken from the libraries.
 CONDITIONS = ["type 2 diabetes", "asthma", "major depressive disorder", "HIV", "hepatitis C", "breast cancer",

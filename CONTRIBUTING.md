@@ -60,19 +60,15 @@ python -m pytest tests/
 
 ### Benchmarking
 
-Run accuracy benchmarks after detection changes:
+After a detection change, check that the engine leaks no more than before:
 
 ```bash
-# Quick test (100 samples)
-python tests/benchmark_accuracy.py --samples 100
-
-# Full test (1000 samples)
-python tests/benchmark_accuracy.py --samples 1000
+python -m evaluation.gate                                  # what CI runs
+python -m evaluation --split dev --misses 25 --save a.json # what was missed
+python -m evaluation --split dev --compare a.json          # after your change
 ```
 
-Current metrics (v1.3.0):
-- PERSON recall: 74%
-- ADDRESS recall: 65%
+Work on `dev`. `test` shows no misses on purpose, so its score stays honest. See [evaluation/README.md](evaluation/README.md).
 
 ### Commits
 

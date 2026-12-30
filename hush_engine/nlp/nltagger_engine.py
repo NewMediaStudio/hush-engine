@@ -11,8 +11,10 @@ Uses Apple's NaturalLanguage framework (available macOS 10.14+) for:
 License: MIT
 """
 
+import functools
 import string
 import sys
+import threading
 from typing import Iterable, Iterator, List, Tuple
 
 # Defer Presidio imports to avoid triggering the spaCy import chain at module load.
@@ -155,6 +157,19 @@ class NLDoc:
         return self.text
 
 
+# An NLTagger holds one text at a time. Pages of a PDF are read in parallel, so
+# without this a page could get another page's names, or crash the process.
+TAGGER_LOCK = threading.RLock()
+
+
+def one_at_a_time(function):
+    @functools.wraps(function)
+    def locked(*args, **kwargs):
+        with TAGGER_LOCK:
+            return function(*args, **kwargs)
+    return locked
+
+
 class NLTaggerNlpEngine:
     """
     Presidio NLP engine backed by macOS NLTagger.
@@ -192,6 +207,7 @@ class NLTaggerNlpEngine:
     def is_loaded(self) -> bool:
         return self._loaded
 
+    @one_at_a_time
     def process_text(self, text: str, language: str):
         """
         Process text through NLTagger pipeline.

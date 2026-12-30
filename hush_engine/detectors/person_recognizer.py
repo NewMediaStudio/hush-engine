@@ -24,6 +24,8 @@ from typing import Dict, List, Optional, Tuple
 
 from presidio_analyzer import AnalysisExplanation, EntityRecognizer, RecognizerResult
 
+from hush_engine.nlp.nltagger_engine import one_at_a_time
+
 # ============================================================================
 # Lazy-loaded NER engines
 # ============================================================================
@@ -288,6 +290,7 @@ def _load_transformers_ner():
 # NER Backend Functions
 # ============================================================================
 
+@one_at_a_time
 def detect_with_nltagger(text: str) -> List[Tuple[str, int, int, float]]:
     """
     Detect PERSON entities using macOS NLTagger (v1.8.0).

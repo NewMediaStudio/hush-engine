@@ -101,9 +101,9 @@ _STATE_NAMES = ("Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut
                 "Nova Scotia|Ontario|Prince Edward Island|Quebec|Québec|Saskatchewan")
 _POSTAL = r"(?:\d{5}(?:-\d{4})?|[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d|\d{4}(?!\d))"
 _UK_POSTAL = r"(?:[A-Z]{1,2}\d[A-Z\d]?[ ]?\d[A-Z]{2})"
-_UNIT = r"(?:(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl|Room|Rm|Bldg|Building|PO Box|P\.O\. Box|#)\.?[ ]?#?[ ]?[A-Z0-9][A-Z0-9\-]{0,6})"
+_UNIT = r"(?:(?i:Apt|Apartment|Suite|Ste|Unit|Floor|Fl|Room|Rm|Bldg|Building|PO Box|P\.O\. Box|#)\.?[ ]?#?[ ]?[A-Z0-9][A-Z0-9\-]{0,6})"
 _PLACE = r"[A-ZÀ-Þ][\w'’.\-]*(?:[ ](?:[A-ZÀ-Þ][\w'’.\-]*|of|on|upon|de|la|sur|the)){0,4}"
-_REGION = r"(?:(?:" + "|".join(_REGIONS.split()) + r")\b|" + _STATE_NAMES + r")"
+_REGION = r"(?:(?:" + "|".join(_REGIONS.split()) + r")\b|(?i:" + _STATE_NAMES + r"))"
 _SEP = r"(?:[ ]*,[ ]*\n?[ ]*|[ ]*\n[ \t]*|[ ]{2,})"
 # City, region and postcode; the postcode anchors the match
 _CITY_LINE = _PLACE + r"[ ]*,?[ ]+\(?" + _REGION + r"\)?\.?,?[ ]+" + _POSTAL
@@ -114,7 +114,7 @@ _ADDRESS = re.compile(
     + r"(?:" + _CITY_LINE + r"(?:" + _SEP + r"(?:USA|U\.S\.A\.|United States|Canada|Australia))?)\b")
 _ADDRESS_UK = re.compile(
     r"(?<![\w$#.])" + _STREET + r"(?:[, ]+" + _UNIT + r")?(?:" + _SEP + _PLACE + r"){1,3}(?:" + _SEP + r"|[ ]+)" + _UK_POSTAL + r"\b")
-_SUFFIX = (r"(?:Street|St|Avenue|Ave|Av|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Court|Ct|Crescent|Cres|Circle|Cir|Place|Pl|"
+_SUFFIX = (r"(?i:Street|St|Avenue|Ave|Av|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Court|Ct|Crescent|Cres|Circle|Cir|Place|Pl|"
            r"Terrace|Ter|Way|Parkway|Pkwy|Highway|Hwy|Square|Sq|Trail|Trl|Close|Grove|Gardens|Mews|Row|Quay|Loop|Alley)")
 _STREET_ONLY = re.compile(
     r"(?<![\w$#.])\d{1,6}[A-Za-z]?(?:[-/]\d{1,5})?(?:[ ](?:[NSEW]{1,2}\.?))?(?:[ ](?:\d{1,3}(?:st|nd|rd|th)|[A-ZÀ-Þ][\w'’\-]*)){1,4}[ ]"
@@ -122,10 +122,15 @@ _STREET_ONLY = re.compile(
 _PO_BOX = re.compile(r"\bP\.?\s?O\.?\s+Box\s+\d{1,7}\b", re.IGNORECASE)
 
 
+def unwrapped(text: str) -> str:
+    """The text without the line breaks a full line was wrapped at. Same length."""
+    return re.sub(r"(?<=[^\n]{40})\n(?=[^\s\-*•])", " ", text)
+
+
 def _addresses(text: str) -> Iterator[Match]:
     for pattern, kind in ((_ADDRESS, "full_address"), (_ADDRESS_UK, "full_address"),
                           (_STREET_ONLY, "street_address"), (_PO_BOX, "po_box")):
-        for m in pattern.finditer(text):
+        for m in pattern.finditer(unwrapped(text)):
             yield Match(m.start(), m.end(), "LOCATION", 0.9, kind)
 
 

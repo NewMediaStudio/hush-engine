@@ -13,8 +13,8 @@ from pathlib import Path
 
 from hush_engine.detection_config import VERSION
 
-from .documents import filters, fingerprint, golden, kaggle, kaggle_clean, synthetic
-from .runner import evaluate
+from .documents import STRESS, filters, fingerprint, golden, kaggle, kaggle_clean, stressed, synthetic
+from .runner import COMPONENTS, evaluate
 from .scoring import LOWER_IS_BETTER, METRICS, DocScore, by_type, paired_change, summarize
 
 ROOT = Path(__file__).parent.parent
@@ -31,7 +31,9 @@ def main():
     ap.add_argument("--save", type=Path, help="write scores for a later --compare")
     ap.add_argument("--compare", type=Path, help="scores saved from an earlier run on the same documents")
     ap.add_argument("--misses", type=int, default=0, help="print this many missed values (dev only)")
-    ap.add_argument("--no-nltagger", action="store_true", help="run as if off macOS, without Apple's name tagger")
+    ap.add_argument("--without", action="append", default=[], choices=sorted(COMPONENTS), help="run as if this were not installed")
+    ap.add_argument("--no-nltagger", action="append_const", dest="without", const="nltagger", help="same as --without nltagger")
+    ap.add_argument("--stress", choices=sorted(STRESS), help="change how every document is written")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
     if args.misses and args.split == "test":
@@ -47,9 +49,11 @@ def main():
         docs = golden(ROOT / "tests/data" / GOLDEN[args.split])
     else:
         docs = synthetic(args.split, args.per_template)
-    scores, speed = evaluate(docs, args.workers, args.verbose, not args.no_nltagger)
+    if args.stress:
+        docs = [stressed(d, args.stress) for d in docs]
+    scores, speed = evaluate(docs, args.workers, args.verbose, args.without)
 
-    print(f"\n{args.split}, engine {VERSION}{', no NLTagger' if args.no_nltagger else ''}: {len(docs)} documents, fingerprint {fingerprint(docs)}, "
+    print(f"\n{args.split}, engine {VERSION}{''.join(f', no {c}' for c in args.without)}{f', {args.stress}' if args.stress else ''}: {len(docs)} documents, fingerprint {fingerprint(docs)}, "
           f"median {speed['median_ms']:.0f} ms, p95 {speed['p95_ms']:.0f} ms")
     for name, value in summarize(scores).items():
         print(f"  {name:28s} {value:.2f}" if name.startswith("false") else f"  {name:28s} {value:6.1%}")

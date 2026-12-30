@@ -24,3 +24,11 @@ The run uses a clean HOME, so your own Hush settings neither affect it nor chang
 
 `tests/benchmark_accuracy.py` reports higher numbers because it pools values
 across documents and accepts partial matches. Do not compare the two.
+
+## Release gate and changed writing
+
+```bash
+python -m evaluation.gate                      # fails when leaks or false alarms pass the limits in gate.py
+python -m evaluation --split dev --stress capitals   # also: lower-case, wrapped-lines, hard-spaces, curly-marks
+python -m evaluation --split dev --without lightgbm  # what a component is worth
+```

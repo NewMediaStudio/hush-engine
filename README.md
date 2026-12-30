@@ -253,6 +253,21 @@ Set the `HUSH_AUDIT=1` environment variable to opt into internal audit logging (
 
 ## Performance
 
+The number that matters for redaction is how many documents still show something private after everything found is hidden.
+Version 1.13, on a Mac with default settings, scored letter by letter:
+
+| Documents | With a leak | False alarms per document |
+|---|---|---|
+| 340 generated forms, letters and records that no rule was tuned on | 10.7% | 0.34 |
+| 150 real student essays (Kaggle) | 4.7% | 6.9 |
+
+So check the result before you share it. Most of what is missed is names. Text written entirely in lower case is a known
+weakness: most names in it are missed. Reproduce with `python -m evaluation --split test`; see [evaluation](evaluation/README.md).
+
+### Older benchmark (v1.11)
+
+This one counts a value as found when some of its words are, so its scores are higher and do not compare with the table above.
+
 Synthetic golden set (1,000 samples generated with Faker):
 
 | Metric | Score |
@@ -310,8 +325,8 @@ python tests/benchmark_accuracy.py --samples 1000 \
 git clone https://github.com/NewMediaStudio/hush-engine.git
 cd hush-engine
 pip install -e ".[dev]"
-python -m spacy download en_core_web_lg
-pytest tests/
+pytest tests/ --ignore=tests/benchmark_accuracy.py --ignore=tests/benchmark_llm_comparison.py
+python -m evaluation.gate   # leaks and false alarms, about a minute
 ```
 
 ### Benchmarks

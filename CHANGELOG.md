@@ -5,6 +5,30 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0] - Unreleased
+
+Documents that still show something private after redaction: 10.7% on held-back documents, from 56.5% before this work, and 4.7% on
+150 real essays, from 30.0%. False alarms on the essays fell from 14.0 to 6.9 each.
+
+### Fixed
+
+- **Images and PDFs:** boxes cover every letter of a match. Lines that Apple's accurate mode skips are read again.
+- **PDFs:** scanning several pages at once could crash inside Apple's name finder. It now handles one text at a time.
+- **Spreadsheets:** every cell of every sheet is scanned.
+- Two values side by side, such as a phone number and an SSN, no longer cancel each other.
+- Saved switches and thresholds apply during detection.
+- National ID checks that never ran, or rejected valid numbers.
+- The medical, job title and Privacy Filter options, which could not find anything.
+- Detection never uses the network.
+
+### Added
+
+- Presets for HIPAA, US court filings, GDPR, PIPEDA, CCPA and PCI DSS (`hush_engine/presets.json`).
+- Developer keys, wallets, card security codes, record numbers, more national IDs, and sensitive details such as religion.
+- Names by evidence: a bundled list of names from 50 more locales, repeated mentions, names in capitals, usernames.
+- Addresses that wrap over two lines.
+- `python -m evaluation`, and a release gate in CI (`python -m evaluation.gate`).
+
 ## [1.12.1] - 2026-05-12
 
 ### Added

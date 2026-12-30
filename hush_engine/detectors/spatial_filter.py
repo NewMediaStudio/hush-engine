@@ -38,6 +38,10 @@ HEADER_FOOTER_ENTITIES = frozenset({
 })
 
 
+# Known names, valid numbers and labelled values score at least this
+SURE = 0.8
+
+
 @dataclass
 class SpatialContext:
     """
@@ -446,7 +450,8 @@ def apply_spatial_filtering(
                     continue
 
         # Apply zone penalty for header/footer
-        zone_penalty = get_zone_penalty(bbox, context.page_height, context, entity_type)
+        # Only guesses lose confidence there: a letterhead holds real names and numbers
+        zone_penalty = 0.0 if confidence >= SURE else get_zone_penalty(bbox, context.page_height, context, entity_type)
         if zone_penalty != 0:
             new_confidence = max(0.0, confidence + zone_penalty)
             entity = dict(entity)  # Copy to avoid mutation

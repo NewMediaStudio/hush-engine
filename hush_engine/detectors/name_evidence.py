@@ -11,6 +11,7 @@ from typing import Iterable, Iterator, List, Set
 
 from hush_engine.data.names_database import get_names_database
 
+from .names_addresses import unwrapped
 from .structured import Match
 
 _WORD = r"[A-ZÀ-ÖØ-Þ][^\W\d_]*(?:['’\-][^\W\d_]+)*"
@@ -66,9 +67,11 @@ def known_names(text: str, found: Iterable) -> Iterator[Match]:
         return names.is_name(_plain(word)) and not _common(word, lower)
 
     seen: List[str] = [text[f.start:f.end] for f in found]
-    for m in _PAIR.finditer(text):
+    line, at = unwrapped(text), 0
+    while m := _PAIR.search(line, at):
         words = re.findall(_WORD, m.group())
-        # Stop at the first word that cannot belong to the name
+        # "DEAR MARIA LOPEZ": try again from the next word
+        at = m.start(2)
         if len(words) < 2 or not names.is_first_name(_plain(words[0])) or _common(words[0], lower):
             continue
         end = m.start(2)
@@ -80,7 +83,8 @@ def known_names(text: str, found: Iterable) -> Iterator[Match]:
             end = m.start(2) + w.end()
         if end > m.start(2):
             yield Match(m.start(), end, "PERSON", 0.85, "known_name")
-            seen.append(text[m.start():end])
+            seen.append(line[m.start():end])
+            at = end
 
     for m in _LAST_FIRST.finditer(text):
         if (names.is_last_name(_plain(m[1])) and names.is_first_name(_plain(m[2])) and m[2].lower() not in _AMBIGUOUS

@@ -18,13 +18,13 @@ Branch `claude/project-thread-1xnve1`. Update this file with each push.
 ## After the detection changes so far
 | Documents with a leak | Before | Now |
 |---|---|---|
-| test (never tuned on) | 56.5% | 16.1% |
-| dev | 51.8% | 0.9% |
-| golden-synthetic | 33.8% | 0.8% |
+| test (never tuned on) | 56.5% | 10.7% |
+| dev | 51.8% | 0.6% |
+| golden-synthetic | 33.8% | 0.5% |
 | kaggle (150 real essays) | 30.0% | 4.7% |
 
 False alarms fell from 14.0 to 6.9 per essay on kaggle. Rules for names were written on other essays (`kaggle(..., seed=11)`, minus these 150).
-What is left on test is names (84% fully hidden). On kaggle it is student numbers inside a line.
+What is left on test is names (90% fully hidden). On kaggle it is student numbers inside a line.
 
 - `detectors/structured.py`: keys, IDs, wallets, labelled sensitive details. New types `SENSITIVE`, `CRYPTO`, `JOB_TITLE`.
 - `detectors/names_addresses.py`: trims name spans before filtering, finds labelled names, court parties, whole addresses.
@@ -39,6 +39,12 @@ What is left on test is names (84% fully hidden). On kaggle it is student number
 
 ## Values side by side
 `python -m evaluation.pairs` puts every kind of labelled value beside every other (17 kinds, 4 separators). Filters that read nearby words cancelled each other: "Phone (415) 555-0147, SSN 482-91-4821" hid neither number. Before: 5.1% of values leaked, now none. `structured.py` treats unmistakable formats as exact matches.
+
+## Robustness and the release gate
+`--stress` rewrites the dev documents: capitals, lower case, wrapped lines, hard spaces, curly marks. The first run found names in capitals (20% of documents leaked, now 6.5%) and wrapped addresses (12%, now 0.6%).
+`python -m evaluation.gate` fails above the limits in `gate.py`; CI runs it on Python 3.12.
+`tests/test_robustness.py` also scans in four threads. Apple's name finder shared one text between threads: a segmentation fault without the lock in `nlp/nltagger_engine.py`.
+`data/popular_names/world_names.json` comes from `tools/world_names.py`. It leaves out US and UK names, because golden-synthetic was made with those.
 
 ## Settings
 `DetectionConfig.wants()` applies the user's switches and moved thresholds, in text, images, PDFs and spreadsheets. An untouched threshold never hides a match. Types without a switch follow `SWITCH_FOR`. With Email off, the address is not hidden as a username, and spreadsheets clear single cells instead of columns.
@@ -57,8 +63,8 @@ What is left on test is names (84% fully hidden). On kaggle it is student number
 | EDGAR Tools | remove | downloads public SEC filings; needs Python 3.11, the app has 3.10 | |
 
 ## Next
-2. Settings and names below; national ID checks are repaired (`detectors/id_checks.py`).
-7. Release gate in CI. 8. Training with grouped splits. 9. Compare outside models.
+1. Training with grouped splits. The trained models help little: without LightGBM, dev leaks were 3.9% against 0.9%, and test showed no clear change.
+2. Compare outside models. 3. Lower-case text: most names in it are missed (`--split dev --stress lower-case`).
 
 ## Not in git on purpose
 Kaggle data (get it from Kaggle), saved score files (regenerate with `--save`).
