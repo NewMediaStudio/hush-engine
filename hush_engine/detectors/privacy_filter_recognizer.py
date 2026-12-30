@@ -70,7 +70,7 @@ PRIVACY_FILTER_AVAILABLE = False
 
 
 def _load_privacy_filter(model_id: Optional[str] = None) -> None:
-    """Lazy-load the OpenAI Privacy Filter HF pipeline on first use.
+    """Load the OpenAI Privacy Filter on first use, if it is on this computer.
 
     Backend selection via ``HUSH_PRIVACY_FILTER_BACKEND``:
       - ``torch`` (default): the original transformers pipeline path.
@@ -115,6 +115,8 @@ def _load_privacy_filter(model_id: Optional[str] = None) -> None:
         return
 
     try:
+        from hush_engine.offline import local_model
+        model_path = local_model(resolved_model, revision)
         if backend == "onnx":
             try:
                 from optimum.onnxruntime import ORTModelForTokenClassification
@@ -128,9 +130,9 @@ def _load_privacy_filter(model_id: Optional[str] = None) -> None:
             onnx_file = os.environ.get(
                 "HUSH_PRIVACY_FILTER_ONNX_FILE", _DEFAULT_ONNX_FILE
             )
-            tokenizer = AutoTokenizer.from_pretrained(resolved_model, revision=revision)
+            tokenizer = AutoTokenizer.from_pretrained(model_path)
             ort_model = ORTModelForTokenClassification.from_pretrained(
-                resolved_model, file_name=onnx_file, revision=revision
+                model_path, file_name=onnx_file
             )
             _privacy_filter_pipeline = pipeline(
                 task="token-classification",
@@ -143,8 +145,7 @@ def _load_privacy_filter(model_id: Optional[str] = None) -> None:
             # whole spans and is what the HF model card example uses.
             _privacy_filter_pipeline = pipeline(
                 task="token-classification",
-                model=resolved_model,
-                revision=revision,
+                model=model_path,
                 aggregation_strategy="simple",
                 device=-1,  # CPU; transformers auto-upgrades to MPS/CUDA if available elsewhere
             )

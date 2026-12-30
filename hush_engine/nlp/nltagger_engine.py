@@ -69,6 +69,15 @@ _NER_TAG_MAP = {
 }
 
 
+def utf16_safe(text: str) -> str:
+    """Swap characters such as emoji for a one-unit stand-in.
+
+    Apple's framework counts UTF-16 units and Python counts characters, so one
+    emoji would shift every position after it.
+    """
+    return text if text.isascii() else "".join(c if ord(c) < 0x10000 else "\u25a1" for c in text)
+
+
 class NLToken:
     """Lightweight token object duck-typed to match spaCy Token interface.
 
@@ -193,7 +202,7 @@ class NLTaggerNlpEngine:
         if not self._loaded:
             self.load()
 
-        self._tagger.setString_(text)
+        self._tagger.setString_(utf16_safe(text))
 
         tokens = []
         entities = []

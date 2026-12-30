@@ -190,15 +190,17 @@ def _load_gliner():
     try:
         from gliner import GLiNER
 
+        from hush_engine.offline import local_model
+
         # Use the PII-specific model for best results
         try:
-            _gliner_model = GLiNER.from_pretrained("knowledgator/gliner-pii-large-v1.0")
+            _gliner_model = GLiNER.from_pretrained(local_model("knowledgator/gliner-pii-large-v1.0"), local_files_only=True)
             sys.stderr.write("[PersonRecognizer] Loaded GLiNER PII model\n")
             GLINER_AVAILABLE = True
         except Exception as e:
             # Fall back to base model
             try:
-                _gliner_model = GLiNER.from_pretrained("urchade/gliner_medium-v2.1")
+                _gliner_model = GLiNER.from_pretrained(local_model("urchade/gliner_medium-v2.1"), local_files_only=True)
                 sys.stderr.write("[PersonRecognizer] Loaded GLiNER base model\n")
                 GLINER_AVAILABLE = True
             except Exception:
@@ -218,9 +220,11 @@ def _load_flair():
         from flair.data import Sentence  # noqa: F401 — availability probe
         from flair.models import SequenceTagger
 
+        from hush_engine.offline import local_model
+
         # Use the fast NER model (good balance of speed and accuracy)
         try:
-            _flair_tagger = SequenceTagger.load("flair/ner-english-fast")
+            _flair_tagger = SequenceTagger.load(f"{local_model('flair/ner-english-fast')}/pytorch_model.bin")
             sys.stderr.write("[PersonRecognizer] Loaded Flair NER model\n")
             FLAIR_AVAILABLE = True
         except Exception as e:
@@ -263,10 +267,12 @@ def _load_transformers_ner():
     try:
         from transformers import pipeline
 
+        from hush_engine.offline import local_model
+
         # Use BERT-base NER - good balance of speed and accuracy
         _transformers_ner = pipeline(
             'ner',
-            model='dslim/bert-base-NER',
+            model=local_model('dslim/bert-base-NER'),
             aggregation_strategy='simple',
             device=-1  # CPU by default, change to 0 for GPU
         )
@@ -299,7 +305,8 @@ def detect_with_nltagger(text: str) -> List[Tuple[str, int, int, float]]:
     import NaturalLanguage
 
     results = []
-    _nltagger_ner.setString_(text)
+    from hush_engine.nlp.nltagger_engine import utf16_safe
+    _nltagger_ner.setString_(utf16_safe(text))
 
     # Collect person name spans
     current_name = ""

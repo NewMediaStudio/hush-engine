@@ -371,6 +371,10 @@ class PIIDetector:
         # Try 2: spaCy (optional, install with: pip install hush-engine[spacy])
         if nlp_engine is None:
             try:
+                # Presidio downloads a missing spaCy model, so check for it first
+                from spacy.util import is_package
+                if not is_package("en_core_web_sm"):
+                    raise ImportError("en_core_web_sm is not installed")
                 nlp_config = {
                     "nlp_engine_name": "spacy",
                     "models": [{"lang_code": "en", "model_name": "en_core_web_sm"}]
@@ -381,25 +385,27 @@ class PIIDetector:
             except Exception:
                 pass
 
-        if nlp_engine is not None:
-            # Context enhancer: boost score by 0.35 when context words found
-            # within a 5-token window (e.g., "Patient John Smith" boosts PERSON)
-            context_enhancer = LemmaContextAwareEnhancer(
-                context_similarity_factor=0.35,
-                min_score_with_context_similarity=0.4,
-                context_prefix_count=10,  # Wider window for structured/HTML text
-                context_suffix_count=5
-            )
+        # Try 3: plain word splitting, no name tagging
+        self._nlp_enabled = nlp_engine is not None
+        if nlp_engine is None:
+            from hush_engine.nlp.basic_engine import BasicNlpEngine
+            nlp_engine = BasicNlpEngine()
+            nlp_engine.load()
+            self._nlp_backend = "basic"
 
-            self.analyzer = AnalyzerEngine(
-                nlp_engine=nlp_engine,
-                context_aware_enhancer=context_enhancer
-            )
-            self._nlp_enabled = True
-        else:
-            # Fallback to regex-only mode if no NLP backend available
-            self.analyzer = AnalyzerEngine(nlp_engine=None)
-            self._nlp_enabled = False
+        # Context enhancer: boost score by 0.35 when context words found
+        # within a 5-token window (e.g., "Patient John Smith" boosts PERSON)
+        context_enhancer = LemmaContextAwareEnhancer(
+            context_similarity_factor=0.35,
+            min_score_with_context_similarity=0.4,
+            context_prefix_count=10,  # Wider window for structured/HTML text
+            context_suffix_count=5
+        )
+
+        self.analyzer = AnalyzerEngine(
+            nlp_engine=nlp_engine,
+            context_aware_enhancer=context_enhancer
+        )
 
         # Split recognizer loading: core (regex-only) always loaded,
         # extended (NER-dependent) deferred until first analyze_text call.
