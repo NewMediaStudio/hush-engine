@@ -130,8 +130,9 @@ def unwrapped(text: str) -> str:
 def _addresses(text: str) -> Iterator[Match]:
     for pattern, kind in ((_ADDRESS, "full_address"), (_ADDRESS_UK, "full_address"),
                           (_STREET_ONLY, "street_address"), (_PO_BOX, "po_box")):
-        for m in pattern.finditer(unwrapped(text)):
-            yield Match(m.start(), m.end(), "LOCATION", 0.9, kind)
+        for version in {text, unwrapped(text)}:
+            for m in pattern.finditer(version):
+                yield Match(m.start(), m.end(), "LOCATION", 0.9, kind)
 
 
 def find_names_and_addresses(text: str) -> List[Match]:

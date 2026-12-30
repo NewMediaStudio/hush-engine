@@ -21,10 +21,10 @@ Branch `claude/project-thread-1xnve1`. Update this file with each push.
 | test (never tuned on) | 56.5% | 10.7% |
 | dev | 51.8% | 0.6% |
 | golden-synthetic | 33.8% | 0.5% |
-| kaggle (150 real essays) | 30.0% | 4.7% |
+| kaggle (150 real essays) | 30.0% | 2.7% |
 
-False alarms fell from 14.0 to 6.9 per essay on kaggle. Rules for names were written on other essays (`kaggle(..., seed=11)`, minus these 150).
-What is left on test is names (90% fully hidden). On kaggle it is student numbers inside a line.
+False alarms fell from 14.0 to 6.9 per essay on kaggle. Rules for names were written on other essays (`kaggle(..., seed=11)`, minus these 150). The student number rules were written after looking at misses in golden-kaggle, which may overlap with these, so read 2.7% as a practice score.
+What is left on test is names (90% fully hidden).
 
 - `detectors/structured.py`: keys, IDs, wallets, labelled sensitive details. New types `SENSITIVE`, `CRYPTO`, `JOB_TITLE`.
 - `detectors/names_addresses.py`: trims name spans before filtering, finds labelled names, court parties, whole addresses.
@@ -50,7 +50,7 @@ What is left on test is names (90% fully hidden). On kaggle it is student number
 `tools/train_lgbm_ner.py` split single words at random after making noisy copies, and chose the threshold on the data it then reported. Now a name, with all its copies, stays on one side of a 70/10/10/10 split (train, early stopping, threshold, test). The metadata records options, seed, commit, input file hashes and results, and the engine uses the saved threshold.
 The 0.99 it reports on its own generated sentences says little: they come from the same templates. Decide with `python -m evaluation --models DIR --compare ...`.
 A new name model (`--entity-type PERSON --samples 6000`) was tried and **not adopted**: false alarms fell from 6.9 to 5.5 per essay, but leaks on golden-synthetic rose from 0.5% to 1.4%.
-Open question: nobody recorded what the current name model (28 March 2026) was trained on. A Kaggle training file from two days earlier exists, so its kaggle scores may flatter it. Without any LightGBM model kaggle is 5.3%, against 4.7%.
+Open question: nobody recorded what the current name model (28 March 2026) was trained on. A Kaggle training file from two days earlier exists, so its kaggle scores may flatter it. Without any LightGBM model kaggle was 5.3%, against 4.7% at the time.
 
 ## Settings
 `DetectionConfig.wants()` applies the user's switches and moved thresholds, in text, images, PDFs and spreadsheets. An untouched threshold never hides a match. Types without a switch follow `SWITCH_FOR`. With Email off, the address is not hidden as a username, and spreadsheets clear single cells instead of columns.

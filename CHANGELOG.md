@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.13.0] - Unreleased
 
-Documents that still show something private after redaction: 10.7% on held-back documents, from 56.5% before this work, and 4.7% on
+Documents that still show something private after redaction: 10.7% on held-back documents, from 56.5% before this work, and 2.7% on
 150 real essays, from 30.0%. False alarms on the essays fell from 14.0 to 6.9 each.
 
 ### Fixed

@@ -19,6 +19,11 @@ _PAIR = re.compile(rf"(?<![\w@./\-])({_WORD})((?:[ \u00a0](?:[A-Z]\.|{_WORD}|de|
 _ONE = re.compile(rf"(?<![\w@./\-]){_WORD}(?![\w@]|[-./]\w)")
 _FIELD = re.compile(r"[^\n\t|,;:()–—\u00a0]+")
 _OWN_LINE_NUMBER = re.compile(r"^[ \t]*(\d{8,14})[ \t]*$", re.MULTILINE)
+# "Interviewer Pin No.: 210701234567", "ROLL AB:2107Y1A0512". A PIN of 3 to 8 digits is a card code, see structured.py
+_STUDENT_NUMBER = re.compile(
+    r"\b(?:roll|pin|enrol?lment|matric(?:ulation)?|reg(?:istration|d)?\.?|hall ?ticket)\s*(?:number|num|no)?\.?\s*[:#\-]?\s*"
+    r"(?P<value>(?:[A-Z][A-Za-z]\.?:)?(?=[A-Z0-9]*\d{4})[A-Z0-9]{9,14})(?!\w)", re.IGNORECASE)
+_LONG_NUMBER = re.compile(r"(?<![\w.,/#=\-+$€£])\d{12}(?![\w/=\-]|[.,]\d)")
 _LABELLED_USER = re.compile(
     r"\b(?:user(?:name)?|login|handle|account|assigned to|assignee|comment(?:ed)? by|created by|updated by|reported by|"
     r"reporter|closed by|reviewed by|member|profile|logged in as|signed in as)\s*[:=]?\s+@?(?P<value>[a-z][a-z0-9._\-]{3,29})"
@@ -120,6 +125,10 @@ def known_names(text: str, found: Iterable) -> Iterator[Match]:
 def numbers_and_usernames(text: str) -> Iterator[Match]:
     for m in _OWN_LINE_NUMBER.finditer(text):
         yield Match(m.start(1), m.end(1), "ID", 0.85, "number_alone")
+    for m in _STUDENT_NUMBER.finditer(text):
+        yield Match(m.start("value"), m.end("value"), "ID", 0.9, "student_number")
+    for m in _LONG_NUMBER.finditer(text):
+        yield Match(m.start(), m.end(), "ID", 0.8, "long_number")
     names = get_names_database()
     for m in _CERTAIN_USER.finditer(text):
         group = "a" if m["a"] else "b"

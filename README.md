@@ -259,7 +259,7 @@ Version 1.13, on a Mac with default settings, scored letter by letter:
 | Documents | With a leak | False alarms per document |
 |---|---|---|
 | 340 generated forms, letters and records that no rule was tuned on | 10.7% | 0.34 |
-| 150 real student essays (Kaggle) | 4.7% | 6.9 |
+| 150 real student essays (Kaggle), used while improving the rules | 2.7% | 6.9 |
 
 So check the result before you share it. Most of what is missed is names. Text written entirely in lower case is a known
 weakness: most names in it are missed. Reproduce with `python -m evaluation --split test`; see [evaluation](evaluation/README.md).
