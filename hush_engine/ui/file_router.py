@@ -70,7 +70,7 @@ except ImportError:
     PDFPLUMBER_AVAILABLE = False
     pdfplumber = None
 
-from .. import spreadsheet
+from .. import presets, spreadsheet
 from ..anonymizers import ImageAnonymizer, SpreadsheetAnonymizer
 from ..image_optimizer import optimize_image
 from ..pdf import PDFProcessor
@@ -846,6 +846,7 @@ class FileRouter:
                 )
                 pii_detections.append({
                     'entity_type': entity.entity_type,
+                    'subtype': presets.subtype(entity.entity_type, merged_region.text[:entity.start], entity.text),
                     'text': entity.text,
                     'confidence': entity.confidence,
                     'bbox': entity_bbox
@@ -1034,6 +1035,7 @@ class FileRouter:
                 )
                 page_detections.append({
                     'entity_type': entity.entity_type,
+                    'subtype': presets.subtype(entity.entity_type, merged_region.text[:entity.start], entity.text),
                     'text': entity.text,
                     'confidence': entity.confidence,
                     'bbox': entity_bbox,
@@ -1348,11 +1350,12 @@ class FileRouter:
         """
         # Get bboxes for selected items only
         selected_bboxes = [detections[i]['bbox'] for i in selected_indices]
+        labels = [detections[i].get('replacement') for i in selected_indices]
 
         # Load and redact
         img = Image.open(input_path)
         if selected_bboxes:
-            scrubbed = self.image_anonymizer.redact_regions(img, selected_bboxes, color=redaction_color)
+            scrubbed = self.image_anonymizer.redact_regions(img, selected_bboxes, color=redaction_color, labels=labels)
         else:
             scrubbed = img
 
@@ -1398,7 +1401,7 @@ class FileRouter:
             if page_num not in selected_by_page:
                 selected_by_page[page_num] = []
 
-            selected_by_page[page_num].append(detection['bbox'])
+            selected_by_page[page_num].append((detection['bbox'], detection.get('replacement')))
 
         # Process each page
         scrubbed_pages = []
@@ -1406,7 +1409,8 @@ class FileRouter:
             page_image = page_images[page_num - 1]  # 0-indexed
 
             # Get bboxes for this page
-            page_bboxes = selected_by_page.get(page_num, [])
+            page_bboxes = [bbox for bbox, _ in selected_by_page.get(page_num, [])]
+            labels = [label for _, label in selected_by_page.get(page_num, [])]
 
             if page_bboxes:
                 # SECURITY: Save to secure temp file for processing
@@ -1416,7 +1420,7 @@ class FileRouter:
                 try:
                     # Load and redact
                     img = Image.open(temp_path)
-                    scrubbed = self.image_anonymizer.redact_regions(img, page_bboxes, color=redaction_color)
+                    scrubbed = self.image_anonymizer.redact_regions(img, page_bboxes, color=redaction_color, labels=labels)
 
                     # Optionally optimize the page image
                     if optimize:
@@ -1516,6 +1520,26 @@ class FileRouter:
             'pii_regions': len(pii_regions),
             'pii_count': pii_count
         }
+
+    def detect(self, input_path: str, preset: Optional[str] = None):
+        """Find private values in any supported file, under a preset if one is given.
+
+        With a preset, each detection also has `action` ("hide" or "review")
+        and `replacement` (text for the bar, or None). See presets.py.
+        """
+        from ..detection_config import get_config
+        file_type = self.detect_file_type(input_path)
+        finders = {'image': self.detect_pii_image, 'pdf': self.detect_pii_pdf, 'spreadsheet': self.detect_pii_spreadsheet}
+        if file_type not in finders:
+            raise ValueError(f"Unsupported file type: {file_type}")
+        chosen = presets.get_preset(preset) if preset else None
+        with get_config().using_preset(chosen):
+            result = finders[file_type](input_path)
+        if chosen is None:
+            return result
+        if isinstance(result, list):
+            return presets.apply(chosen, result)
+        return {**result, 'detections': presets.apply(chosen, result['detections'])}
 
     def detect_pii_spreadsheet(self, input_path: str) -> List[Dict[str, Any]]:
         """Check every cell of every sheet, hidden ones included, without saving.

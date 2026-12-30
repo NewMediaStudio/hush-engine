@@ -143,6 +143,7 @@ ALLOWED_METHODS = {
     'detectPII',
     'saveScrubbed',
     'getPDFPage',
+    'getPresets',
     'getConfig',
     'saveConfig',
     'resetConfig',
@@ -316,14 +317,12 @@ class RPCServer:
         # which regularly contains PII (e.g. jane_doe_passport.jpg).
         audit_log.info(f"DETECT | type={file_type} | id={_audit_hash(str(validated_path))}")
 
-        if file_type == 'image':
-            return self.router.detect_pii_image(file_path_str)
-        elif file_type == 'spreadsheet':
-            return self.router.detect_pii_spreadsheet(file_path_str)
-        elif file_type == 'pdf':
-            return self.router.detect_pii_pdf(file_path_str)
-        else:
-            raise ValueError(f"Unsupported file type: {file_type}")
+        return self.router.detect(file_path_str, preset=params.get('preset'))
+
+    def handle_get_presets(self, params):
+        """Handle getPresets request: the data in presets.json"""
+        from hush_engine import presets
+        return {"presets": presets.list_presets()}
 
     def handle_save_scrubbed(self, params):
         """Handle saveScrubbed request"""
@@ -558,6 +557,8 @@ class RPCServer:
                 result = self.handle_detect_pii(params)
             elif method == 'saveScrubbed':
                 result = self.handle_save_scrubbed(params)
+            elif method == 'getPresets':
+                result = self.handle_get_presets(params)
             elif method == 'getConfig':
                 result = self.handle_get_config(params)
             elif method == 'saveConfig':

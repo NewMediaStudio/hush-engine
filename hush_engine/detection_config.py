@@ -5,6 +5,7 @@ Detection Config - Manages PII detection thresholds with auto-adjustment
 
 import json
 import logging
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -192,6 +193,7 @@ class DetectionConfig:
         else:
             self.config_path = Path.home() / ".hush" / "detection_config.json"
 
+        self._preset: Optional[Dict[str, Any]] = None
         self.config: Dict[str, Any] = self._defaults()
         self._load_config()
 
@@ -296,8 +298,20 @@ class DetectionConfig:
                 return settings[kind]
         return None
 
+    @contextmanager
+    def using_preset(self, preset: Optional[Dict[str, Any]]):
+        """While a preset is in use it decides what to look for, not the saved settings."""
+        before, self._preset = self._preset, preset
+        try:
+            yield
+        finally:
+            self._preset = before
+
     def is_enabled(self, entity_type: str) -> bool:
-        """False if the user switched this type off."""
+        """False if the user switched this type off, or the preset in use keeps it."""
+        if self._preset:
+            from .presets import needs
+            return needs(self._preset, entity_type)
         return self._setting("enabled_entities", entity_type, lambda kind: True) is None
 
     def user_threshold(self, entity_type: str) -> Optional[float]:
@@ -306,6 +320,8 @@ class DetectionConfig:
         Untouched values never hide a match: detection has its own, finer
         thresholds (ENTITY_THRESHOLDS in pii_detector.py).
         """
+        if self._preset:
+            return None
         return self._setting("thresholds", entity_type, DEFAULT_THRESHOLDS.get)
 
     def wants(self, entity_type: str, confidence: float) -> bool:

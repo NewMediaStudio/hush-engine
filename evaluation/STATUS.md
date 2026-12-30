@@ -41,6 +41,9 @@ False alarms rose from 14.0 to 14.9 per essay on kaggle.
 ## Settings
 `DetectionConfig.wants()` applies the user's switches and moved thresholds, in text, images, PDFs and spreadsheets. An untouched threshold never hides a match. Types without a switch follow `SWITCH_FOR`. With Email off, the address is not hidden as a username, and spreadsheets clear single cells instead of columns.
 
+## Presets
+`hush_engine/presets.json` holds the data and `presets.py` explains the format. HIPAA Safe Harbor, US court Rule 5.2, GDPR, Canada, California, PCI DSS. `FileRouter.detect(path, preset=id)`, or `preset` in the `detectPII` request; `getPresets` lists them. The kept part, such as the last four digits, is written on the bar. ZIP codes go completely under HIPAA: published lists of restricted prefixes disagree. Never call the result compliant.
+
 ## Optional filters in the app's Preferences
 | Filter | Verdict | Fully hidden before | Now |
 |---|---|---|---|
@@ -54,7 +57,7 @@ False alarms rose from 14.0 to 14.9 per essay on kaggle.
 ## Next
 1. Remaining names, mostly first names alone and repeated mentions.
 2. Settings and names below; national ID checks are repaired (`detectors/id_checks.py`).
-6. Compliance presets as data. 7. Release gate in CI. 8. Training with grouped splits. 9. Compare outside models.
+7. Release gate in CI. 8. Training with grouped splits. 9. Compare outside models.
 
 ## Not in git on purpose
 Kaggle data (get it from Kaggle), saved score files (regenerate with `--save`).

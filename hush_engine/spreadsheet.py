@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+from . import presets
+
 MIN_CONFIDENCE = 0.5
 _CHUNK = 25            # values checked together
 _ENOUGH = 200          # distinct values after which a mostly private column needs no more proof
@@ -173,7 +175,8 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
         detections.append({
             "entity_type": min(kinds, key=lambda k: (-kinds[k], k)),
             "entity_types": sorted(kinds, key=lambda k: (-kinds[k], k)),
-            "text": label, "confidence": max(c for _, c in hits), "bbox": None, "ref": ref, **extra,
+            "text": label, "confidence": max(c for _, c in hits), "bbox": None, "ref": ref,
+            "subtype": presets.subtype(max(kinds, key=kinds.get), label, label), **extra,
         })
 
     for t, table in enumerate(book.tables):
@@ -203,13 +206,17 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
                     break
             if data_first:
                 hits.update(scan.check([first]))
-            if named and body:
-                hits = hits or {body[0]: (named, 0.9)}
+            # A "contact" column can hold addresses, which stay when Email is off
+            left_alone = {v for v in body if "@" in v} if not settings.is_enabled("EMAIL_ADDRESS") else set()
+            if named and set(body) - left_alone:
+                hits = hits or {next(v for v in body if v not in left_alone): (named, 0.9)}
             if not hits:
                 continue
             whole = bool(named) or checked < len(to_check) or (not single_cells and len(hits) >= _MOSTLY * len(body))
             cells = None if whole else sorted(r for v in hits for r in places[v])
-            if whole and data_first:
+            if whole and left_alone:
+                cells = sorted(r for v, rows in places.items() if v and v not in left_alone for r in rows if r or data_first)
+            elif whole and data_first:
                 cells = sorted(r for v, rows in places.items() if v for r in rows)
             add(f"column:{t}:{c}", f"{where}Column: {first if first and not data_first else c + 1}", hits.values(),
                 sheet=table.title, column=first or c, cells=cells)
@@ -233,7 +240,8 @@ def redact(book: Book, detections: Iterable[Dict[str, Any]], replacement=None) -
         for r in rows:
             row = table.rows[r]
             if c < len(row) and cell_text(row[c]):
-                row[c] = replacement if replacement is not None else label("x", d["entity_type"])
+                readable = presets.readable_part(d["rule"], cell_text(row[c])) if d.get("rule") else None
+                row[c] = readable or (replacement if replacement is not None else label("x", d["entity_type"]))
                 changed += 1
     return changed
 
