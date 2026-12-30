@@ -69,6 +69,9 @@ def _is_country(word: str) -> bool:
     return word.lower() not in {"jordan", "chad", "georgia", "israel"} and get_countries_database().is_country(word)
 
 
+_OWNER = re.compile(r"['’][sS]$")
+
+
 def _plain(word: str) -> str:
     return word.title() if word.isupper() else word
 
@@ -98,11 +101,15 @@ def known_names(text: str, found: Iterable) -> Iterator[Match]:
             continue
         end = m.start(2)
         for w in re.finditer(rf"[ \u00a0](?:[A-Z]\.|{_WORD}|\w+)", m[2]):
-            if re.fullmatch(_WORD, w.group()[1:]) and len(w.group()) > 2 and not name_like(w.group()[1:]):
+            owner = _OWNER.search(w.group())        # "Maria Garcia's email"
+            word = _OWNER.sub("", w.group()[1:])
+            if re.fullmatch(_WORD, word) and len(word) > 1 and not name_like(word):
                 break
             if re.fullmatch(r"[ \u00a0][A-Z]", w.group()):      # "So I", not an initial
                 break
-            end = m.start(2) + w.end()
+            end = m.start(2) + (owner.start() + w.start() if owner else w.end())
+            if owner:
+                break
         if end > m.start(2):
             yield Match(m.start(), end, "PERSON", 0.85, "known_name")
             seen.append(line[m.start():end])
@@ -130,8 +137,10 @@ def known_names(text: str, found: Iterable) -> Iterator[Match]:
     for m in singles:
         word = re.sub(r"['’]s$", "", m.group())
         inside = m.start() > 0 and text[max(0, m.start() - 2):m.start()].strip(" \u00a0(\"“") not in (".", "!", "?", "")
+        # At the start of a sentence every word has a capital, but "John's" still belongs to someone
+        owner = word != m.group()
         if word in parts or (names.is_first_name(word) and word.lower() not in _AMBIGUOUS and len(word) > 3
-                             and inside and not _common(word, lower) and not _is_country(word)):
+                             and (inside or owner and word.lower() not in _ordinary_words()) and not _common(word, lower) and not _is_country(word)):
             parts.add(word)
     for m in singles:
         word = re.sub(r"['’]s$", "", m.group())

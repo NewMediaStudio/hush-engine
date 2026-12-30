@@ -18,7 +18,7 @@ Branch `claude/project-thread-1xnve1`. Update this file with each push.
 ## After the detection changes so far
 | Documents with a leak | Before | Now |
 |---|---|---|
-| test (never tuned on) | 56.5% | 10.7% |
+| test (never tuned on) | 56.5% | 9.2% |
 | dev | 51.8% | 0.6% |
 | golden-synthetic | 33.8% | 0.5% |
 | kaggle (150 real essays) | 30.0% | 2.7% |
@@ -30,6 +30,8 @@ What is left on test is names (90% fully hidden).
 - `detectors/names_addresses.py`: trims name spans before filtering, finds labelled names, court parties, whole addresses.
 - `detectors/name_evidence.py`: known first and last names together, a name alone on its line, every other mention of a found name, labelled usernames. Drops guesses such as "Launch" and "start-up".
 - De-duplication keeps the longer span. It used to keep the more confident one and uncover the rest.
+
+Two leaks fixed last, both also in 1.12.1 (`tests/test_name_positions.py`): "Garcia's" was looked up as a surname, so 51 of 168 short examples showed a name; and `PersonRecognizer` joined words split over two lines without mapping positions back, so later names were covered too early. test went from 10.7% to 9.2%. The Letopis table below was measured before.
 
 ## Images, PDFs and spreadsheets
 - `ocr/vision_ocr.py`: boxes come from Vision's word positions. The old code asked the wrong object, hid the error, and guessed positions from equal letter widths, so parts of a match stayed visible beside the box.
