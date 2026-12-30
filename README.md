@@ -265,7 +265,7 @@ Set the `HUSH_AUDIT=1` environment variable to opt into internal audit logging (
 
 `~/.hush/config.json` and `~/.hush/detection_config.json` stay unchanged. Those are user settings (locale, thresholds, enabled libraries), not telemetry.
 
-Each engine process keeps its temporary files in its own folder in `~/.hush/tmp`. `FileRouter` deletes the folders of processes that are no longer running on startup deletes its own folder when it quits, and wraps every temp-file caller in `try/finally` unlink, so preview JPEGs don't accumulate between runs.
+Each engine process keeps its temporary files in its own folder in `~/.hush/tmp`. `FileRouter` deletes the folders of processes that are no longer running on startup, deletes its own folder when it quits, and wraps every temp-file caller in `try/finally` unlink, so preview JPEGs don't accumulate between runs.
 
 ## Performance
 

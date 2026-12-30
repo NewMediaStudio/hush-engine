@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Generated, held-back documents that still show something private: 6.2%, from 10.7% in 1.13.0. The same documents in lower case: 26.2%,
+Generated, held-back documents that still show something private: 6.0%, from 9.2% in 1.13.0. The same documents in lower case: 26.2%,
 from 81.5%. Real essays in lower case: 11%, from 95%.
 
 ### Added
