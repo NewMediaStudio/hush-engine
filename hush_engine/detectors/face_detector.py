@@ -165,7 +165,7 @@ class VisionFaceDetector:
         success, error = handler.performRequests_error_([request], None)
         if not success:
             sys.stderr.write(f"[FaceDetector] Vision face detection failed: {error}\n")
-            return []
+            raise RuntimeError("Faces could not be checked on this image")
 
         results = request.results()
         if not results:

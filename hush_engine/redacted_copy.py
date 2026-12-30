@@ -86,7 +86,10 @@ def _read_text(source: Path) -> str:
 
 
 def _detect(source: Path) -> List[Dict[str, Any]]:
-    result = _get_router().detect(str(source))
+    router = _get_router()
+    # The engine carries on without these three when their Apple library is missing. Here that must be an error.
+    _ = router.face_detector, router.qr_detector, router.barcode_detector
+    result = router.detect(str(source))
     return result if isinstance(result, list) else result["detections"]
 
 

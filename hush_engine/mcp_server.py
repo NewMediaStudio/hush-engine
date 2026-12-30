@@ -9,6 +9,7 @@ the assistant over stdin and stdout, and macOS blocks it from the network.
 """
 
 import os
+import signal
 import sys
 from typing import Any, Dict
 
@@ -77,8 +78,18 @@ def build():
     return server
 
 
+def _stop(signum, frame):
+    """Delete this process's temporary page images, then end the way the signal asks."""
+    from .ui.file_router import remove_temp_folder
+    remove_temp_folder()
+    signal.signal(signum, signal.SIG_DFL)
+    os.kill(os.getpid(), signum)
+
+
 def main() -> None:
     go_offline()
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGHUP, _stop)
     build().run()
 
 

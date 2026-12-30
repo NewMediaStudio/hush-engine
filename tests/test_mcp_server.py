@@ -121,6 +121,28 @@ def test_failed_save_leaves_no_file(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == [path]
 
 
+@mac
+@pytest.mark.parametrize("problem", [RuntimeError, ImportError])
+@pytest.mark.parametrize("check", ["face_detector", "qr_detector", "barcode_detector"])
+@pytest.mark.parametrize("kind", ["png", "pdf"])
+def test_a_failed_picture_check_is_an_error_not_an_incomplete_copy(tmp_path, monkeypatch, kind, check, problem):
+    path = make(tmp_path, kind)
+
+    def fail(*args):
+        raise problem(PRIVATE[0])
+
+    if problem is ImportError:      # the Apple library is missing
+        monkeypatch.setattr(type(redacted_copy._get_router()), check, property(fail))
+    else:                           # it is there, and fails on this picture
+        broken = type("Broken", (), {"detect_faces": fail, "detect_qr_codes": fail, "detect_barcodes": fail})()
+        monkeypatch.setattr(redacted_copy._get_router(), f"_{check}", broken)
+    for work in (find_private, redact_file):
+        with pytest.raises(CannotRedact) as error:
+            work(str(path))
+        assert_nothing_private(str(error.value))
+    assert list(tmp_path.iterdir()) == [path]
+
+
 @pytest.mark.parametrize("path", ["notes.txt", "/no/such/file.txt", __file__])
 def test_refuses_what_it_cannot_do(path):
     with pytest.raises(CannotRedact):
