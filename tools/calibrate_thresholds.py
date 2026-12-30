@@ -521,8 +521,8 @@ class DatasetLoader:
                 'address': 'ADDRESS',
                 'url': 'URL',
             }
-            for field, entity_type in field_map.items():
-                value = row.get(field, '')
+            for column, entity_type in field_map.items():
+                value = row.get(column, '')
                 if value and str(value).strip():
                     ground_truth[entity_type].append(str(value).strip())
 
