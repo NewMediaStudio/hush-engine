@@ -37,21 +37,25 @@ except ImportError:
     PHONENUMBERS_AVAILABLE = False
 
 # National ID validation using python-stdnum (35+ countries)
-try:
-    from stdnum import luhn
-    from stdnum.be import nn as be_nn
-    from stdnum.br import cpf as br_cpf
-    from stdnum.de import idnr as de_steuerid
-    from stdnum.es import dni as es_dni
-    from stdnum.gb import nino as uk_nino
-    from stdnum.it import codicefiscale as it_cf
-    from stdnum.nl import bsn as nl_bsn
-    from stdnum.pl import pesel as pl_pesel
-    from stdnum.se import personnummer as se_personnummer
-    from stdnum.us import ssn as us_ssn
-    STDNUM_AVAILABLE = True
-except ImportError:
-    STDNUM_AVAILABLE = False
+# Each check loads by itself, so one missing module cannot switch off the rest
+from .id_checks import japan_my_number, singapore_nric, stdnum_check, uk_nino
+
+_ID_CHECKS = [(re.compile(shape), check) for shape, check in [
+    (r"\d{9}", stdnum_check("us.ssn")),
+    (r"[A-Z]{2}\d{6}[A-Z]", uk_nino),
+    (r"[STFGM]\d{7}[A-Z]", singapore_nric),
+    (r"\d{12}", japan_my_number),
+    (r"\d{12}", stdnum_check("in_.aadhaar")),
+    (r"\d{11}", stdnum_check("de.idnr")),
+    (r"\d{11}", stdnum_check("br.cpf")),
+    (r"[A-Z0-9]{16}", stdnum_check("it.codicefiscale")),
+    (r"\d{8}[A-Z]", stdnum_check("es.dni")),
+    (r"\d{11}", stdnum_check("pl.pesel")),
+    (r"\d{10}|\d{12}", stdnum_check("se.personnummer")),
+    (r"\d{8,9}", stdnum_check("nl.bsn")),
+    (r"\d{11}", stdnum_check("be.nn")),
+] if check]
+_luhn_valid = stdnum_check("luhn")
 
 # Address parsing using libpostal
 try:
@@ -5902,100 +5906,13 @@ class PIIDetector:
             "invalid" if the ID fails validation
             "unknown" if validation is unavailable or inconclusive
         """
-        if not STDNUM_AVAILABLE:
-            return "unknown"
-
-        # Normalize: remove spaces, dots, dashes for validation
         normalized = re.sub(r'[\s.-]', '', id_text.upper())
-
-        # Try US SSN (9 digits, XXX-XX-XXXX format)
-        if len(normalized) == 9 and normalized.isdigit():
-            try:
-                if us_ssn.is_valid(id_text):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try UK NINO (2 letters + 6 digits + 1 letter)
-        if len(normalized) == 9 and normalized[:2].isalpha() and normalized[-1].isalpha():
-            try:
-                if uk_nino.is_valid(id_text):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try German Steuer-ID (11 digits)
-        if len(normalized) == 11 and normalized.isdigit():
-            try:
-                if de_steuerid.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Brazilian CPF (11 digits, XXX.XXX.XXX-XX format)
-        if len(normalized) == 11 and normalized.isdigit():
-            try:
-                if br_cpf.is_valid(id_text):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Italian Codice Fiscale (16 alphanumeric)
-        if len(normalized) == 16:
-            try:
-                if it_cf.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Spanish DNI (8 digits + 1 letter)
-        if len(normalized) == 9 and normalized[:8].isdigit() and normalized[8].isalpha():
-            try:
-                if es_dni.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Polish PESEL (11 digits)
-        if len(normalized) == 11 and normalized.isdigit():
-            try:
-                if pl_pesel.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Swedish Personnummer (10 or 12 digits)
-        if (len(normalized) == 10 or len(normalized) == 12) and normalized.replace('-', '').isdigit():
-            try:
-                if se_personnummer.is_valid(id_text):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Dutch BSN (8-9 digits)
-        if (len(normalized) == 8 or len(normalized) == 9) and normalized.isdigit():
-            try:
-                if nl_bsn.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Belgian National Number (11 digits)
-        if len(normalized) == 11 and normalized.isdigit():
-            try:
-                if be_nn.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Luhn checksum (generic, used by many IDs)
-        if normalized.isdigit() and len(normalized) >= 8:
-            try:
-                if luhn.is_valid(normalized):
-                    return "possible"  # Luhn valid but not country-specific
-            except Exception:
-                pass
-
+        for shape, check in _ID_CHECKS:
+            if shape.fullmatch(normalized) and check(normalized):
+                return "valid"
+        # Luhn is used by many IDs, so it is a hint and not proof
+        if _luhn_valid and normalized.isdigit() and len(normalized) >= 8 and _luhn_valid(normalized):
+            return "possible"
         return "unknown"
 
     def _get_phone_region_from_context(self, full_text: str, start: int, end: int) -> str:
@@ -7381,7 +7298,7 @@ class PIIDetector:
 
                 # Validate with stdnum (checksum validation for 35+ countries)
                 # Boost confidence for valid IDs, reduce for invalid
-                if STDNUM_AVAILABLE and len(digits) >= 8:
+                if len(digits) >= 6:
                     validation_result = self._validate_national_id_with_stdnum(entity_text)
                     if validation_result == "valid":
                         # Boost confidence for valid IDs

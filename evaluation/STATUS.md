@@ -47,7 +47,7 @@ False alarms rose from 14.0 to 14.9 per essay on kaggle.
 
 ## Next
 1. Remaining names, mostly first names alone and repeated mentions.
-2. National ID check digits: `stdnum.gb.nino` does not exist in python-stdnum 2.2, so the import fails and every check in `pii_detector.py` is off. `NATIONAL_ID_MODULES` also has wrong names.
+2. Settings and names below; national ID checks are repaired (`detectors/id_checks.py`).
 3. Settings: `enabled_entities` and `thresholds` are saved but never applied.
 6. Compliance presets as data. 7. Release gate in CI. 8. Training with grouped splits. 9. Compare outside models.
 

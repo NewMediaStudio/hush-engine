@@ -26,6 +26,8 @@ Usage:
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from . import id_checks
+
 # =============================================================================
 # IBAN COUNTRY SPECIFICATIONS (from php-iban registry - 116 countries)
 # =============================================================================
@@ -791,7 +793,6 @@ NATIONAL_ID_MODULES = {
     # Europe
     "DE": "de.idnr",      # German tax ID (Steuer-ID)
     "FR": "fr.nir",       # French INSEE/NIR
-    "GB": "gb.nino",      # UK National Insurance Number
     "IT": "it.codicefiscale",  # Italian Codice Fiscale
     "ES": "es.dni",       # Spanish DNI
     "NL": "nl.bsn",       # Dutch BSN
@@ -818,10 +819,8 @@ NATIONAL_ID_MODULES = {
     # Asia-Pacific
     "AU": "au.tfn",       # Australian TFN
     "CN": "cn.ric",       # Chinese Resident ID
-    "IN": "in.aadhaar",   # Indian Aadhaar (note: stdnum has basic support)
-    "JP": "jp.cn",        # Japanese Corporate Number
+    "IN": "in_.aadhaar",  # Indian Aadhaar
     "KR": "kr.rrn",       # South Korean RRN
-    "SG": "sg.nric",      # Singapore NRIC
     "MY": "my.nric",      # Malaysian NRIC
     "ID": "id.npwp",      # Indonesian NPWP
 
@@ -936,6 +935,10 @@ def validate_national_id(
     if country_code == "ZA":
         is_valid, metadata = validate_south_african_id(id_number)
         return is_valid, "ZA" if is_valid else None, metadata
+
+    if country_code in id_checks.OWN:        # python-stdnum has no module for these
+        ok = id_checks.OWN[country_code](id_number)
+        return (True, country_code, {"validated": True}) if ok else (False, None, None)
 
     if country_code not in NATIONAL_ID_MODULES:
         # Country not supported - return basic format check
@@ -1073,7 +1076,7 @@ def get_supported_countries() -> Dict[str, str]:
         "SG": "NRIC",
         "MY": "NRIC",
         "ID": "NPWP",
-        "JP": "Corporate Number",
+        "JP": "My Number",
         # Middle East
         "IL": "ID Number",
         "TR": "TC Kimlik",

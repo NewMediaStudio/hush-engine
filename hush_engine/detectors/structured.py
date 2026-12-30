@@ -7,6 +7,8 @@ heuristic false-alarm filters that the statistical detections need.
 import re
 from typing import Iterator, List, NamedTuple
 
+from .id_checks import japan_my_number, singapore_nric, stdnum_check, uk_nino
+
 
 class Match(NamedTuple):
     start: int
@@ -83,6 +85,18 @@ _PAN = re.compile(r"(?<!\w)[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z](?!\w)")
 _CURP = re.compile(r"(?<!\w)[A-Z][AEIOUX][A-Z]{2}\d{6}[HMX][A-Z]{2}[B-DF-HJ-NP-TV-Z]{3}[A-Z0-9]\d(?!\w)")
 _MRZ_LINE = re.compile(r"^[ \t]*([A-Z0-9<«‹]{28,46})[ \t]*$", re.MULTILINE)
 
+_NINO = re.compile(r"(?<![\w-])[A-Z]{2}(?P<gap>[ -]?)\d{2}[ -]?\d{2}[ -]?\d{2}[ -]?[A-D](?![\w-])", re.IGNORECASE)
+_NINO_LABEL = re.compile(r"national\s+insurance|\bN\.?I\.?(?:NO)?\b", re.IGNORECASE)
+_NRIC = re.compile(r"(?<![\w-])[STFGM]\d{7}[A-Z](?![\w-])")
+_NRIC_LABEL = re.compile(r"\b(?:NRIC|FIN)\b")
+# IDs of digits only need their label as well as the check digit
+_LABELLED_DIGITS = [(re.compile(label, re.IGNORECASE), re.compile(rf"(?<![\w-]){shape}(?![\w-])"), check, kind)
+                    for label, shape, check, kind in [
+    (r"\bPESEL\b", r"\d{11}", stdnum_check("pl.pesel"), "poland_pesel"),
+    (r"my\s?number|individual number|マイナンバー|個人番号", r"\d{4}[ -]?\d{4}[ -]?\d{4}", japan_my_number, "japan_my_number"),
+    (r"aadhaa?r|\bUIDAI\b", r"\d{4}[ -]?\d{4}[ -]?\d{4}", stdnum_check("in_.aadhaar"), "india_aadhaar"),
+] if check]
+
 
 def _luhn(digits: str) -> bool:
     total = 0
@@ -113,6 +127,17 @@ def _ids(text: str) -> Iterator[Match]:
         yield Match(m.start(), m.end(), "NATIONAL_ID", 0.9, "india_pan")
     for m in _CURP.finditer(text):
         yield Match(m.start(), m.end(), "NATIONAL_ID", 0.95, "mexico_curp")
+    for m in _NINO.finditer(text):
+        labelled = _near(_NINO_LABEL, text, m.start(), 60)
+        if uk_nino(m.group()) and (labelled or (m["gap"] and m.group().isupper())):
+            yield Match(m.start(), m.end(), "NATIONAL_ID", 0.95 if labelled else 0.85, "uk_national_insurance")
+    for m in _NRIC.finditer(text):
+        if singapore_nric(m.group()) or _near(_NRIC_LABEL, text, m.start()):
+            yield Match(m.start(), m.end(), "NATIONAL_ID", 0.95, "singapore_nric")
+    for label, shape, check, kind in _LABELLED_DIGITS:
+        for m in shape.finditer(text):
+            if check(re.sub(r"\D", "", m.group())) and _near(label, text, m.start(), 60):
+                yield Match(m.start(), m.end(), "NATIONAL_ID", 0.95, kind)
 
     # Passport and ID card machine-readable lines
     lines = list(_MRZ_LINE.finditer(text))
