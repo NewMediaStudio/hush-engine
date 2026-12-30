@@ -35,6 +35,7 @@ What is left on test is names (90% fully hidden).
 - `ocr/vision_ocr.py`: boxes come from Vision's word positions. The old code asked the wrong object, hid the error, and guessed positions from equal letter widths, so parts of a match stayed visible beside the box.
 - Apple's accurate mode silently skips whole lines (four of five in a Courier test page). A fast pass now finds them and each is read again.
 - `tests/test_boxes_cover_text.py` checks pixels in four fonts and a PDF: the old code fails 9 of 14, the new code none. The text scores above cannot show this kind of leak.
+- `heic.py`: iPhone photos through Apple's decoder. In a photo taken sideways the box covers the whole line, not only the match.
 - `spreadsheet.py`: every cell, every sheet, hidden ones too. The copy is a new workbook with values and formatting only. `.xls` is refused with a clear message.
 
 ## Values side by side

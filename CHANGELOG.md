@@ -14,6 +14,7 @@ Documents that still show something private after redaction: 10.7% on held-back 
 
 - **Images and PDFs:** boxes cover every letter of a match. Lines that Apple's accurate mode skips are read again.
 - **PDFs:** scanning several pages at once could crash inside Apple's name finder. It now handles one text at a time.
+- **Photos:** `.heic` files open and save on a Mac without extra packages. Photos taken with the phone turned stay upright.
 - **Spreadsheets:** every cell of every sheet is scanned.
 - Two values side by side, such as a phone number and an SSN, no longer cancel each other.
 - Saved switches and thresholds apply during detection.

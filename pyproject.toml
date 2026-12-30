@@ -71,7 +71,7 @@ medical = [
 address = [
     "postal>=1.1.9",
 ]
-# HEIC/HEIF photos. Without it .heic files raise a clear error.
+# HEIC/HEIF photos outside macOS. A Mac reads them with Apple's decoder.
 heic = [
     "pillow-heif>=0.16.0",
 ]

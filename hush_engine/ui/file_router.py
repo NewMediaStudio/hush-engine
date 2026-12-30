@@ -88,6 +88,10 @@ from dataclasses import dataclass
 
 from PIL import Image
 
+from ..heic import register as _register_heic
+
+_register_heic()
+
 # Maximum number of parallel workers for PDF page processing
 # Limit to avoid memory pressure (each page is ~10-20MB at 400 DPI)
 MAX_PDF_WORKERS = min(4, os.cpu_count() or 2)
@@ -584,6 +588,12 @@ def without_metadata(image: "Image.Image") -> "Image.Image":
     return clean
 
 
+def upright(image: "Image.Image", original: "Image.Image") -> "Image.Image":
+    """Turn the pixels the way the camera's orientation tag says, before the tag is removed."""
+    turn = {2: 0, 3: 3, 4: 1, 5: 5, 6: 4, 7: 6, 8: 2}.get(original.getexif().get(0x0112, 1))
+    return image if turn is None else image.transpose(turn)
+
+
 class PDFPageError(RuntimeError):
     """Some PDF pages could not be checked, so the document is not safe to share."""
 
@@ -624,7 +634,7 @@ class FileRouter:
         self._context_aware_detector = None
 
         # File type mapping
-        self.image_extensions = {'.png', '.jpg', '.jpeg', '.heic'}
+        self.image_extensions = {'.png', '.jpg', '.jpeg', '.heic', '.heif'}
         self.spreadsheet_extensions = {'.csv', '.xlsx', '.xls'}
         self.pdf_extensions = {'.pdf'}
 
@@ -1361,7 +1371,7 @@ class FileRouter:
         else:
             scrubbed = img
 
-        without_metadata(scrubbed).save(output_path)
+        without_metadata(upright(scrubbed, img)).save(output_path)
         print(f"Saved scrubbed image to: {output_path}", file=sys.stderr)
 
         # Optionally optimize the output image
@@ -1507,11 +1517,12 @@ class FileRouter:
         if pii_regions:
             img = Image.open(input_path)
             scrubbed = self.image_anonymizer.redact_regions(img, pii_regions)
-            without_metadata(scrubbed).save(output_path)
+            without_metadata(upright(scrubbed, img)).save(output_path)
             print(f"  → Saved to: {output_path}")
         else:
             # No PII found, just copy
-            without_metadata(Image.open(input_path)).save(output_path)
+            img = Image.open(input_path)
+            without_metadata(upright(img, img)).save(output_path)
             print(f"  → No PII detected, copied to: {output_path}")
 
         return {
