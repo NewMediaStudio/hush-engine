@@ -28,6 +28,7 @@ Documents that still show something private after redaction: 10.7% on held-back 
 - Developer keys, wallets, card security codes, record numbers, more national IDs, and sensitive details such as religion.
 - Names by evidence: a bundled list of names from 50 more locales, repeated mentions, names in capitals, usernames.
 - Addresses that wrap over two lines.
+- Letopis, an optional name model for macOS, off by default (`[letopis]`). It finds names typed in lower case.
 - `python -m evaluation`, and a release gate in CI (`python -m evaluation.gate`).
 
 ## [1.12.1] - 2026-05-12

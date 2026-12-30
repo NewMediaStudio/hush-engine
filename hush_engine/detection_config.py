@@ -47,6 +47,10 @@ DEFAULT_INTEGRATIONS = {
     # If False (default), it feeds into the ensemble vote like other engines (candidate).
     "openai_privacy_filter_authoritative": False,
 
+    # Letopis (macOS, about 160 MB, Apache-2.0): finds names the other detectors miss, such as names
+    # typed in lower case. Off by default. See detectors/letopis.py
+    "letopis": False,
+
     # Vision detectors (v1.8.0 - macOS native, replaces OpenCV/pyzbar)
     "vision_face": True,     # Vision VNDetectFaceRectanglesRequest (zero-install)
     "vision_qr": True,       # Vision VNDetectBarcodesRequest (zero-install)

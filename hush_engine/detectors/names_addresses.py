@@ -3,6 +3,8 @@
 import re
 from typing import Iterator, List, Tuple
 
+from hush_engine.data.names_database import get_names_database
+
 from .structured import Match
 
 _ROLES = {
@@ -39,6 +41,10 @@ def tidy_person_spans(text: str, start: int, end: int) -> List[Tuple[int, int]]:
         if not words:
             continue
         a, b = words[0][0], words[-1][1]
+        # "Jennifer Hodges\nPhone: ...": the next line's label is not part of the name
+        if spans and text[b:b + 1] == ":" and not any(
+                get_names_database().is_name(text[x:y]) for x, y in words):
+            continue
         # A final full stop belongs to an initial or a suffix, not to a sentence
         if text[b - 1] == "." and not re.search(r"(?:\b[A-Za-z]|\b[JS]r|\bM\.?D|\bPh\.?D|\bEsq)\.$", text[a:b]):
             b -= 1

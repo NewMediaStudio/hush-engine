@@ -54,7 +54,7 @@ A new name model (`--entity-type PERSON --samples 6000`) was tried and **not ado
 Open question: nobody recorded what the current name model (28 March 2026) was trained on. A Kaggle training file from two days earlier exists, so its kaggle scores may flatter it. Without any LightGBM model kaggle was 5.3%, against 4.7% at the time.
 
 ## Outside models
-Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB, Apache 2.0) was run with the network blocked. `python -m evaluation.letopis --model FOLDER` repeats it; the model is not in git.
+Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB, Apache 2.0) is an option, off by default: integration switch `letopis`, code in `detectors/letopis.py`, extra `[letopis]`, download with `python -m hush_engine.offline letopis`. The person asked for it as an option on 2026-12-30. It was run with the network blocked. `python -m evaluation.letopis --split test` repeats the table; the model is not in git.
 
 | Documents with a leak | Engine | Letopis alone | Both |
 |---|---|---|---|
@@ -64,7 +64,7 @@ Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB
 | golden-synthetic (first 400) | 0.5% | 63.0% | 0.0% |
 
 Together, false alarms stay at 0.34 per test document and rise from 6.9 to 7.9 per essay. Letopis takes a median of 13 ms per test document and 71 ms per essay on an M2 Max. It reads names well and misses most ID types, so it is an addition, not a replacement. It is Core ML, so it does not help Android as it is. The gain on kaggle is too small to be sure of.
-Not adopted yet: it would add 156 MB, and that is the person's choice.
+The app does not offer the switch yet. It can copy how it downloads the Privacy Filter: `letopis.MODEL_ID` and `letopis.REVISION`.
 Not run: Cisco PII Scanner (finds no names) and Protegrity-PII (needs an account and a licence review).
 
 ## Settings
@@ -84,7 +84,7 @@ Not run: Cisco PII Scanner (finds no names) and Protegrity-PII (needs an account
 | EDGAR Tools | remove | downloads public SEC filings; needs Python 3.11, the app has 3.10 | |
 
 ## Next
-1. Decide whether to add Letopis. It is also the fix for names in lower case.
+1. Add the Letopis switch to the app.
 
 ## Not in git on purpose
 Kaggle data (get it from Kaggle), saved score files (regenerate with `--save`).

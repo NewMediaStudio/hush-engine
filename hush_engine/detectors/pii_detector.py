@@ -9174,6 +9174,13 @@ class PIIDetector:
             for m in self._certain_matches(text, entities)
         )
 
+        if get_config().get_enabled_integrations().get("letopis"):
+            from .letopis import find_with_letopis
+            entities.extend(
+                PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end,
+                          confidence=m.score, pattern_name=m.kind, recognition_metadata={"recognizer_name": "Letopis"})
+                for m in find_with_letopis(text))
+
         # Types the user switched off go first, so they cannot absorb a match that is wanted
         settings = get_config()
         # and an address left visible on purpose is not hidden as a username instead

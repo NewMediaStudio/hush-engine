@@ -48,6 +48,7 @@ pip install hush-engine[accurate]         # Flair + Transformers + GLiNER (~2GB)
 pip install hush-engine[medical]          # Disease + drug NER
 pip install hush-engine[address]          # libpostal bindings (99.45% accuracy, requires brew install libpostal)
 pip install hush-engine[names]            # names-dataset (GPL-3.0, opt-in)
+pip install hush-engine[letopis]          # Letopis name model, macOS (~160 MB, Apache-2.0)
 pip install hush-engine[privacy-filter]   # OpenAI Privacy Filter add-on backend (~3GB, Apache-2.0)
 pip install hush-engine[full]             # medical + address + accurate + privacy-filter
 ```
@@ -159,6 +160,21 @@ config.set_enabled_integration("flair", False)
 ```
 
 Thresholds persist to `~/.hush/detection_config.json`. Integrations: `lgbm_ner`, `spacy`, `flair`, `transformers`, `gliner`, `name_dataset`, `libpostal`, `urlextract`, `phonenumbers`, `openai_privacy_filter`, `openai_privacy_filter_authoritative`.
+
+## Add-on model: Letopis
+
+[Letopis](https://huggingface.co/smkrv/letopis-pii-mmbert-small-int8-coreml) finds names the engine misses, above all names typed in lower case. It runs on macOS with Core ML, is off by default, and only adds to what the engine finds. After installing the extra, download the model once:
+
+```bash
+python -m hush_engine.offline letopis
+```
+
+```python
+from hush_engine.detection_config import get_config
+get_config().set_enabled_integration("letopis", True)
+```
+
+`python -m evaluation.letopis --split test` compares the engine with and without it.
 
 ## Add-on backend: OpenAI Privacy Filter
 

@@ -9,7 +9,8 @@ one means shipping a leak: say why in the commit.
 
 import sys
 
-from .documents import stressed, synthetic
+from .__main__ import GOLDEN, ROOT
+from .documents import golden, stressed, synthetic
 from .runner import evaluate
 from .scoring import summarize
 
@@ -22,11 +23,17 @@ LIMITS = {
     "hard-spaces": (0.02, 0.70),
     "curly-marks": (0.02, 0.70),
 }
+# The set tests/benchmark_accuracy.py --golden uses. Not in git, so it counts only on a computer that has it
+GOLDEN_FILE = ROOT / "tests/data" / GOLDEN["golden-synthetic"]
+if GOLDEN_FILE.exists():
+    LIMITS["golden-synthetic"] = (0.02, 0.03)
 
 
 def documents(name):
     if name in ("dev", "test"):
         return synthetic(name)
+    if name == "golden-synthetic":
+        return golden(GOLDEN_FILE)[:400]
     return [stressed(d, name) for d in synthetic("dev", 4)]
 
 

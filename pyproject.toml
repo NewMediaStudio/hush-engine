@@ -81,6 +81,12 @@ accurate = [
     "transformers>=4.30.0",
     "gliner>=0.2.0",
 ]
+# Letopis name model (macOS, ~160 MB, Apache-2.0). Then: python -m hush_engine.offline letopis
+letopis = [
+    "tokenizers>=0.19",
+    "huggingface-hub>=0.23",
+    "pyobjc-framework-CoreML>=9.0; sys_platform == 'darwin'",
+]
 # OpenAI Privacy Filter (~3GB BF16, Apache-2.0)
 # Bidirectional token classifier for PII spans; opt-in add-on backend.
 privacy-filter = [
