@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `hush-mcp`, an MCP server for AI assistants (`pip install hush-engine[mcp]`). `redact_file` saves a redacted copy on the
+  Mac and returns its path; `detect_pii` lists categories, places and counts. Neither returns the private values, and
+  macOS blocks the server from the network.
+
 ### Changed
 
 - Each engine process has its own temporary folder. Starting the engine still deletes what a crash left behind, but no longer the files of another running copy.
