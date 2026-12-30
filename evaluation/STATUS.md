@@ -53,6 +53,20 @@ The 0.99 it reports on its own generated sentences says little: they come from t
 A new name model (`--entity-type PERSON --samples 6000`) was tried and **not adopted**: false alarms fell from 6.9 to 5.5 per essay, but leaks on golden-synthetic rose from 0.5% to 1.4%.
 Open question: nobody recorded what the current name model (28 March 2026) was trained on. A Kaggle training file from two days earlier exists, so its kaggle scores may flatter it. Without any LightGBM model kaggle was 5.3%, against 4.7% at the time.
 
+## Outside models
+Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB, Apache 2.0) was run with the network blocked. `python -m evaluation.letopis --model FOLDER` repeats it; the model is not in git.
+
+| Documents with a leak | Engine | Letopis alone | Both |
+|---|---|---|---|
+| test | 10.7% | 68.2% | 0.3% |
+| test in lower case | 81.5% | 65.2% | 15.2% |
+| kaggle (150 real essays) | 2.7% | 19.3% | 0.7% |
+| golden-synthetic (first 400) | 0.5% | 63.0% | 0.0% |
+
+Together, false alarms stay at 0.34 per test document and rise from 6.9 to 7.9 per essay. Letopis takes a median of 13 ms per test document and 71 ms per essay on an M2 Max. It reads names well and misses most ID types, so it is an addition, not a replacement. It is Core ML, so it does not help Android as it is. The gain on kaggle is too small to be sure of.
+Not adopted yet: it would add 156 MB, and that is the person's choice.
+Not run: Cisco PII Scanner (finds no names) and Protegrity-PII (needs an account and a licence review).
+
 ## Settings
 `DetectionConfig.wants()` applies the user's switches and moved thresholds, in text, images, PDFs and spreadsheets. An untouched threshold never hides a match. Types without a switch follow `SWITCH_FOR`. With Email off, the address is not hidden as a username, and spreadsheets clear single cells instead of columns.
 
@@ -70,8 +84,7 @@ Open question: nobody recorded what the current name model (28 March 2026) was t
 | EDGAR Tools | remove | downloads public SEC filings; needs Python 3.11, the app has 3.10 | |
 
 ## Next
-1. Compare outside models.
-2. Lower-case text: most names in it are missed (`--split dev --stress lower-case`).
+1. Decide whether to add Letopis. It is also the fix for names in lower case.
 
 ## Not in git on purpose
 Kaggle data (get it from Kaggle), saved score files (regenerate with `--save`).
