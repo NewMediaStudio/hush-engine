@@ -83,7 +83,7 @@ A new name model (`--entity-type PERSON --samples 6000`) was tried and **not ado
 Open question: nobody recorded what the current name model (28 March 2026) was trained on. A Kaggle training file from two days earlier exists, so its kaggle scores may flatter it. Without any LightGBM model kaggle was 5.3%, against 4.7% at the time.
 
 ## Second round, for the version after 1.13.0
-Not in 1.13.0. On branch `claude/engine-1.14`.
+Not in 1.13.0. Planned as 1.15.0, on branch `claude/engine-1.14`. 1.14.0 is the MCP server.
 
 | Documents with a leak | 1.13.0 | Now |
 |---|---|---|
