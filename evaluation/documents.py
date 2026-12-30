@@ -146,6 +146,49 @@ def synthetic(split: str, per_template: int = 12, seed: int = 20261230) -> List[
     return docs
 
 
+# Documents for the optional medical and job title filters. The word lists were
+# written by hand from everyday knowledge, not taken from the libraries.
+CONDITIONS = ["type 2 diabetes", "asthma", "major depressive disorder", "HIV", "hepatitis C", "breast cancer",
+              "epilepsy", "bipolar disorder", "rheumatoid arthritis", "Crohn's disease", "multiple sclerosis",
+              "schizophrenia", "chronic kidney disease", "atrial fibrillation", "endometriosis", "lupus",
+              "Parkinson's disease", "anorexia nervosa", "psoriasis", "COPD", "hypertension", "sleep apnea",
+              "post-traumatic stress disorder", "gonorrhea", "lymphoma", "ulcerative colitis", "gout", "autism"]
+DRUGS = ["metformin", "lisinopril", "atorvastatin", "sertraline", "Prozac", "Humira", "levothyroxine", "warfarin",
+         "Xanax", "methadone", "lithium", "gabapentin", "Truvada", "insulin glargine", "Ozempic", "tamoxifen",
+         "olanzapine", "Adderall", "prednisone", "clozapine", "naltrexone", "Viagra", "oxycodone", "Biktarvy"]
+JOBS = ["Senior Accountant", "Registered Nurse", "Marketing Director", "Software Engineer", "Chief Financial Officer",
+        "Warehouse Supervisor", "Dental Hygienist", "Elementary School Teacher", "Project Manager", "Truck Driver",
+        "Paralegal", "Human Resources Manager", "Pharmacist", "Electrician", "Data Analyst", "Vice President of Sales",
+        "Social Worker", "Executive Assistant", "Civil Engineer", "Police Officer", "Bookkeeper", "Store Manager"]
+FILTERS = [
+    ("medical-filter", "History: {CONDITION}, {CONDITION} and {CONDITION}. Current medications include {DRUG} and {DRUG}."),
+    ("medical-filter", "She was diagnosed with {CONDITION} in her thirties and has taken {DRUG} ever since."),
+    ("medical-filter", "Rx: {DRUG} 20 mg, once daily\nRx: {DRUG} 5 mg, at bedtime\nIndication: {CONDITION}"),
+    ("medical-filter", "I am writing to ask for time off. My {CONDITION} has got worse and the {DRUG} makes me tired."),
+    ("job-filter", "Best regards,\n{PERSON}\n{JOB}"),
+    ("job-filter", "Position: {JOB}\nDepartment: Operations\nStatus: Full time"),
+    ("job-filter", "{PERSON} has worked here as a {JOB} since the office opened."),
+    ("job-filter", "Current occupation: {JOB}. Previous occupation: {JOB}."),
+]
+
+
+def filters(per_template: int = 20) -> List[Document]:
+    rng, docs = random.Random(99), []
+    pools = {"CONDITION": CONDITIONS, "DRUG": DRUGS, "JOB": JOBS}
+    for n, (group, template) in enumerate(FILTERS):
+        values = Values("dev", rng)
+        for i in range(per_template):
+            text, spans, at = "", [], 0
+            for m in re.finditer(r"\{([A-Z_]+)\}", template):
+                text += template[at:m.start()]
+                value = rng.choice(pools[m[1]]) if m[1] in pools else getattr(values, m[1])()
+                spans.append((len(text), len(text) + len(value), m[1]))
+                text += value
+                at = m.end()
+            docs.append(Document(f"filters-{n}-{i}", text + template[at:], spans, f"filters-{n}", [group]))
+    return docs
+
+
 _KAGGLE_TYPES = {"NAME_STUDENT": "PERSON", "EMAIL": "EMAIL", "ID_NUM": "STUDENT_ID", "PHONE_NUM": "PHONE",
                  "STREET_ADDRESS": "ADDRESS", "URL_PERSONAL": "URL", "USERNAME": "USERNAME"}
 
@@ -171,6 +214,14 @@ def kaggle(path: Path, limit: int = 150, seed: int = 7) -> List[Document]:
             pos += len(tok) + bool(space)
         docs.append(Document(f"kaggle-{r['document']}", r["full_text"], spans, f"kaggle-{r['document']}", ["essay"]))
     return docs
+
+
+def kaggle_clean(path: Path, limit: int = 100, seed: int = 7) -> List[Document]:
+    """Essays with no private details, to count false alarms. A few still name
+    authors or public figures, so compare two runs rather than read one alone."""
+    rows = [r for r in json.loads(Path(path).read_text()) if all(x == "O" for x in r["labels"])]
+    rows = random.Random(seed).sample(rows, min(limit, len(rows)))
+    return [Document(f"clean-{r['document']}", r["full_text"], [], f"clean-{r['document']}", ["essay"]) for r in rows]
 
 
 def golden(path: Path, limit: int = 0) -> List[Document]:

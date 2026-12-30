@@ -454,6 +454,7 @@ class PIIDetector:
         self._add_coordinate_recognizers()
         self._add_medical_recognizers()
         self._add_fast_medical_recognizer()
+        self._add_job_title_recognizer()
         self._add_vehicle_recognizers()
         self._add_device_recognizers()
         self._add_biometric_recognizers()
@@ -3053,6 +3054,12 @@ class PIIDetector:
                     self.analyzer.registry.add_recognizer(recognizer)
         except ImportError:
             pass  # Libraries not installed, pattern-based detection still active
+
+    def _add_job_title_recognizer(self):
+        """Job titles, when the optional find-job-titles package is installed."""
+        from .job_title_recognizer import JobTitleRecognizer, is_job_title_list_available
+        if is_job_title_list_available():
+            self.analyzer.registry.add_recognizer(JobTitleRecognizer())
 
     def _add_phone_recognizers(self):
         """
@@ -8258,8 +8265,9 @@ class PIIDetector:
                 if entity_text.lower().strip() in medical_false_positives:
                     continue
                 # Skip short abbreviations that aren't medical (< 4 chars and uppercase)
-                # Examples: "2SN", "S21", "MCA", "HOA"
-                if len(entity_text.strip()) <= 4 and entity_text.strip().isupper():
+                # Examples: "2SN", "S21", "MCA", "HOA" (but keep listed ones such as HIV)
+                _is_listed = (entity.recognition_metadata or {}).get('recognizer_name') == 'FastMedicalRecognizer'
+                if not _is_listed and len(entity_text.strip()) <= 4 and entity_text.strip().isupper():
                     continue
 
             # Filter PERSON false positives
