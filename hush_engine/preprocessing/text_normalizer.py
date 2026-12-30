@@ -12,52 +12,91 @@ import unicodedata
 from typing import List, Optional, Tuple
 from urllib.parse import unquote
 
+# U+200B-200F: zero-width spaces, joiners and direction marks. U+2060: word
+# joiner. U+FEFF: BOM. All of them can break regex patterns invisibly.
+_INVISIBLE = re.compile(r'[\u200b-\u200f\u2060\ufeff]')
+# U+2010-2015: hyphen, non-breaking hyphen, figure/en/em dash, horizontal bar.
+_DASHES = re.compile(r'[\u2010-\u2015]')
+_NEEDS_WORK = re.compile(r'[\u200b-\u200f\u2060\ufeff\u2010-\u2015]|[^\S\n ]| {2,}')
 
-def normalize_text(text: str) -> str:
+
+class OffsetMap:
+    """Maps character spans in normalized text back to the original text."""
+
+    def __init__(self, starts: List[int], ends: List[int], original_length: int):
+        self._starts = starts
+        self._ends = ends
+        self._original_length = original_length
+
+    def to_original(self, start: int, end: int) -> Tuple[int, int]:
+        """Return the original span covering normalized characters [start, end)."""
+        if not self._starts:
+            return 0, 0
+        if start >= len(self._starts):
+            return self._original_length, self._original_length
+        original_start = self._starts[start]
+        if end <= start:
+            return original_start, original_start
+        return original_start, self._ends[min(end, len(self._ends)) - 1]
+
+
+def _clusters(text: str):
+    """Yield (start, end) of each base character with its combining marks.
+
+    NFKC can compose a base character with the marks after it, so they have to
+    be normalized together. Hangul vowels and finals compose the same way.
     """
-    Normalize text for PII detection.
+    start = 0
+    for i in range(1, len(text)):
+        ch = text[i]
+        if unicodedata.category(ch)[0] == 'M' or '\u1160' <= ch <= '\u11ff':
+            continue
+        yield start, i
+        start = i
+    if text:
+        yield start, len(text)
+
+
+def normalize_with_offsets(text: str) -> Tuple[str, Optional[OffsetMap]]:
+    """
+    Normalize text for PII detection and keep track of where it came from.
 
     Handles common evasion techniques:
     - Fullwidth characters (＠ → @, ０ → 0)
     - Zero-width characters that break patterns
-    - Inconsistent whitespace
-
-    Args:
-        text: Raw input text
+    - Unusual dashes and inconsistent whitespace (newlines are preserved)
 
     Returns:
-        Normalized text ready for PII detection
+        (normalized, offsets). offsets is None when nothing changed, in which
+        case positions are already correct.
     """
-    if not text:
-        return text
+    if not text or (unicodedata.is_normalized('NFKC', text) and not _NEEDS_WORK.search(text)):
+        return text, None
 
-    # NFKC normalization: converts fullwidth to ASCII equivalents
-    # e.g., ＠ → @, ０ → 0, ｅｍａｉｌ → email
-    text = unicodedata.normalize('NFKC', text)
+    chars: List[str] = []
+    starts: List[int] = []
+    ends: List[int] = []
+    for start, end in _clusters(text):
+        for ch in unicodedata.normalize('NFKC', text[start:end]):
+            if _INVISIBLE.match(ch):
+                continue
+            if _DASHES.match(ch):
+                ch = '-'
+            elif ch != '\n' and ch.isspace():
+                if chars and chars[-1] == ' ':
+                    ends[-1] = end
+                    continue
+                ch = ' '
+            chars.append(ch)
+            starts.append(start)
+            ends.append(end)
 
-    # Remove zero-width characters that can break regex patterns
-    # U+200B: Zero Width Space
-    # U+200C: Zero Width Non-Joiner
-    # U+200D: Zero Width Joiner
-    # U+200E: Left-to-Right Mark
-    # U+200F: Right-to-Left Mark
-    # U+2060: Word Joiner
-    # U+FEFF: Zero Width No-Break Space (BOM)
-    text = re.sub(r'[\u200b-\u200f\u2060\ufeff]', '', text)
+    return ''.join(chars), OffsetMap(starts, ends, len(text))
 
-    # Normalize various dash/hyphen characters to standard hyphen
-    # U+2010: Hyphen
-    # U+2011: Non-Breaking Hyphen
-    # U+2012: Figure Dash
-    # U+2013: En Dash
-    # U+2014: Em Dash
-    # U+2015: Horizontal Bar
-    text = re.sub(r'[\u2010-\u2015]', '-', text)
 
-    # Normalize whitespace (tabs, multiple spaces) but preserve newlines
-    text = re.sub(r'[^\S\n]+', ' ', text)
-
-    return text
+def normalize_text(text: str) -> str:
+    """Normalize text for PII detection. See normalize_with_offsets."""
+    return normalize_with_offsets(text)[0]
 
 
 def decode_and_scan(text: str) -> List[Tuple[str, str, int, int]]:

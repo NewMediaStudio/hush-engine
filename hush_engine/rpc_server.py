@@ -50,9 +50,6 @@ def print_to_stderr(*args, **kwargs):
 _original_print = builtins.print
 builtins.print = print_to_stderr
 
-# Add parent directory to path for imports
-sys.path.insert(0, str(Path(__file__).parent))
-
 from . import detection_config
 from .analyze_feedback import FeedbackAnalyzer
 from .library_manager import get_library_manager
@@ -142,6 +139,7 @@ class RateLimiter:
 # persist feedback. The Swift UI must have no code path that invokes it
 # in release.
 ALLOWED_METHODS = {
+    'getVersion',
     'detectPII',
     'saveScrubbed',
     'getPDFPage',
@@ -334,6 +332,7 @@ class RPCServer:
         detections = params.get('detections')
         selected_indices = params.get('selectedIndices')
         optimize = params.get('optimize', False)  # Optional image optimization
+        redaction_color = params.get('redaction_color')  # "#RRGGBB", default black
 
         if not all([source, destination, detections is not None, selected_indices is not None]):
             raise ValueError("Missing required parameters")
@@ -356,11 +355,13 @@ class RPCServer:
         )
 
         if file_type == 'image':
-            self.router.save_scrubbed_image(source_str, dest_str, detections, selected_indices, optimize=optimize)
+            self.router.save_scrubbed_image(source_str, dest_str, detections, selected_indices, optimize=optimize,
+                                            redaction_color=redaction_color)
         elif file_type == 'spreadsheet':
             self.router.save_scrubbed_spreadsheet(source_str, dest_str, detections, selected_indices)
         elif file_type == 'pdf':
-            self.router.save_scrubbed_pdf(source_str, dest_str, detections, selected_indices, optimize=optimize)
+            self.router.save_scrubbed_pdf(source_str, dest_str, detections, selected_indices, optimize=optimize,
+                                            redaction_color=redaction_color)
         else:
             raise ValueError(f"Unsupported file type: {file_type}")
 
@@ -551,7 +552,9 @@ class RPCServer:
             sys.stderr.flush()
 
             # Dispatch to method handler
-            if method == 'detectPII':
+            if method == 'getVersion':
+                result = detection_config.VERSION
+            elif method == 'detectPII':
                 result = self.handle_detect_pii(params)
             elif method == 'saveScrubbed':
                 result = self.handle_save_scrubbed(params)

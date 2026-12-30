@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hush-engine"
-version = "1.12.1"
+dynamic = ["version"]
 description = "Local-first PII detection engine using Presidio and Apple Vision OCR"
 readme = "README.md"
 license = {text = "AGPL-3.0-or-later"}
@@ -71,6 +71,10 @@ medical = [
 address = [
     "postal>=1.1.9",
 ]
+# HEIC/HEIF photos. Without it .heic files raise a clear error.
+heic = [
+    "pillow-heif>=0.16.0",
+]
 # Heavy NER models for maximum accuracy (~2GB)
 accurate = [
     "flair>=0.13.0",
@@ -115,8 +119,13 @@ Changelog = "https://github.com/NewMediaStudio/hush-engine/blob/main/CHANGELOG.m
 where = ["."]
 include = ["hush_engine*"]
 
+[tool.setuptools.dynamic]
+version = {attr = "hush_engine.detection_config.VERSION"}
+
 [tool.setuptools.package-data]
-hush_engine = ["*.json", "*.txt"]
+# Paths are relative to each package and do not recurse, so model and data
+# directories have to be listed explicitly.
+hush_engine = ["*.json", "*.txt", "models/lgbm/*.txt", "models/lgbm/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

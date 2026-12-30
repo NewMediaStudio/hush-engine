@@ -211,15 +211,15 @@ from .locale import PATTERN_LOCALE_MAP, calculate_locale_boost, detect_document_
 
 # Import text normalization for evasion defense
 try:
-    from hush_engine.preprocessing.text_normalizer import decode_and_scan, normalize_text
+    from hush_engine.preprocessing.text_normalizer import decode_and_scan, normalize_with_offsets
     TEXT_NORMALIZER_AVAILABLE = True
 except ImportError:
     try:
-        from ..preprocessing.text_normalizer import decode_and_scan, normalize_text
+        from ..preprocessing.text_normalizer import decode_and_scan, normalize_with_offsets
         TEXT_NORMALIZER_AVAILABLE = True
     except ImportError:
         TEXT_NORMALIZER_AVAILABLE = False
-        normalize_text = lambda x: x
+        normalize_with_offsets = lambda x: (x, None)
         decode_and_scan = lambda x: []
 
 # Company NER using dictionary-based recognition (Fast Data Science)
@@ -423,6 +423,14 @@ class PIIDetector:
         # Remove Presidio defaults that we replace with custom implementations
         self._remove_default_person_recognizers()
         self._remove_default_ssn_recognizers()
+        self._use_offline_email_recognizer()
+
+    def _use_offline_email_recognizer(self):
+        """Replace Presidio's EmailRecognizer, which downloads a domain list."""
+        from .offline_email import OfflineEmailRecognizer
+
+        self.analyzer.registry.remove_recognizer("EmailRecognizer")
+        self.analyzer.registry.add_recognizer(OfflineEmailRecognizer())
 
     def _load_extended_recognizers(self):
         """Load extended recognizers on first analyze_text() call.
@@ -9131,12 +9139,13 @@ class PIIDetector:
         # Normalize text for evasion defense (fullwidth chars, zero-width spaces)
         if TEXT_NORMALIZER_AVAILABLE:
             original_text = text
-            text = normalize_text(text)
+            text, offsets = normalize_with_offsets(text)
 
             # Also scan for encoded PII (Base64, URL-encoded, Hex)
             encoded_findings = decode_and_scan(text)
         else:
             original_text = text
+            offsets = None
             encoded_findings = []
 
         results = self.analyzer.analyze(
@@ -9273,6 +9282,15 @@ class PIIDetector:
             e for e in entities
             if e.confidence >= ENTITY_THRESHOLDS.get(e.entity_type, DEFAULT_THRESHOLD)
         ]
+
+        # Detection ran on normalized text. Report positions in the caller's text,
+        # otherwise every redaction after a collapsed space or removed zero-width
+        # character lands on the wrong characters.
+        if offsets is not None:
+            for e in entities:
+                e.start, e.end = offsets.to_original(e.start, e.end)
+                if not (e.pattern_name or "").startswith("encoded_"):
+                    e.text = original_text[e.start:e.end]
 
         return entities
 
@@ -9460,7 +9478,7 @@ class PIIDetector:
         # Normalize text for evasion defense
         if TEXT_NORMALIZER_AVAILABLE:
             original_text = text
-            text = normalize_text(text)
+            text = normalize_with_offsets(text)[0]
         else:
             original_text = text
 

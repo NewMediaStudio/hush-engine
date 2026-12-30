@@ -17,6 +17,8 @@ _lazy_imports = {
     "PIIDetector": ".detectors.pii_detector",
     "VisionOCR": ".ocr.vision_ocr",
     "PDFProcessor": ".pdf.pdf_processor",
+    "DetectionConfig": ".detection_config",
+    "get_config": ".detection_config",
 }
 
 
@@ -29,4 +31,4 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-__all__ = ["FileRouter", "PIIDetector", "VisionOCR", "PDFProcessor"]
+__all__ = ["FileRouter", "PIIDetector", "VisionOCR", "PDFProcessor", "DetectionConfig", "get_config"]

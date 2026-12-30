@@ -8,9 +8,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-# Add parent directory to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
 # Defer heavy imports (VisionOCR, PIIDetector, vision detectors) until first use
 # to reduce startup time and idle RAM.
 _VisionOCR = None
@@ -22,7 +19,7 @@ _ContextAwarePIIDetector = None
 def _get_vision_ocr_class():
     global _VisionOCR
     if _VisionOCR is None:
-        from ocr import VisionOCR as _cls
+        from ..ocr import VisionOCR as _cls
         _VisionOCR = _cls
     return _VisionOCR
 
@@ -30,7 +27,7 @@ def _get_vision_ocr_class():
 def _get_pii_detector_class():
     global _PIIDetector
     if _PIIDetector is None:
-        from detectors import PIIDetector as _cls
+        from ..detectors import PIIDetector as _cls
         _PIIDetector = _cls
     return _PIIDetector
 
@@ -38,28 +35,28 @@ def _get_pii_detector_class():
 def _get_table_detector_class():
     global _TableDetector
     if _TableDetector is None:
-        from detectors import TableDetector as _cls
+        from ..detectors import TableDetector as _cls
         _TableDetector = _cls
     return _TableDetector
 
 
 def _get_face_detector():
-    from detectors.face_detector import get_face_detector
+    from ..detectors.face_detector import get_face_detector
     return get_face_detector()
 
 
 def _get_qr_detector():
-    from detectors.qr_detector import get_qr_detector
+    from ..detectors.qr_detector import get_qr_detector
     return get_qr_detector()
 
 
 def _get_barcode_detector():
-    from detectors.barcode_detector import get_barcode_detector
+    from ..detectors.barcode_detector import get_barcode_detector
     return get_barcode_detector()
 
 # Spatial filtering for precision improvement
 try:
-    from detectors.spatial_filter import apply_spatial_filtering, create_spatial_context
+    from ..detectors.spatial_filter import apply_spatial_filtering, create_spatial_context
     SPATIAL_FILTER_AVAILABLE = True
 except ImportError:
     SPATIAL_FILTER_AVAILABLE = False
@@ -79,7 +76,7 @@ from ..pdf import PDFProcessor
 
 # Import locale manager for locale-aware PII detection
 try:
-    from locale_manager import get_locale_manager
+    from ..locale_manager import get_locale_manager
     LOCALE_MANAGER_AVAILABLE = True
 except ImportError:
     LOCALE_MANAGER_AVAILABLE = False
@@ -567,6 +564,28 @@ def create_secure_temp_file(suffix: str = '.png') -> str:
     return temp_path
 
 
+def without_metadata(image: "Image.Image") -> "Image.Image":
+    """Copy an image without EXIF, XMP or text chunks (location, author, device).
+
+    Some Pillow plugins, HEIF among them, write whatever is in image.info back
+    to disk. Only the color profile, which carries no personal data, is kept.
+    """
+    clean = image.copy()
+    clean.info = {k: v for k, v in image.info.items() if k in ("icc_profile", "transparency")}
+    if hasattr(clean, "_exif"):
+        clean._exif = None
+    return clean
+
+
+class PDFPageError(RuntimeError):
+    """Some PDF pages could not be checked, so the document is not safe to share."""
+
+    def __init__(self, failed_pages: List[Dict[str, Any]]):
+        self.failed_pages = failed_pages
+        pages = ", ".join(str(f["page"]) for f in failed_pages)
+        super().__init__(f"Could not check page(s) {pages} for personal information")
+
+
 class FileRouter:
     """
     Routes files to appropriate scrubbing engine based on file type
@@ -697,7 +716,7 @@ class FileRouter:
     def context_aware_detector(self):
         """Lazy-load context-aware PII detector"""
         if self._context_aware_detector is None:
-            from detectors import ContextAwarePIIDetector
+            from ..detectors import ContextAwarePIIDetector
             self._context_aware_detector = ContextAwarePIIDetector(
                 self.detector, self.table_detector
             )
@@ -1120,7 +1139,8 @@ class FileRouter:
         input_path: str,
         detect_faces: bool = True,
         detect_qr: bool = True,
-        detect_barcodes: bool = True
+        detect_barcodes: bool = True,
+        on_page_error: str = "raise"
     ) -> Dict[str, Any]:
         """
         Detect PII in a PDF without saving.
@@ -1132,10 +1152,18 @@ class FileRouter:
             detect_faces: Whether to detect faces (default True)
             detect_qr: Whether to detect QR codes (default True)
             detect_barcodes: Whether to detect barcodes (default True)
+            on_page_error: "raise" (default) raises PDFPageError if any page could
+                not be checked. "report" returns the other pages' detections and
+                lists the unchecked ones under 'failed_pages'; the caller must
+                show them, because they would be saved without redactions.
 
         Returns:
-            Dictionary with 'detections' (PII with page numbers), 'all_text_blocks', and 'total_pages'
+            Dictionary with 'detections' (PII with page numbers), 'all_text_blocks',
+            'total_pages' and 'failed_pages' (list of {'page', 'error'})
         """
+        if on_page_error not in ("raise", "report"):
+            raise ValueError(f"Unknown on_page_error: {on_page_error}")
+
         # Get user's locale preferences for detection
         user_locales = self.get_user_locales()
 
@@ -1159,6 +1187,7 @@ class FileRouter:
         all_detections = []
         all_text_blocks = []
         page_dimensions = {}  # Track actual page dimensions for spatial filtering
+        failed_pages = []
 
         # Process pages in parallel for better performance
         with ThreadPoolExecutor(max_workers=MAX_PDF_WORKERS) as executor:
@@ -1187,6 +1216,11 @@ class FileRouter:
                     page_dimensions[result_page_num] = dims
                 except Exception as e:
                     print(f"Page {page_num} processing failed: {e}", file=sys.stderr)
+                    failed_pages.append({'page': page_num, 'error': str(e)})
+
+        failed_pages.sort(key=lambda f: f['page'])
+        if failed_pages and on_page_error == "raise":
+            raise PDFPageError(failed_pages)
 
         # Apply spatial filtering for improved precision (per page)
         if SPATIAL_FILTER_AVAILABLE and all_detections and all_text_blocks:
@@ -1240,7 +1274,8 @@ class FileRouter:
         return {
             'detections': all_detections,
             'all_text_blocks': all_text_blocks,
-            'total_pages': total_pages
+            'total_pages': total_pages,
+            'failed_pages': failed_pages
         }
 
     def get_pdf_page_image(self, input_path: str, page_number: int, optimize: bool = False) -> Dict[str, str]:
@@ -1290,7 +1325,8 @@ class FileRouter:
         output_path: str,
         detections: List[Dict[str, Any]],
         selected_indices: List[int],
-        optimize: bool = False
+        optimize: bool = False,
+        redaction_color: Optional[str] = None
     ):
         """
         Save scrubbed image with only selected detections redacted
@@ -1301,6 +1337,7 @@ class FileRouter:
             detections: All detected PII items
             selected_indices: Indices of items to scrub
             optimize: If True, compress output using Zopfli/MozJPEG
+            redaction_color: Bar color such as "#1A2B3C" (default black)
         """
         # Get bboxes for selected items only
         selected_bboxes = [detections[i]['bbox'] for i in selected_indices]
@@ -1308,11 +1345,11 @@ class FileRouter:
         # Load and redact
         img = Image.open(input_path)
         if selected_bboxes:
-            scrubbed = self.image_anonymizer.redact_regions(img, selected_bboxes)
+            scrubbed = self.image_anonymizer.redact_regions(img, selected_bboxes, color=redaction_color)
         else:
             scrubbed = img
 
-        scrubbed.save(output_path)
+        without_metadata(scrubbed).save(output_path)
         print(f"Saved scrubbed image to: {output_path}", file=sys.stderr)
 
         # Optionally optimize the output image
@@ -1325,7 +1362,8 @@ class FileRouter:
         output_path: str,
         detections: List[Dict[str, Any]],
         selected_indices: List[int],
-        optimize: bool = False
+        optimize: bool = False,
+        redaction_color: Optional[str] = None
     ):
         """
         Save scrubbed PDF with only selected detections redacted
@@ -1336,6 +1374,7 @@ class FileRouter:
             detections: All detected PII items (with 'page' field)
             selected_indices: Indices of items to scrub
             optimize: If True, compress page images before combining into PDF
+            redaction_color: Bar color such as "#1A2B3C" (default black)
         """
         # Convert PDF to images at same DPI as detection (400) to ensure bbox coordinates align
         page_images = self.pdf_processor.pdf_to_images(input_path)
@@ -1370,7 +1409,7 @@ class FileRouter:
                 try:
                     # Load and redact
                     img = Image.open(temp_path)
-                    scrubbed = self.image_anonymizer.redact_regions(img, page_bboxes)
+                    scrubbed = self.image_anonymizer.redact_regions(img, page_bboxes, color=redaction_color)
 
                     # Optionally optimize the page image
                     if optimize:
@@ -1455,11 +1494,11 @@ class FileRouter:
         if pii_regions:
             img = Image.open(input_path)
             scrubbed = self.image_anonymizer.redact_regions(img, pii_regions)
-            scrubbed.save(output_path)
+            without_metadata(scrubbed).save(output_path)
             print(f"  → Saved to: {output_path}")
         else:
             # No PII found, just copy
-            Image.open(input_path).save(output_path)
+            without_metadata(Image.open(input_path)).save(output_path)
             print(f"  → No PII detected, copied to: {output_path}")
 
         return {
