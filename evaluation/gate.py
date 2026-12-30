@@ -17,11 +17,12 @@ from .scoring import summarize
 # Documents with a leak, and false alarms per document
 LIMITS = {
     "dev": (0.02, 0.70),
-    "test": (0.13, 0.50),
+    "test": (0.09, 0.50),
     "capitals": (0.09, 0.90),
     "wrapped-lines": (0.02, 0.70),
     "hard-spaces": (0.02, 0.70),
     "curly-marks": (0.02, 0.70),
+    "lower-case": (0.04, 0.60),
 }
 # The set tests/benchmark_accuracy.py --golden uses. Not in git, so it counts only on a computer that has it
 GOLDEN_FILE = ROOT / "tests/data" / GOLDEN["golden-synthetic"]

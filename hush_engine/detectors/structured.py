@@ -76,14 +76,14 @@ def _wallets(text: str) -> Iterator[Match]:
 
 # --- Government IDs --------------------------------------------------------------
 
-_OHIP = re.compile(r"(?<![\w-])(\d{4}[ -]?\d{3}[ -]?\d{3})(?:[ -]?([A-Z]{2}))?(?![\w-])")
+_OHIP = re.compile(r"(?<![\w-])(\d{4}[ -]?\d{3}[ -]?\d{3})(?:[ -]?([A-Z]{2}|[a-z]{2}(?=\W|$)))?(?![\w-])")
 _OHIP_LABEL = re.compile(r"health\s*(?:card|insurance|number|no\b|#)|\bOHIP\b|\bHCN\b", re.IGNORECASE)
-_RAMQ = re.compile(r"(?<!\w)[A-Z]{4}[ -]?(\d\d)(\d\d)[ -]?(\d\d)\d\d(?!\w)")
-_A_NUMBER = re.compile(r"(?<![\w-])A(?:[ -]?\d{3}[ -]?\d{3}[ -]?\d{3}|[ -]?\d{8,9})(?![\w-])")
+_RAMQ = re.compile(r"(?<!\w)(?:[A-Z]{4}|[a-z]{4})[ -]?(\d\d)(\d\d)[ -]?(\d\d)\d\d(?!\w)")
+_A_NUMBER = re.compile(r"(?<![\w-])[Aa](?:[ -]?\d{3}[ -]?\d{3}[ -]?\d{3}|[ -]?\d{8,9})(?![\w-])")
 _A_LABEL = re.compile(r"alien|uscis|a[- ]?(?:number|no\.?|#)|registration", re.IGNORECASE)
-_PAN = re.compile(r"(?<!\w)[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z](?!\w)")
-_CURP = re.compile(r"(?<!\w)[A-Z][AEIOUX][A-Z]{2}\d{6}[HMX][A-Z]{2}[B-DF-HJ-NP-TV-Z]{3}[A-Z0-9]\d(?!\w)")
-_MRZ_LINE = re.compile(r"^[ \t]*([A-Z0-9<«‹]{28,46})[ \t]*$", re.MULTILINE)
+_PAN = re.compile(r"(?<!\w)(?:[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]|[a-z]{3}[abcfghjlpt][a-z]\d{4}[a-z])(?!\w)")
+_CURP = re.compile(r"(?<!\w)[A-Z][AEIOUX][A-Z]{2}\d{6}[HMX][A-Z]{2}[B-DF-HJ-NP-TV-Z]{3}[A-Z0-9]\d(?!\w)", re.IGNORECASE)
+_MRZ_LINE = re.compile(r"^[ \t]*([A-Z0-9<«‹]{28,46}|[a-z0-9<«‹]{28,46})[ \t]*$", re.MULTILINE)
 
 _NINO = re.compile(r"(?<![\w-])[A-Z]{2}(?P<gap>[ -]?)\d{2}[ -]?\d{2}[ -]?\d{2}[ -]?[A-D](?![\w-])", re.IGNORECASE)
 _NINO_LABEL = re.compile(r"national\s+insurance|\bN\.?I\.?(?:NO)?\b", re.IGNORECASE)
@@ -121,7 +121,7 @@ def _ids(text: str) -> Iterator[Match]:
         if month % 50 in range(1, 13) and month < 63 and 1 <= day <= 31 or _near(re.compile("RAMQ|assurance maladie", re.I), text, m.start()):
             yield Match(m.start(), m.end(), "NATIONAL_ID", 0.95, "quebec_health_card")
     for m in _A_NUMBER.finditer(text):
-        if len(re.sub(r"\D", "", m.group())) == 9 or _near(_A_LABEL, text, m.start()):
+        if (m.group()[0] == "A" and len(re.sub(r"\D", "", m.group())) == 9) or _near(_A_LABEL, text, m.start()):
             yield Match(m.start(), m.end(), "NATIONAL_ID", 0.9, "us_alien_number")
     for m in _PAN.finditer(text):
         yield Match(m.start(), m.end(), "NATIONAL_ID", 0.9, "india_pan")

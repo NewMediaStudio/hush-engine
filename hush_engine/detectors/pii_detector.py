@@ -25,7 +25,8 @@ from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
-from .name_evidence import implausible, known_names, lower_case_words, numbers_and_usernames
+from .lower_case import lower_case_names, lower_case_places
+from .name_evidence import complete_names, implausible, known_names, lower_case_words, numbers_and_usernames
 from .names_addresses import find_names_and_addresses, tidy_person_spans
 from .structured import find_structured
 
@@ -9275,7 +9276,9 @@ class PIIDetector:
     def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
         exact = find_structured(text) + find_names_and_addresses(text) + list(numbers_and_usernames(text))
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
-        return exact + list(known_names(text, people))
+        known = list(known_names(text, people))
+        return exact + known + list(complete_names(text, people + known)) + [
+            *lower_case_names(text), *lower_case_places(text)]
 
     def _deduplicate_entities(self, entities: List[PIIEntity]) -> List[PIIEntity]:
         """Drop entities that lie inside another of the same type.

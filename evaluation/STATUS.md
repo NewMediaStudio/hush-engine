@@ -80,6 +80,21 @@ The 0.99 it reports on its own generated sentences says little: they come from t
 A new name model (`--entity-type PERSON --samples 6000`) was tried and **not adopted**: false alarms fell from 6.9 to 5.5 per essay, but leaks on golden-synthetic rose from 0.5% to 1.4%.
 Open question: nobody recorded what the current name model (28 March 2026) was trained on. A Kaggle training file from two days earlier exists, so its kaggle scores may flatter it. Without any LightGBM model kaggle was 5.3%, against 4.7% at the time.
 
+## Second round, for the version after 1.13.0
+Not in 1.13.0. On branch `claude/engine-1.14`.
+
+| Documents with a leak | 1.13.0 | Now |
+|---|---|---|
+| test | 10.7% | 6.2% |
+| test in lower case | 81.5% | 26.2% |
+| 100 real essays in lower case | 95.0% | 11.0% |
+| 1,000 benchmark essays, as written | not measured | 2.9% |
+
+- `detectors/lower_case.py`: a known name that is not also an everyday word (`data/name_words.txt`: 180 names such as "park", from essays). Skipped when the text does not look English.
+- `name_evidence.complete_names`: "Lance ____" and "____, DDS". Written after looking at misses in golden-synthetic, so that set is practice now.
+- False alarms on essays in lower case rose from 2.38 to 3.03 each. As written they did not change (5.09, 5.10) at that point. `benchmark_accuracy.py`: essays 95.7 (97.1 / 94.3), golden 99.8.
+- **Name model, tried and not adopted.** Trained on Faker names plus 10,000 to 30,000 real sentences without personal details (`--plain-text`). The best one (`--samples 6000 --plain-sentences 30000`) had 6% fewer false alarms on the 1,000 essays, but 3.4% of them leaked instead of 2.9%, and `benchmark_accuracy.py` found 1,262 of 1,365 names instead of 1,323. A lower threshold (0.4) did not help. The current model may have seen these essays, see the open question above. A next attempt needs positive examples with names the list does not know.
+
 ## Outside models
 Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB, Apache 2.0) is an option, off by default: integration switch `letopis`, code in `detectors/letopis.py`, extra `[letopis]`, download with `python -m hush_engine.offline letopis`. The person asked for it as an option on 2026-12-30. It was run with the network blocked. `python -m evaluation.letopis --split test` repeats the table; the model is not in git.
 

@@ -71,6 +71,10 @@ _BARE_LABEL = re.compile(
 _OTHER_SCRIPT = re.compile(r"(?:姓名|氏名|名前|이름|성명|الاسم|الإسم|Имя|ФИО|Фамилия|नाम|שם|Όνομα)\s*[:：]\s*(?P<value>[^\n:：,;|]{2,40})")
 _COURT = re.compile(
     r"(?P<value>" + _NAME + r")(?=,?\s+(?:et al\.?,?\s+)?(?:Plaintiff|Defendant|Petitioner|Respondent|Appellant|Appellee|Applicant|Claimant)s?\b)")
+# "From: Linda Garcia <linda@example.com>"
+_BEFORE_EMAIL = re.compile(r"(?:^|[:,;>][ \t]*)[\"']?(?P<value>" + _NAME + r"(?:,[ ]" + _NAME + r")?)[\"']?[ ]*<[\w.+\-]+@[\w.\-]+>", re.MULTILINE)
+_TEAM = re.compile(r"\b(?:team|support|sales|info|office|service|services|billing|news|newsletter|admin|desk|help|store|shop|group|staff|alerts?|"
+                   r"notifications?|orders?|careers|jobs|hr|marketing|noreply|accounts?)\b", re.IGNORECASE)
 _NOT_NAMES = re.compile(
     r"\b(?:the|and|of|for|inc|llc|ltd|corp|company|bank|university|hospital|department|date|number|address|phone|email|"
     r"street|avenue|road|n/a|none|unknown|court|county|state|title|type|file|code|ssn|dob|required|please|print)\b", re.IGNORECASE)
@@ -86,6 +90,9 @@ def _names(text: str) -> Iterator[Match]:
     for m in _BARE_LABEL.finditer(text):
         if not _NOT_NAMES.search(m["value"]):
             yield Match(*m.span("value"), "PERSON", 0.85, "labelled_name")
+    for m in _BEFORE_EMAIL.finditer(text):
+        if not _NOT_NAMES.search(m["value"]) and not _TEAM.search(m["value"]):
+            yield Match(*m.span("value"), "PERSON", 0.9, "name_before_email")
     for m in _OTHER_SCRIPT.finditer(text):
         yield Match(m.start("value"), m.end("value"), "PERSON", 0.9, "labelled_name")
     for m in _COURT.finditer(text):

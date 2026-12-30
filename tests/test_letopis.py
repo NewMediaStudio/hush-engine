@@ -7,7 +7,8 @@ from hush_engine.detectors import PIIDetector, letopis
 from hush_engine.detectors.names_addresses import tidy_person_spans
 from hush_engine.detectors.structured import Match
 
-TEXT = "hi im linda garcia, the meeting is at noon"
+# Not in the list of names, so the engine alone misses it
+TEXT = "hi im zorblat quimbly, the meeting is at noon"
 
 
 @pytest.fixture(scope="module")
@@ -32,11 +33,11 @@ def test_off_by_default():
 
 def test_used_only_when_switched_on(detector, switch, monkeypatch):
     calls = []
-    monkeypatch.setattr(letopis, "find_with_letopis", lambda t: calls.append(t) or [Match(6, 18, "PERSON", 0.85, "letopis")])
+    monkeypatch.setattr(letopis, "find_with_letopis", lambda t: calls.append(t) or [Match(6, 21, "PERSON", 0.85, "letopis")])
     switch(False)
-    assert "linda garcia" not in names(detector) and not calls
+    assert "zorblat quimbly" not in names(detector) and not calls
     switch(True)
-    assert "linda garcia" in names(detector) and calls
+    assert "zorblat quimbly" in names(detector) and calls
 
 
 def test_missing_model_is_reported_and_detection_goes_on(detector, switch, monkeypatch, tmp_path, capsys):
@@ -54,7 +55,7 @@ def test_real_model(detector, switch):
     if not letopis.available():
         pytest.skip("the model is not on this computer")
     switch(True)
-    assert "linda garcia" in names(detector)
+    assert "zorblat quimbly" in names(detector)
     long = "the weather was fine. " * 200 + "ask linda garcia. " + "it rained later. " * 200
     spans = letopis.find_with_letopis(long)     # longer than the model reads at once
     assert len(spans) == 1 and "linda garcia" in long[spans[0].start:spans[0].end]

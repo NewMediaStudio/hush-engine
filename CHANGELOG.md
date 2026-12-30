@@ -5,6 +5,17 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Generated, held-back documents that still show something private: 6.2%, from 10.7% in 1.13.0. The same documents in lower case: 26.2%,
+from 81.5%. Real essays in lower case: 11%, from 95%.
+
+### Added
+
+- Names, addresses, firms and government IDs typed without capitals, in English text. No extra model needed.
+- Names found in part are completed, titles after them included ("Peggy Stone, DDS"). Names in email headers.
+- `tools/train_lgbm_ner.py --plain-text` trains on real sentences without personal details.
+
 ## [1.13.0] - 2026-12-30
 
 Documents that still show something private after redaction: 10.7% on generated, held-back documents, from 56.5% before this work, and 2.7% on
