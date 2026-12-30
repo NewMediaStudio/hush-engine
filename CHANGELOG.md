@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Privacy Filter (optional):** a value it finds is hidden to its last letter. Before, the last piece was handled as a separate value, so the end of a name or the last digit of a number could stay visible (#15).
+- **Optional models:** a copy without the files the engine does not need, which is how Hushbee downloads one, now loads. `python -m hush_engine.offline` downloads only the needed files too (#17).
+- **Optional models:** if one is switched on but cannot be used, `hush_engine.offline.warnings()` says why, and so does `warnings` in the answer to `detectPII`. If the Privacy Filter fails during a scan, the scan returns an error.
 
 ## [1.13.0] - 2026-12-30
 

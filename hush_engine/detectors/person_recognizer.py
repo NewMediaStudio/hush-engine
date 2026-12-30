@@ -189,26 +189,29 @@ def _load_gliner():
     if _gliner_model is not None:
         return
 
+    from hush_engine.offline import local_model, report
     try:
         from gliner import GLiNER
-
-        from hush_engine.offline import local_model
 
         # Use the PII-specific model for best results
         try:
             _gliner_model = GLiNER.from_pretrained(local_model("knowledgator/gliner-pii-large-v1.0"), local_files_only=True)
             sys.stderr.write("[PersonRecognizer] Loaded GLiNER PII model\n")
             GLINER_AVAILABLE = True
+            report("gliner", None)
         except Exception as e:
             # Fall back to base model
             try:
                 _gliner_model = GLiNER.from_pretrained(local_model("urchade/gliner_medium-v2.1"), local_files_only=True)
                 sys.stderr.write("[PersonRecognizer] Loaded GLiNER base model\n")
                 GLINER_AVAILABLE = True
+                report("gliner", None)
             except Exception:
+                report("gliner", str(e))
                 sys.stderr.write(f"[PersonRecognizer] GLiNER model not available: {e}\n")
     except ImportError:
         sys.stderr.write("[PersonRecognizer] GLiNER not installed. Run: pip install gliner\n")
+        report("gliner", "The gliner package is not installed")
 
 
 def _load_flair():
@@ -218,21 +221,23 @@ def _load_flair():
     if _flair_tagger is not None:
         return
 
+    from hush_engine.offline import local_model, report
     try:
         from flair.data import Sentence  # noqa: F401 — availability probe
         from flair.models import SequenceTagger
-
-        from hush_engine.offline import local_model
 
         # Use the fast NER model (good balance of speed and accuracy)
         try:
             _flair_tagger = SequenceTagger.load(f"{local_model('flair/ner-english-fast')}/pytorch_model.bin")
             sys.stderr.write("[PersonRecognizer] Loaded Flair NER model\n")
             FLAIR_AVAILABLE = True
+            report("flair", None)
         except Exception as e:
             sys.stderr.write(f"[PersonRecognizer] Flair model not available: {e}\n")
+            report("flair", str(e))
     except ImportError:
         sys.stderr.write("[PersonRecognizer] Flair not installed. Run: pip install flair\n")
+        report("flair", "The flair package is not installed")
 
 
 def _load_name_dataset():
@@ -266,10 +271,9 @@ def _load_transformers_ner():
     if _transformers_ner is not None:
         return
 
+    from hush_engine.offline import local_model, report
     try:
         from transformers import pipeline
-
-        from hush_engine.offline import local_model
 
         # Use BERT-base NER - good balance of speed and accuracy
         _transformers_ner = pipeline(
@@ -279,11 +283,14 @@ def _load_transformers_ner():
             device=-1  # CPU by default, change to 0 for GPU
         )
         sys.stderr.write("[PersonRecognizer] Loaded Transformers BERT NER\n")
+        report("transformers", None)
         TRANSFORMERS_NER_AVAILABLE = True
     except ImportError:
         sys.stderr.write("[PersonRecognizer] transformers not installed. Run: pip install transformers\n")
+        report("transformers", "The transformers package is not installed")
     except Exception as e:
         sys.stderr.write(f"[PersonRecognizer] Transformers NER error: {e}\n")
+        report("transformers", str(e))
 
 
 # ============================================================================
