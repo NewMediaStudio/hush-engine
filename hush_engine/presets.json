@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "note": "Each preset lists what a rule asks to remove. It is a starting point for a person's review, not a guarantee of compliance.",
+  "presets": [
+    {
+      "id": "hipaa_safe_harbor",
+      "name": "HIPAA Safe Harbor",
+      "region": "US",
+      "summary": "Looks for the identifiers listed for de-identified health records. Conditions and treatments stay.",
+      "source": {"title": "45 CFR 164.514(b)(2)", "url": "https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-E/section-164.514"},
+      "check_yourself": [
+        "Anything else that could identify the person, such as a rare event or a job only one person holds.",
+        "The rule also requires that you do not know of a way to identify the person from what is left."
+      ],
+      "default": {"action": "hide"},
+      "types": {
+        "DATE_TIME": {"action": "hide", "keep": "year", "oldest": 89},
+        "AGE": {"action": "hide", "keep": "age_to_89"},
+        "MEDICAL": {"action": "keep"},
+        "MEDICAL/record_number": {"action": "hide"},
+        "SENSITIVE": {"action": "review"},
+        "JOB_TITLE": {"action": "review"},
+        "GENDER": {"action": "keep"},
+        "NRP": {"action": "keep"}
+      }
+    },
+    {
+      "id": "us_court_5_2",
+      "name": "US court filing (Rule 5.2)",
+      "region": "US",
+      "summary": "Looks for ID and account numbers and birth dates. Keeps the last four digits and the year. Other dates are listed for you to decide.",
+      "source": {"title": "Federal Rule of Civil Procedure 5.2", "url": "https://www.law.cornell.edu/rules/frcp/rule_5.2"},
+      "check_yourself": [
+        "Names of minors. Only initials may appear, and Hush cannot tell who is a minor.",
+        "Home addresses in criminal cases. Rule 49.1 allows only the city and state.",
+        "Local court rules, which can be stricter."
+      ],
+      "default": {"action": "keep"},
+      "types": {
+        "NATIONAL_ID": {"action": "hide", "keep": "last4"},
+        "CREDIT_CARD": {"action": "hide", "keep": "last4"},
+        "FINANCIAL": {"action": "hide", "keep": "last4"},
+        "DATE_TIME": {"action": "review"},
+        "DATE_TIME/birth_date": {"action": "hide", "keep": "year"},
+        "PERSON": {"action": "review", "keep": "initials"},
+        "LOCATION": {"action": "review"},
+        "PASSPORT": {"action": "review"},
+        "DRIVERS_LICENSE": {"action": "review"},
+        "DRIVER_LICENSE": {"action": "review"},
+        "CREDENTIAL": {"action": "review"},
+        "EMAIL_ADDRESS": {"action": "review"},
+        "PHONE_NUMBER": {"action": "review"}
+      }
+    },
+    {
+      "id": "gdpr",
+      "name": "GDPR",
+      "region": "EU",
+      "summary": "Looks for details that relate to a person, including health, beliefs, criminal convictions and other special categories.",
+      "source": {"title": "GDPR Articles 4(1), 9(1) and 10", "url": "https://eur-lex.europa.eu/eli/reg/2016/679/oj"},
+      "check_yourself": ["Descriptions that point to one person without naming them."],
+      "default": {"action": "hide"},
+      "types": {
+        "DATE_TIME": {"action": "review"},
+        "DATE_TIME/birth_date": {"action": "hide"},
+        "COMPANY": {"action": "review"}
+      }
+    },
+    {
+      "id": "canada_pipeda",
+      "name": "Canada (PIPEDA)",
+      "region": "CA",
+      "summary": "Looks for personal information, including health, finances, origins and beliefs.",
+      "source": {"title": "PIPEDA interpretation bulletin: sensitive information", "url": "https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/pipeda-compliance-help/pipeda-interpretation-bulletins/interpretations_10_sensible/"},
+      "check_yourself": ["Descriptions that point to one person without naming them.", "Provincial rules, such as Quebec's Law 25.",
+        "Business contact details used only to reach someone at work, which PIPEDA does not cover.",
+        "Health card numbers without a label. Only Ontario and Quebec formats are known."],
+      "default": {"action": "hide"},
+      "types": {
+        "DATE_TIME": {"action": "review"},
+        "DATE_TIME/birth_date": {"action": "hide"},
+        "COMPANY": {"action": "review"}
+      }
+    },
+    {
+      "id": "california_ccpa",
+      "name": "California (CCPA)",
+      "region": "US-CA",
+      "summary": "Looks for personal and sensitive personal information of consumers.",
+      "source": {"title": "California Civil Code 1798.140", "url": "https://cppa.ca.gov/regulations/pdf/20260101_ccpa_statute.pdf"},
+      "check_yourself": ["Descriptions that point to one person or household without naming them."],
+      "default": {"action": "hide"},
+      "types": {
+        "DATE_TIME": {"action": "review"},
+        "DATE_TIME/birth_date": {"action": "hide"},
+        "COMPANY": {"action": "review"}
+      }
+    },
+    {
+      "id": "pci_dss",
+      "name": "Payment cards (PCI DSS)",
+      "region": "Worldwide",
+      "summary": "Looks for card numbers, security codes and PINs. Keeps the last four digits of card numbers.",
+      "source": {"title": "PCI DSS 3.4.1, PCI Security Standards Council", "url": "https://www.pcisecuritystandards.org/faqs/1492/"},
+      "check_yourself": ["Photos of the back of a card or its magnetic stripe."],
+      "default": {"action": "keep"},
+      "types": {
+        "CREDIT_CARD": {"action": "hide", "keep": "last4"},
+        "CREDENTIAL": {"action": "hide"},
+        "FINANCIAL": {"action": "review"},
+        "FINANCIAL/security_code": {"action": "hide"},
+        "PERSON": {"action": "review"},
+        "DATE_TIME": {"action": "review"}
+      }
+    }
+  ]
+}

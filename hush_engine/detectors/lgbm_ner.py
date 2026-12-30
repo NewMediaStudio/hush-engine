@@ -12,6 +12,7 @@ Privacy: Models are trained ONLY on synthetic/public data.
 No user data is ever used for training.
 """
 
+import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -110,9 +111,9 @@ class LightGBMNERClassifier:
             threshold: Confidence threshold for predictions (default: type-specific)
         """
         self.entity_type = entity_type
-        self.threshold = threshold or DEFAULT_THRESHOLDS.get(entity_type, 0.5)
         self._model = None
         self._model_path = model_path
+        self.threshold = threshold or self._trained_threshold() or DEFAULT_THRESHOLDS.get(entity_type, 0.5)
 
         if not _check_lgbm():
             logger.warning(f"LightGBM not available for {entity_type} classifier")
@@ -123,6 +124,14 @@ class LightGBMNERClassifier:
         if self._model_path:
             return self._model_path
         return DEFAULT_MODEL_DIR / f"{self.entity_type.lower()}_classifier.txt"
+
+    def _trained_threshold(self) -> Optional[float]:
+        """The threshold chosen when the model was trained, if it was saved."""
+        try:
+            path = self.model_path.with_name(f"{self.entity_type.lower()}_metadata.json")
+            return json.loads(path.read_text(encoding="utf-8")).get("threshold")
+        except (OSError, ValueError):
+            return None
 
     @property
     def is_available(self) -> bool:

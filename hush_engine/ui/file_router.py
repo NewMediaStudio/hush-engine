@@ -8,9 +8,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-# Add parent directory to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
 # Defer heavy imports (VisionOCR, PIIDetector, vision detectors) until first use
 # to reduce startup time and idle RAM.
 _VisionOCR = None
@@ -22,7 +19,7 @@ _ContextAwarePIIDetector = None
 def _get_vision_ocr_class():
     global _VisionOCR
     if _VisionOCR is None:
-        from ocr import VisionOCR as _cls
+        from ..ocr import VisionOCR as _cls
         _VisionOCR = _cls
     return _VisionOCR
 
@@ -30,7 +27,7 @@ def _get_vision_ocr_class():
 def _get_pii_detector_class():
     global _PIIDetector
     if _PIIDetector is None:
-        from detectors import PIIDetector as _cls
+        from ..detectors import PIIDetector as _cls
         _PIIDetector = _cls
     return _PIIDetector
 
@@ -38,28 +35,28 @@ def _get_pii_detector_class():
 def _get_table_detector_class():
     global _TableDetector
     if _TableDetector is None:
-        from detectors import TableDetector as _cls
+        from ..detectors import TableDetector as _cls
         _TableDetector = _cls
     return _TableDetector
 
 
 def _get_face_detector():
-    from detectors.face_detector import get_face_detector
+    from ..detectors.face_detector import get_face_detector
     return get_face_detector()
 
 
 def _get_qr_detector():
-    from detectors.qr_detector import get_qr_detector
+    from ..detectors.qr_detector import get_qr_detector
     return get_qr_detector()
 
 
 def _get_barcode_detector():
-    from detectors.barcode_detector import get_barcode_detector
+    from ..detectors.barcode_detector import get_barcode_detector
     return get_barcode_detector()
 
 # Spatial filtering for precision improvement
 try:
-    from detectors.spatial_filter import apply_spatial_filtering, create_spatial_context
+    from ..detectors.spatial_filter import apply_spatial_filtering, create_spatial_context
     SPATIAL_FILTER_AVAILABLE = True
 except ImportError:
     SPATIAL_FILTER_AVAILABLE = False
@@ -73,23 +70,32 @@ except ImportError:
     PDFPLUMBER_AVAILABLE = False
     pdfplumber = None
 
+from .. import presets, spreadsheet
 from ..anonymizers import ImageAnonymizer, SpreadsheetAnonymizer
 from ..image_optimizer import optimize_image
 from ..pdf import PDFProcessor
 
 # Import locale manager for locale-aware PII detection
 try:
-    from locale_manager import get_locale_manager
+    from ..locale_manager import get_locale_manager
     LOCALE_MANAGER_AVAILABLE = True
 except ImportError:
     LOCALE_MANAGER_AVAILABLE = False
+import atexit
+import fcntl
 import os
+import shutil
 import stat
 import tempfile
+import threading
+import time
 from dataclasses import dataclass
 
-import pandas as pd
 from PIL import Image
+
+from ..heic import register as _register_heic
+
+_register_heic()
 
 # Maximum number of parallel workers for PDF page processing
 # Limit to avoid memory pressure (each page is ~10-20MB at 400 DPI)
@@ -449,6 +455,13 @@ def supplement_ocr_with_pdf_text(ocr_detections: list, pdf_blocks: list,
     return list(ocr_detections) + supplementary
 
 
+def _wanted(detections: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Apply the user's switches to everything, faces and barcodes included."""
+    from ..detection_config import get_config
+    settings = get_config()
+    return [d for d in detections if settings.wants(d['entity_type'], d['confidence'])]
+
+
 def get_bbox_for_entity(
     entity_start: int,
     entity_end: int,
@@ -503,42 +516,80 @@ def get_bbox_for_entity(
 # SECURITY: Secure Temp File Handling
 # =============================================================================
 
+PREVIEW_SECONDS = 60    # how long a caller has to read a page preview
+_temp_folder: Optional[Path] = None     # this process's own folder in ~/.hush/tmp
+_temp_lock: Optional[int] = None        # held until this process ends, however it ends
+_temp_owner: Optional[int] = None       # the process that made the folder
+_temp_guard = threading.Lock()          # PDF pages are checked in parallel
+
+
+def _lock_folder(folder: Path) -> Optional[int]:
+    """Lock a folder without waiting. None if a running process holds it, or it is gone."""
+    try:
+        handle = os.open(folder, os.O_RDONLY)
+    except OSError:
+        return None
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return handle
+    except OSError:
+        os.close(handle)
+        return None
+
+
+def remove_temp_folder() -> None:
+    """Delete this process's temp folder, such as the last page preview. Runs when the process ends."""
+    if _temp_folder is not None and _temp_owner == os.getpid():     # not in a forked copy
+        shutil.rmtree(_temp_folder, ignore_errors=True)
+
+
 def get_secure_temp_dir() -> Path:
     """
-    Get or create a secure temp directory for Hush.
+    Get or create this process's own temp folder in ~/.hush/tmp, readable only by the owner.
 
-    Uses ~/.hush/tmp with restrictive permissions (0o700).
-    This prevents other users from reading sensitive image data during processing.
+    The process keeps the folder locked. macOS drops the lock when the process
+    ends, even in a crash, which is how sweep_orphan_temp_files knows.
     """
-    temp_dir = Path.home() / ".hush" / "tmp"
-    temp_dir.mkdir(parents=True, exist_ok=True)
-
-    # Set restrictive permissions (owner only)
-    try:
-        os.chmod(temp_dir, stat.S_IRWXU)  # 0o700
-    except OSError:
-        pass  # May fail if directory was just created by another process
-
-    return temp_dir
+    global _temp_folder, _temp_lock, _temp_owner
+    with _temp_guard:
+        while _temp_folder is None or not _temp_folder.exists():    # "Clear Cache" in Hushbee can delete it
+            parent = Path.home() / ".hush" / "tmp"
+            parent.mkdir(parents=True, exist_ok=True)
+            os.chmod(parent, stat.S_IRWXU)  # 0o700
+            if _temp_lock is not None:
+                os.close(_temp_lock)
+            _temp_folder = Path(tempfile.mkdtemp(prefix="run-", dir=parent))    # mkdtemp makes it 0o700
+            _temp_lock = _lock_folder(_temp_folder)
+            if _temp_owner != os.getpid():
+                _temp_owner = os.getpid()
+                atexit.register(remove_temp_folder)
+            if _temp_lock is None:      # another process swept it before it was locked
+                _temp_folder = None
+        return _temp_folder
 
 
 def sweep_orphan_temp_files() -> int:
     """
-    Delete stale temp files in ~/.hush/tmp left behind by crashed prior runs.
+    Delete what earlier runs left in ~/.hush/tmp, such as page images after a crash.
 
-    Each normal code path wraps its `create_secure_temp_file` caller in
-    try/finally, but a SIGKILL / power loss / uncaught exception before the
-    finally runs can leak a JPEG to disk. This sweep runs at FileRouter init
-    so stale files never accumulate (Val observed 61 orphans in a single
-    user's ~/.hush/tmp before this shipped).
+    Runs whenever a FileRouter starts. Folders of processes that are still
+    running are locked, and stay. Loose tmp* files come from versions before
+    each process had its own folder.
 
     Returns the number of files removed.
     """
-    temp_dir = Path.home() / ".hush" / "tmp"
-    if not temp_dir.exists():
-        return 0
+    parent = Path.home() / ".hush" / "tmp"
     removed = 0
-    for f in temp_dir.glob("tmp*"):
+    for folder in parent.glob("run-*"):
+        if folder == _temp_folder or not folder.is_dir():
+            continue
+        lock = _lock_folder(folder)
+        if lock is None:
+            continue
+        removed += sum(1 for f in folder.iterdir())
+        shutil.rmtree(folder, ignore_errors=True)
+        os.close(lock)
+    for f in parent.glob("tmp*"):
         try:
             f.unlink()
             removed += 1
@@ -567,6 +618,34 @@ def create_secure_temp_file(suffix: str = '.png') -> str:
     return temp_path
 
 
+def without_metadata(image: "Image.Image") -> "Image.Image":
+    """Copy an image without EXIF, XMP or text chunks (location, author, device).
+
+    Some Pillow plugins, HEIF among them, write whatever is in image.info back
+    to disk. Only the color profile, which carries no personal data, is kept.
+    """
+    clean = image.copy()
+    clean.info = {k: v for k, v in image.info.items() if k in ("icc_profile", "transparency")}
+    if hasattr(clean, "_exif"):
+        clean._exif = None
+    return clean
+
+
+def upright(image: "Image.Image", original: "Image.Image") -> "Image.Image":
+    """Turn the pixels the way the camera's orientation tag says, before the tag is removed."""
+    turn = {2: 0, 3: 3, 4: 1, 5: 5, 6: 4, 7: 6, 8: 2}.get(original.getexif().get(0x0112, 1))
+    return image if turn is None else image.transpose(turn)
+
+
+class PDFPageError(RuntimeError):
+    """Some PDF pages could not be checked, so the document is not safe to share."""
+
+    def __init__(self, failed_pages: List[Dict[str, Any]]):
+        self.failed_pages = failed_pages
+        pages = ", ".join(str(f["page"]) for f in failed_pages)
+        super().__init__(f"Could not check page(s) {pages} for personal information")
+
+
 class FileRouter:
     """
     Routes files to appropriate scrubbing engine based on file type
@@ -591,6 +670,8 @@ class FileRouter:
         self._face_detector = None
         self._qr_detector = None
         self._barcode_detector = None
+        self._previews: Dict[str, float] = {}     # page previews on disk, and when they were made
+        self._preview_guard = threading.Lock()
         self._image_anonymizer = None
         self._spreadsheet_anonymizer = None
         self._pdf_processor = None
@@ -598,7 +679,7 @@ class FileRouter:
         self._context_aware_detector = None
 
         # File type mapping
-        self.image_extensions = {'.png', '.jpg', '.jpeg', '.heic'}
+        self.image_extensions = {'.png', '.jpg', '.jpeg', '.heic', '.heif'}
         self.spreadsheet_extensions = {'.csv', '.xlsx', '.xls'}
         self.pdf_extensions = {'.pdf'}
 
@@ -697,7 +778,7 @@ class FileRouter:
     def context_aware_detector(self):
         """Lazy-load context-aware PII detector"""
         if self._context_aware_detector is None:
-            from detectors import ContextAwarePIIDetector
+            from ..detectors import ContextAwarePIIDetector
             self._context_aware_detector = ContextAwarePIIDetector(
                 self.detector, self.table_detector
             )
@@ -820,6 +901,8 @@ class FileRouter:
                 )
                 pii_detections.append({
                     'entity_type': entity.entity_type,
+                    'subtype': presets.subtype(entity.entity_type, merged_region.text[:entity.start], entity.text,
+                                                merged_region.text[entity.end:]),
                     'text': entity.text,
                     'confidence': entity.confidence,
                     'bbox': entity_bbox
@@ -865,7 +948,7 @@ class FileRouter:
                         'bbox': [float(x), float(y), float(x + w), float(y + h)]
                     })
                 print(f"Detected {len(face_detections)} face(s)", file=sys.stderr)
-            except Exception as e:
+            except ImportError as e:
                 print(f"Face detection error: {e}", file=sys.stderr)
 
         # Detect QR codes
@@ -884,7 +967,7 @@ class FileRouter:
                 })
             if qr_detections:
                 print(f"Detected {len(qr_detections)} QR code(s)", file=sys.stderr)
-        except Exception as e:
+        except ImportError as e:
             print(f"QR code detection error: {e}", file=sys.stderr)
 
         # Detect barcodes
@@ -903,7 +986,7 @@ class FileRouter:
                 })
             if barcode_detections:
                 print(f"Detected {len(barcode_detections)} barcode(s)", file=sys.stderr)
-        except Exception as e:
+        except ImportError as e:
             print(f"Barcode detection error: {e}", file=sys.stderr)
 
         # Apply spatial filtering for improved precision
@@ -932,7 +1015,7 @@ class FileRouter:
                 print(f"Spatial filtering error (continuing without): {e}", file=sys.stderr)
 
         return {
-            'detections': pii_detections,
+            'detections': _wanted(pii_detections),
             'all_text_blocks': all_text_blocks
         }
 
@@ -1008,6 +1091,8 @@ class FileRouter:
                 )
                 page_detections.append({
                     'entity_type': entity.entity_type,
+                    'subtype': presets.subtype(entity.entity_type, merged_region.text[:entity.start], entity.text,
+                                                merged_region.text[entity.end:]),
                     'text': entity.text,
                     'confidence': entity.confidence,
                     'bbox': entity_bbox,
@@ -1072,7 +1157,7 @@ class FileRouter:
                     })
                 if face_detections:
                     print(f"Page {page_num}: Detected {len(face_detections)} face(s)", file=sys.stderr)
-            except Exception as e:
+            except ImportError as e:
                 print(f"Page {page_num}: Face detection error: {e}", file=sys.stderr)
 
         # Detect QR codes in this page if enabled
@@ -1090,7 +1175,7 @@ class FileRouter:
                     })
                 if qr_detections:
                     print(f"Page {page_num}: Detected {len(qr_detections)} QR code(s)", file=sys.stderr)
-            except Exception as e:
+            except ImportError as e:
                 print(f"Page {page_num}: QR code detection error: {e}", file=sys.stderr)
 
         # Detect barcodes in this page if enabled
@@ -1108,7 +1193,7 @@ class FileRouter:
                     })
                 if barcode_detections:
                     print(f"Page {page_num}: Detected {len(barcode_detections)} barcode(s)", file=sys.stderr)
-            except Exception as e:
+            except ImportError as e:
                 print(f"Page {page_num}: Barcode detection error: {e}", file=sys.stderr)
 
         print(f"Page {page_num}: Found {len(page_detections)} total detections", file=sys.stderr)
@@ -1120,7 +1205,8 @@ class FileRouter:
         input_path: str,
         detect_faces: bool = True,
         detect_qr: bool = True,
-        detect_barcodes: bool = True
+        detect_barcodes: bool = True,
+        on_page_error: str = "raise"
     ) -> Dict[str, Any]:
         """
         Detect PII in a PDF without saving.
@@ -1132,10 +1218,18 @@ class FileRouter:
             detect_faces: Whether to detect faces (default True)
             detect_qr: Whether to detect QR codes (default True)
             detect_barcodes: Whether to detect barcodes (default True)
+            on_page_error: "raise" (default) raises PDFPageError if any page could
+                not be checked. "report" returns the other pages' detections and
+                lists the unchecked ones under 'failed_pages'; the caller must
+                show them, because they would be saved without redactions.
 
         Returns:
-            Dictionary with 'detections' (PII with page numbers), 'all_text_blocks', and 'total_pages'
+            Dictionary with 'detections' (PII with page numbers), 'all_text_blocks',
+            'total_pages' and 'failed_pages' (list of {'page', 'error'})
         """
+        if on_page_error not in ("raise", "report"):
+            raise ValueError(f"Unknown on_page_error: {on_page_error}")
+
         # Get user's locale preferences for detection
         user_locales = self.get_user_locales()
 
@@ -1159,6 +1253,7 @@ class FileRouter:
         all_detections = []
         all_text_blocks = []
         page_dimensions = {}  # Track actual page dimensions for spatial filtering
+        failed_pages = []
 
         # Process pages in parallel for better performance
         with ThreadPoolExecutor(max_workers=MAX_PDF_WORKERS) as executor:
@@ -1187,6 +1282,11 @@ class FileRouter:
                     page_dimensions[result_page_num] = dims
                 except Exception as e:
                     print(f"Page {page_num} processing failed: {e}", file=sys.stderr)
+                    failed_pages.append({'page': page_num, 'error': str(e)})
+
+        failed_pages.sort(key=lambda f: f['page'])
+        if failed_pages and on_page_error == "raise":
+            raise PDFPageError(failed_pages)
 
         # Apply spatial filtering for improved precision (per page)
         if SPATIAL_FILTER_AVAILABLE and all_detections and all_text_blocks:
@@ -1238,9 +1338,10 @@ class FileRouter:
                 print(f"Spatial filtering error (continuing without): {e}", file=sys.stderr)
 
         return {
-            'detections': all_detections,
+            'detections': _wanted(all_detections),
             'all_text_blocks': all_text_blocks,
-            'total_pages': total_pages
+            'total_pages': total_pages,
+            'failed_pages': failed_pages
         }
 
     def get_pdf_page_image(self, input_path: str, page_number: int, optimize: bool = False) -> Dict[str, str]:
@@ -1263,19 +1364,16 @@ class FileRouter:
 
         page_image = page_images[0]
 
-        # NOTE: This is the one create_secure_temp_file caller that cannot be
-        # wrapped in try/finally — the path IS the RPC response body (Swift
-        # renders the preview by reading from disk). Orphans are handled by
-        # the startup sweep in FileRouter.__init__ and the below per-request
-        # sweep that clears prior previews before writing the new one.
-        # Future: switch to base64 image bytes in the response so no temp
-        # JPEG touches disk for PDF previews either.
-        for stale in (Path.home() / ".hush" / "tmp").glob("tmp*.jpg"):
-            try:
-                stale.unlink()
-            except OSError:
-                pass
-        temp_path = create_secure_temp_file(suffix='.jpg')
+        # The caller reads the picture from disk, so it cannot be deleted here.
+        # It goes with the first request after PREVIEW_SECONDS, or when the process ends.
+        with self._preview_guard:
+            now = time.monotonic()
+            for path, made in list(self._previews.items()):
+                if now - made > PREVIEW_SECONDS:
+                    Path(path).unlink(missing_ok=True)
+                    del self._previews[path]
+            temp_path = create_secure_temp_file(suffix='.jpg')
+            self._previews[temp_path] = now
         page_image.save(temp_path, 'JPEG', quality=85)
 
         # Optionally optimize the preview image
@@ -1290,7 +1388,8 @@ class FileRouter:
         output_path: str,
         detections: List[Dict[str, Any]],
         selected_indices: List[int],
-        optimize: bool = False
+        optimize: bool = False,
+        redaction_color: Optional[str] = None
     ):
         """
         Save scrubbed image with only selected detections redacted
@@ -1301,18 +1400,20 @@ class FileRouter:
             detections: All detected PII items
             selected_indices: Indices of items to scrub
             optimize: If True, compress output using Zopfli/MozJPEG
+            redaction_color: Bar color such as "#1A2B3C" (default black)
         """
         # Get bboxes for selected items only
         selected_bboxes = [detections[i]['bbox'] for i in selected_indices]
+        labels = [detections[i].get('replacement') for i in selected_indices]
 
         # Load and redact
         img = Image.open(input_path)
         if selected_bboxes:
-            scrubbed = self.image_anonymizer.redact_regions(img, selected_bboxes)
+            scrubbed = self.image_anonymizer.redact_regions(img, selected_bboxes, color=redaction_color, labels=labels)
         else:
             scrubbed = img
 
-        scrubbed.save(output_path)
+        without_metadata(upright(scrubbed, img)).save(output_path)
         print(f"Saved scrubbed image to: {output_path}", file=sys.stderr)
 
         # Optionally optimize the output image
@@ -1325,7 +1426,8 @@ class FileRouter:
         output_path: str,
         detections: List[Dict[str, Any]],
         selected_indices: List[int],
-        optimize: bool = False
+        optimize: bool = False,
+        redaction_color: Optional[str] = None
     ):
         """
         Save scrubbed PDF with only selected detections redacted
@@ -1336,6 +1438,7 @@ class FileRouter:
             detections: All detected PII items (with 'page' field)
             selected_indices: Indices of items to scrub
             optimize: If True, compress page images before combining into PDF
+            redaction_color: Bar color such as "#1A2B3C" (default black)
         """
         # Convert PDF to images at same DPI as detection (400) to ensure bbox coordinates align
         page_images = self.pdf_processor.pdf_to_images(input_path)
@@ -1352,7 +1455,7 @@ class FileRouter:
             if page_num not in selected_by_page:
                 selected_by_page[page_num] = []
 
-            selected_by_page[page_num].append(detection['bbox'])
+            selected_by_page[page_num].append((detection['bbox'], detection.get('replacement')))
 
         # Process each page
         scrubbed_pages = []
@@ -1360,7 +1463,8 @@ class FileRouter:
             page_image = page_images[page_num - 1]  # 0-indexed
 
             # Get bboxes for this page
-            page_bboxes = selected_by_page.get(page_num, [])
+            page_bboxes = [bbox for bbox, _ in selected_by_page.get(page_num, [])]
+            labels = [label for _, label in selected_by_page.get(page_num, [])]
 
             if page_bboxes:
                 # SECURITY: Save to secure temp file for processing
@@ -1370,7 +1474,7 @@ class FileRouter:
                 try:
                     # Load and redact
                     img = Image.open(temp_path)
-                    scrubbed = self.image_anonymizer.redact_regions(img, page_bboxes)
+                    scrubbed = self.image_anonymizer.redact_regions(img, page_bboxes, color=redaction_color, labels=labels)
 
                     # Optionally optimize the page image
                     if optimize:
@@ -1455,11 +1559,12 @@ class FileRouter:
         if pii_regions:
             img = Image.open(input_path)
             scrubbed = self.image_anonymizer.redact_regions(img, pii_regions)
-            scrubbed.save(output_path)
+            without_metadata(upright(scrubbed, img)).save(output_path)
             print(f"  → Saved to: {output_path}")
         else:
             # No PII found, just copy
-            Image.open(input_path).save(output_path)
+            img = Image.open(input_path)
+            without_metadata(upright(img, img)).save(output_path)
             print(f"  → No PII detected, copied to: {output_path}")
 
         return {
@@ -1471,188 +1576,58 @@ class FileRouter:
             'pii_count': pii_count
         }
 
-    def detect_pii_spreadsheet(self, input_path: str) -> List[Dict[str, Any]]:
-        """
-        Detect PII in a spreadsheet without saving
+    def detect(self, input_path: str, preset: Optional[str] = None):
+        """Find private values in any supported file, under a preset if one is given.
 
-        Args:
-            input_path: Path to spreadsheet
+        With a preset, each detection also has `action` ("hide" or "review")
+        and `replacement` (text for the bar, or None). See presets.py.
+        """
+        from ..detection_config import get_config
+        file_type = self.detect_file_type(input_path)
+        finders = {'image': self.detect_pii_image, 'pdf': self.detect_pii_pdf, 'spreadsheet': self.detect_pii_spreadsheet}
+        if file_type not in finders:
+            raise ValueError(f"Unsupported file type: {file_type}")
+        chosen = presets.get_preset(preset) if preset else None
+        with get_config().using_preset(chosen):
+            result = finders[file_type](input_path)
+        if chosen is None:
+            return result
+        if isinstance(result, list):
+            return presets.apply(chosen, result)
+        return {**result, 'detections': presets.apply(chosen, result['detections'])}
+
+    def detect_pii_spreadsheet(self, input_path: str) -> List[Dict[str, Any]]:
+        """Check every cell of every sheet, hidden ones included, without saving.
 
         Returns:
-            List of detection dictionaries (one per column with PII)
+            One detection per column (or sheet name) with private values. See
+            hush_engine.spreadsheet.find for the fields.
         """
-        print(f"Analyzing spreadsheet: {input_path}")
-
-        # Get user's locale preferences (None for spreadsheets = use all patterns)
-        # Spreadsheets often contain international data, so we don't restrict by locale
-        user_locales = self.get_user_locales()
-
-        # Load file
-        ext = Path(input_path).suffix.lower()
-        if ext == '.csv':
-            df = pd.read_csv(input_path)
-        else:
-            df = pd.read_excel(input_path, engine='openpyxl')
-
-        print(f"  → Loaded {df.shape[0]} rows, {df.shape[1]} columns")
-
-        # Analyze columns
-        pii_detections = []
-
-        for column in df.columns:
-            non_null = df[column].dropna()
-            if len(non_null) == 0:
-                continue
-
-            # Sample
-            sample = non_null.sample(n=min(20, len(non_null)), random_state=42)
-            sample_text = " | ".join(str(val) for val in sample)
-
-            # Detect (use locales=None for international spreadsheet data)
-            entities = self.detector.analyze_text(sample_text, locales=user_locales)
-            high_conf = [e for e in entities if e.confidence >= 0.5]
-
-            if high_conf:
-                entity_types = [e.entity_type for e in high_conf]
-                primary_type = max(set(entity_types), key=entity_types.count)
-
-                pii_detections.append({
-                    'entity_type': primary_type,
-                    'text': f"Column: {column}",
-                    'confidence': sum(e.confidence for e in high_conf) / len(high_conf),
-                    'column': column,
-                    'entity_types': list(set(entity_types)),
-                    'bbox': None
-                })
-                print(f"  → Column '{column}': {primary_type}")
-
-        print(f"  → Total: {len(pii_detections)} columns with PII")
-        return pii_detections
+        return spreadsheet.find(spreadsheet.read(input_path), self.detector, self.get_user_locales())
 
     def save_scrubbed_spreadsheet(
         self,
         input_path: str,
         output_path: str,
         detections: List[Dict[str, Any]],
-        selected_indices: List[int]
+        selected_indices: List[int],
+        replacement: Optional[str] = None,
     ):
-        """
-        Save scrubbed spreadsheet with only selected columns anonymized
+        """Save a copy with only the selected detections removed.
 
         Args:
-            input_path: Input spreadsheet path
-            output_path: Output spreadsheet path
-            detections: All detected PII columns
-            selected_indices: Indices of columns to scrub
+            detections: What detect_pii_spreadsheet returned
+            selected_indices: Which of them to remove
+            replacement: Text for removed cells (default: a label such as [REDACTED NAME])
         """
-        # Load file
-        ext = Path(input_path).suffix.lower()
-        if ext == '.csv':
-            df = pd.read_csv(input_path)
-        else:
-            df = pd.read_excel(input_path, engine='openpyxl')
-
-        # Build entity map for selected columns only
-        entity_map = {}
-        for idx in selected_indices:
-            detection = detections[idx]
-            entity_map[detection['column']] = detection['entity_types']
-
-        # Anonymize
-        if entity_map:
-            scrubbed_df = self.spreadsheet_anonymizer.anonymize_dataframe(df, entity_map)
-        else:
-            scrubbed_df = df.copy()
-
-        # Save
-        if ext == '.csv':
-            scrubbed_df.to_csv(output_path, index=False)
-        else:
-            scrubbed_df.to_excel(output_path, index=False, engine='openpyxl')
-
-        print(f"Saved scrubbed spreadsheet to: {output_path}")
+        book = spreadsheet.read(input_path)
+        spreadsheet.redact(book, [detections[i] for i in selected_indices], replacement)
+        spreadsheet.write(book, output_path)
 
     def scrub_spreadsheet(self, input_path: str) -> Dict[str, Any]:
-        """
-        Scrub a spreadsheet file
-
-        Args:
-            input_path: Path to spreadsheet
-
-        Returns:
-            Dictionary with results
-        """
-        print(f"Scrubbing spreadsheet: {input_path}")
-
-        # Get user's locale preferences (spreadsheets often have international data)
-        user_locales = self.get_user_locales()
-
-        # Load file
-        ext = Path(input_path).suffix.lower()
-        if ext == '.csv':
-            df = pd.read_csv(input_path)
-        else:  # xlsx, xls
-            df = pd.read_excel(input_path, engine='openpyxl')
-
-        print(f"  → Loaded {df.shape[0]} rows, {df.shape[1]} columns")
-
-        # Analyze columns
-        column_analysis = {}
-
-        for column in df.columns:
-            non_null = df[column].dropna()
-            if len(non_null) == 0:
-                continue
-
-            # Sample
-            sample = non_null.sample(n=min(20, len(non_null)), random_state=42)
-            sample_text = " | ".join(str(val) for val in sample)
-
-            # Detect (use user's locale preference)
-            entities = self.detector.analyze_text(sample_text, locales=user_locales)
-            high_conf = [e for e in entities if e.confidence >= 0.5]
-
-            if high_conf:
-                entity_types = [e.entity_type for e in high_conf]
-                primary_type = max(set(entity_types), key=entity_types.count)
-
-                column_analysis[column] = {
-                    'primary_type': primary_type,
-                    'entity_types': list(set(entity_types))
-                }
-                print(f"  → Column '{column}': {primary_type}")
-
-        # Build entity map
-        entity_map = {}
-        for column, info in column_analysis.items():
-            entity_map[column] = info['entity_types']
-
-        # Anonymize
-        if entity_map:
-            scrubbed_df = self.spreadsheet_anonymizer.anonymize_dataframe(df, entity_map)
-        else:
-            scrubbed_df = df.copy()
-
-        # Save
+        """Remove everything private from a spreadsheet and save a copy."""
         output_path = self.get_output_path(input_path)
-
-        if ext == '.csv':
-            scrubbed_df.to_csv(output_path, index=False)
-        else:
-            scrubbed_df.to_excel(output_path, index=False, engine='openpyxl')
-
-        print(f"  → Scrubbed {len(column_analysis)} columns")
-        print(f"  → Saved to: {output_path}")
-
-        return {
-            'input': input_path,
-            'output': output_path,
-            'type': 'spreadsheet',
-            'rows': df.shape[0],
-            'columns': df.shape[1],
-            'pii_columns': len(column_analysis),
-            'column_analysis': column_analysis
-        }
+        return spreadsheet.scrub(input_path, output_path, self.detector, self.get_user_locales())
 
     def scrub_file(self, file_path: str) -> Dict[str, Any]:
         """

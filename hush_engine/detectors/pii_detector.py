@@ -16,7 +16,7 @@ except ImportError:
 
 import re
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, List, Optional, Set
 
 import pandas as pd
@@ -24,6 +24,10 @@ from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
 from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
+
+from .name_evidence import implausible, known_names, lower_case_words, numbers_and_usernames
+from .names_addresses import find_names_and_addresses, tidy_person_spans
+from .structured import find_structured
 
 # Phone number validation using Google's libphonenumber
 try:
@@ -34,21 +38,25 @@ except ImportError:
     PHONENUMBERS_AVAILABLE = False
 
 # National ID validation using python-stdnum (35+ countries)
-try:
-    from stdnum import luhn
-    from stdnum.be import nn as be_nn
-    from stdnum.br import cpf as br_cpf
-    from stdnum.de import idnr as de_steuerid
-    from stdnum.es import dni as es_dni
-    from stdnum.gb import nino as uk_nino
-    from stdnum.it import codicefiscale as it_cf
-    from stdnum.nl import bsn as nl_bsn
-    from stdnum.pl import pesel as pl_pesel
-    from stdnum.se import personnummer as se_personnummer
-    from stdnum.us import ssn as us_ssn
-    STDNUM_AVAILABLE = True
-except ImportError:
-    STDNUM_AVAILABLE = False
+# Each check loads by itself, so one missing module cannot switch off the rest
+from .id_checks import japan_my_number, singapore_nric, stdnum_check, uk_nino
+
+_ID_CHECKS = [(re.compile(shape), check) for shape, check in [
+    (r"\d{9}", stdnum_check("us.ssn")),
+    (r"[A-Z]{2}\d{6}[A-Z]", uk_nino),
+    (r"[STFGM]\d{7}[A-Z]", singapore_nric),
+    (r"\d{12}", japan_my_number),
+    (r"\d{12}", stdnum_check("in_.aadhaar")),
+    (r"\d{11}", stdnum_check("de.idnr")),
+    (r"\d{11}", stdnum_check("br.cpf")),
+    (r"[A-Z0-9]{16}", stdnum_check("it.codicefiscale")),
+    (r"\d{8}[A-Z]", stdnum_check("es.dni")),
+    (r"\d{11}", stdnum_check("pl.pesel")),
+    (r"\d{10}|\d{12}", stdnum_check("se.personnummer")),
+    (r"\d{8,9}", stdnum_check("nl.bsn")),
+    (r"\d{11}", stdnum_check("be.nn")),
+] if check]
+_luhn_valid = stdnum_check("luhn")
 
 # Address parsing using libpostal
 try:
@@ -211,15 +219,15 @@ from .locale import PATTERN_LOCALE_MAP, calculate_locale_boost, detect_document_
 
 # Import text normalization for evasion defense
 try:
-    from hush_engine.preprocessing.text_normalizer import decode_and_scan, normalize_text
+    from hush_engine.preprocessing.text_normalizer import decode_and_scan, normalize_with_offsets
     TEXT_NORMALIZER_AVAILABLE = True
 except ImportError:
     try:
-        from ..preprocessing.text_normalizer import decode_and_scan, normalize_text
+        from ..preprocessing.text_normalizer import decode_and_scan, normalize_with_offsets
         TEXT_NORMALIZER_AVAILABLE = True
     except ImportError:
         TEXT_NORMALIZER_AVAILABLE = False
-        normalize_text = lambda x: x
+        normalize_with_offsets = lambda x: (x, None)
         decode_and_scan = lambda x: []
 
 # Company NER using dictionary-based recognition (Fast Data Science)
@@ -371,6 +379,10 @@ class PIIDetector:
         # Try 2: spaCy (optional, install with: pip install hush-engine[spacy])
         if nlp_engine is None:
             try:
+                # Presidio downloads a missing spaCy model, so check for it first
+                from spacy.util import is_package
+                if not is_package("en_core_web_sm"):
+                    raise ImportError("en_core_web_sm is not installed")
                 nlp_config = {
                     "nlp_engine_name": "spacy",
                     "models": [{"lang_code": "en", "model_name": "en_core_web_sm"}]
@@ -381,25 +393,27 @@ class PIIDetector:
             except Exception:
                 pass
 
-        if nlp_engine is not None:
-            # Context enhancer: boost score by 0.35 when context words found
-            # within a 5-token window (e.g., "Patient John Smith" boosts PERSON)
-            context_enhancer = LemmaContextAwareEnhancer(
-                context_similarity_factor=0.35,
-                min_score_with_context_similarity=0.4,
-                context_prefix_count=10,  # Wider window for structured/HTML text
-                context_suffix_count=5
-            )
+        # Try 3: plain word splitting, no name tagging
+        self._nlp_enabled = nlp_engine is not None
+        if nlp_engine is None:
+            from hush_engine.nlp.basic_engine import BasicNlpEngine
+            nlp_engine = BasicNlpEngine()
+            nlp_engine.load()
+            self._nlp_backend = "basic"
 
-            self.analyzer = AnalyzerEngine(
-                nlp_engine=nlp_engine,
-                context_aware_enhancer=context_enhancer
-            )
-            self._nlp_enabled = True
-        else:
-            # Fallback to regex-only mode if no NLP backend available
-            self.analyzer = AnalyzerEngine(nlp_engine=None)
-            self._nlp_enabled = False
+        # Context enhancer: boost score by 0.35 when context words found
+        # within a 5-token window (e.g., "Patient John Smith" boosts PERSON)
+        context_enhancer = LemmaContextAwareEnhancer(
+            context_similarity_factor=0.35,
+            min_score_with_context_similarity=0.4,
+            context_prefix_count=10,  # Wider window for structured/HTML text
+            context_suffix_count=5
+        )
+
+        self.analyzer = AnalyzerEngine(
+            nlp_engine=nlp_engine,
+            context_aware_enhancer=context_enhancer
+        )
 
         # Split recognizer loading: core (regex-only) always loaded,
         # extended (NER-dependent) deferred until first analyze_text call.
@@ -423,6 +437,14 @@ class PIIDetector:
         # Remove Presidio defaults that we replace with custom implementations
         self._remove_default_person_recognizers()
         self._remove_default_ssn_recognizers()
+        self._use_offline_email_recognizer()
+
+    def _use_offline_email_recognizer(self):
+        """Replace Presidio's EmailRecognizer, which downloads a domain list."""
+        from .offline_email import OfflineEmailRecognizer
+
+        self.analyzer.registry.remove_recognizer("EmailRecognizer")
+        self.analyzer.registry.add_recognizer(OfflineEmailRecognizer())
 
     def _load_extended_recognizers(self):
         """Load extended recognizers on first analyze_text() call.
@@ -440,6 +462,7 @@ class PIIDetector:
         self._add_coordinate_recognizers()
         self._add_medical_recognizers()
         self._add_fast_medical_recognizer()
+        self._add_job_title_recognizer()
         self._add_vehicle_recognizers()
         self._add_device_recognizers()
         self._add_biometric_recognizers()
@@ -3039,6 +3062,12 @@ class PIIDetector:
                     self.analyzer.registry.add_recognizer(recognizer)
         except ImportError:
             pass  # Libraries not installed, pattern-based detection still active
+
+    def _add_job_title_recognizer(self):
+        """Job titles, when the optional find-job-titles package is installed."""
+        from .job_title_recognizer import JobTitleRecognizer, is_job_title_list_available
+        if is_job_title_list_available():
+            self.analyzer.registry.add_recognizer(JobTitleRecognizer())
 
     def _add_phone_recognizers(self):
         """
@@ -5878,100 +5907,13 @@ class PIIDetector:
             "invalid" if the ID fails validation
             "unknown" if validation is unavailable or inconclusive
         """
-        if not STDNUM_AVAILABLE:
-            return "unknown"
-
-        # Normalize: remove spaces, dots, dashes for validation
         normalized = re.sub(r'[\s.-]', '', id_text.upper())
-
-        # Try US SSN (9 digits, XXX-XX-XXXX format)
-        if len(normalized) == 9 and normalized.isdigit():
-            try:
-                if us_ssn.is_valid(id_text):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try UK NINO (2 letters + 6 digits + 1 letter)
-        if len(normalized) == 9 and normalized[:2].isalpha() and normalized[-1].isalpha():
-            try:
-                if uk_nino.is_valid(id_text):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try German Steuer-ID (11 digits)
-        if len(normalized) == 11 and normalized.isdigit():
-            try:
-                if de_steuerid.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Brazilian CPF (11 digits, XXX.XXX.XXX-XX format)
-        if len(normalized) == 11 and normalized.isdigit():
-            try:
-                if br_cpf.is_valid(id_text):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Italian Codice Fiscale (16 alphanumeric)
-        if len(normalized) == 16:
-            try:
-                if it_cf.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Spanish DNI (8 digits + 1 letter)
-        if len(normalized) == 9 and normalized[:8].isdigit() and normalized[8].isalpha():
-            try:
-                if es_dni.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Polish PESEL (11 digits)
-        if len(normalized) == 11 and normalized.isdigit():
-            try:
-                if pl_pesel.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Swedish Personnummer (10 or 12 digits)
-        if (len(normalized) == 10 or len(normalized) == 12) and normalized.replace('-', '').isdigit():
-            try:
-                if se_personnummer.is_valid(id_text):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Dutch BSN (8-9 digits)
-        if (len(normalized) == 8 or len(normalized) == 9) and normalized.isdigit():
-            try:
-                if nl_bsn.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Belgian National Number (11 digits)
-        if len(normalized) == 11 and normalized.isdigit():
-            try:
-                if be_nn.is_valid(normalized):
-                    return "valid"
-            except Exception:
-                pass
-
-        # Try Luhn checksum (generic, used by many IDs)
-        if normalized.isdigit() and len(normalized) >= 8:
-            try:
-                if luhn.is_valid(normalized):
-                    return "possible"  # Luhn valid but not country-specific
-            except Exception:
-                pass
-
+        for shape, check in _ID_CHECKS:
+            if shape.fullmatch(normalized) and check(normalized):
+                return "valid"
+        # Luhn is used by many IDs, so it is a hint and not proof
+        if _luhn_valid and normalized.isdigit() and len(normalized) >= 8 and _luhn_valid(normalized):
+            return "possible"
         return "unknown"
 
     def _get_phone_region_from_context(self, full_text: str, start: int, end: int) -> str:
@@ -7357,7 +7299,7 @@ class PIIDetector:
 
                 # Validate with stdnum (checksum validation for 35+ countries)
                 # Boost confidence for valid IDs, reduce for invalid
-                if STDNUM_AVAILABLE and len(digits) >= 8:
+                if len(digits) >= 6:
                     validation_result = self._validate_national_id_with_stdnum(entity_text)
                     if validation_result == "valid":
                         # Boost confidence for valid IDs
@@ -8244,8 +8186,9 @@ class PIIDetector:
                 if entity_text.lower().strip() in medical_false_positives:
                     continue
                 # Skip short abbreviations that aren't medical (< 4 chars and uppercase)
-                # Examples: "2SN", "S21", "MCA", "HOA"
-                if len(entity_text.strip()) <= 4 and entity_text.strip().isupper():
+                # Examples: "2SN", "S21", "MCA", "HOA" (but keep listed ones such as HIV)
+                _is_listed = (entity.recognition_metadata or {}).get('recognizer_name') == 'FastMedicalRecognizer'
+                if not _is_listed and len(entity_text.strip()) <= 4 and entity_text.strip().isupper():
                     continue
 
             # Filter PERSON false positives
@@ -9131,12 +9074,13 @@ class PIIDetector:
         # Normalize text for evasion defense (fullwidth chars, zero-width spaces)
         if TEXT_NORMALIZER_AVAILABLE:
             original_text = text
-            text = normalize_text(text)
+            text, offsets = normalize_with_offsets(text)
 
             # Also scan for encoded PII (Base64, URL-encoded, Hex)
             encoded_findings = decode_and_scan(text)
         else:
             original_text = text
+            offsets = None
             encoded_findings = []
 
         results = self.analyzer.analyze(
@@ -9201,8 +9145,49 @@ class PIIDetector:
         # Pass 3: Resolve NHS/phone conflicts
         entities = self._resolve_nhs_phone_conflicts(entities, text)
 
+        # Pass 3.5: Cut name detections down to the name before judging them
+        tidied = []
+        for e in entities:
+            if e.entity_type != "PERSON":
+                tidied.append(e)
+                continue
+            tidied.extend(replace(e, text=text[a:b], start=a, end=b)
+                          for a, b in tidy_person_spans(text, e.start, e.end))
+        entities = tidied
+
         # Pass 4: Filter out common false positives
         entities = self._filter_false_positives(entities, text)
+
+        # "checked row", "their way": a street needs a number or a capital letter
+        entities = [e for e in entities if e.entity_type != "LOCATION" or not e.text.isascii()
+                    or any(c.isdigit() or c.isupper() for c in e.text)]
+
+        # Drop guesses that the rest of the document speaks against
+        lower = lower_case_words(text)
+        entities = [e for e in entities if not implausible(e, text, lower)]
+
+        # Pass 4.5: Exact formats and labelled values, which need no such filter
+        entities.extend(
+            PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end,
+                      confidence=m.score, pattern_name=m.kind,
+                      recognition_metadata={"recognizer_name": "StructuredDetector"})
+            for m in self._certain_matches(text, entities)
+        )
+
+        if get_config().get_enabled_integrations().get("letopis"):
+            from .letopis import find_with_letopis
+            entities.extend(
+                PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end,
+                          confidence=m.score, pattern_name=m.kind, recognition_metadata={"recognizer_name": "Letopis"})
+                for m in find_with_letopis(text))
+
+        # Types the user switched off go first, so they cannot absorb a match that is wanted
+        settings = get_config()
+        # and an address left visible on purpose is not hidden as a username instead
+        left_alone = [] if settings.is_enabled("EMAIL_ADDRESS") else [
+            (e.start, e.end) for e in entities if e.entity_type == "EMAIL_ADDRESS"]
+        entities = [e for e in entities if settings.is_enabled(e.entity_type)
+                    and not any(a <= e.start and e.end <= b for a, b in left_alone)]
 
         # Pass 5: Deduplicate overlapping entities (keep highest confidence)
         entities = self._deduplicate_entities(entities)
@@ -9271,36 +9256,42 @@ class PIIDetector:
         DEFAULT_THRESHOLD = 0.65  # Balanced default
         entities = [
             e for e in entities
-            if e.confidence >= ENTITY_THRESHOLDS.get(e.entity_type, DEFAULT_THRESHOLD)
+            if settings.is_enabled(e.entity_type) and e.confidence >= (
+                settings.user_threshold(e.entity_type) or ENTITY_THRESHOLDS.get(e.entity_type, DEFAULT_THRESHOLD))
         ]
+
+        # Detection ran on normalized text. Report positions in the caller's text,
+        # otherwise every redaction after a collapsed space or removed zero-width
+        # character lands on the wrong characters.
+        if offsets is not None:
+            for e in entities:
+                e.start, e.end = offsets.to_original(e.start, e.end)
+                if not (e.pattern_name or "").startswith("encoded_"):
+                    e.text = original_text[e.start:e.end]
 
         return entities
 
+    @staticmethod
+    def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
+        exact = find_structured(text) + find_names_and_addresses(text) + list(numbers_and_usernames(text))
+        people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
+        return exact + list(known_names(text, people))
+
     def _deduplicate_entities(self, entities: List[PIIEntity]) -> List[PIIEntity]:
-        """Remove duplicate entities, keeping the one with highest confidence."""
-        if not entities:
-            return entities
+        """Drop entities that lie inside another of the same type.
 
-        # Sort by start position, then by confidence (descending)
-        sorted_entities = sorted(entities, key=lambda e: (e.start, -e.confidence))
-
-        deduplicated = []
-        for entity in sorted_entities:
-            # Check if this entity overlaps with any already added
-            is_duplicate = False
-            for existing in deduplicated:
-                # Check for significant overlap (same or nearly same span)
-                if (entity.start >= existing.start and entity.end <= existing.end) or \
-                   (existing.start >= entity.start and existing.end <= entity.end) or \
-                   (abs(entity.start - existing.start) < 3 and abs(entity.end - existing.end) < 3):
-                    # Same span and same type - skip duplicate
-                    if entity.entity_type == existing.entity_type:
-                        is_duplicate = True
-                        break
-            if not is_duplicate:
-                deduplicated.append(entity)
-
-        return deduplicated
+        The longer one stays, with the higher confidence of the two, so that
+        removing a duplicate never uncovers text.
+        """
+        kept: List[PIIEntity] = []
+        for entity in sorted(entities, key=lambda e: (e.start, -e.end, -e.confidence)):
+            outer = next((k for k in kept if k.entity_type == entity.entity_type
+                          and k.start <= entity.start and entity.end <= k.end), None)
+            if outer is None:
+                kept.append(entity)
+            else:
+                outer.confidence = max(outer.confidence, entity.confidence)
+        return kept
 
     def _validate_entities(
         self,
@@ -9460,7 +9451,7 @@ class PIIDetector:
         # Normalize text for evasion defense
         if TEXT_NORMALIZER_AVAILABLE:
             original_text = text
-            text = normalize_text(text)
+            text = normalize_with_offsets(text)[0]
         else:
             original_text = text
 

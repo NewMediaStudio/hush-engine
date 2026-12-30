@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hush-engine"
-version = "1.12.1"
+dynamic = ["version"]
 description = "Local-first PII detection engine using Presidio and Apple Vision OCR"
 readme = "README.md"
 license = {text = "AGPL-3.0-or-later"}
@@ -71,15 +71,26 @@ medical = [
 address = [
     "postal>=1.1.9",
 ]
+# HEIC/HEIF photos outside macOS. A Mac reads them with Apple's decoder.
+heic = [
+    "pillow-heif>=0.16.0",
+]
 # Heavy NER models for maximum accuracy (~2GB)
 accurate = [
     "flair>=0.13.0",
     "transformers>=4.30.0",
     "gliner>=0.2.0",
 ]
+# Letopis name model (macOS, ~160 MB, Apache-2.0). Then: python -m hush_engine.offline letopis
+letopis = [
+    "tokenizers>=0.19",
+    "huggingface-hub>=0.23",
+    "pyobjc-framework-CoreML>=9.0; sys_platform == 'darwin'",
+]
 # OpenAI Privacy Filter (~3GB BF16, Apache-2.0)
 # Bidirectional token classifier for PII spans; opt-in add-on backend.
 privacy-filter = [
+    "scipy>=1.10",               # transformers.pipeline imports it
     "transformers>=4.40.0",
     "torch>=2.0.0",
 ]
@@ -89,6 +100,7 @@ privacy-filter = [
 # where the torch wheel is too heavy. Enable with
 # `HUSH_PRIVACY_FILTER_BACKEND=onnx`.
 privacy-filter-onnx = [
+    "scipy>=1.10",
     "transformers>=4.40.0",
     "optimum[onnxruntime]>=1.20.0",
 ]
@@ -115,8 +127,13 @@ Changelog = "https://github.com/NewMediaStudio/hush-engine/blob/main/CHANGELOG.m
 where = ["."]
 include = ["hush_engine*"]
 
+[tool.setuptools.dynamic]
+version = {attr = "hush_engine.detection_config.VERSION"}
+
 [tool.setuptools.package-data]
-hush_engine = ["*.json", "*.txt"]
+# Paths are relative to each package and do not recurse, so model and data
+# directories have to be listed explicitly.
+hush_engine = ["*.json", "*.txt", "models/lgbm/*.txt", "models/lgbm/*.json", "data/*.txt", "data/popular_names/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

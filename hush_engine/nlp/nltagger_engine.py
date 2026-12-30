@@ -11,8 +11,10 @@ Uses Apple's NaturalLanguage framework (available macOS 10.14+) for:
 License: MIT
 """
 
+import functools
 import string
 import sys
+import threading
 from typing import Iterable, Iterator, List, Tuple
 
 # Defer Presidio imports to avoid triggering the spaCy import chain at module load.
@@ -67,6 +69,15 @@ _NER_TAG_MAP = {
     "PlaceName": "LOCATION",
     "OrganizationName": "ORGANIZATION",
 }
+
+
+def utf16_safe(text: str) -> str:
+    """Swap characters such as emoji for a one-unit stand-in.
+
+    Apple's framework counts UTF-16 units and Python counts characters, so one
+    emoji would shift every position after it.
+    """
+    return text if text.isascii() else "".join(c if ord(c) < 0x10000 else "\u25a1" for c in text)
 
 
 class NLToken:
@@ -146,6 +157,19 @@ class NLDoc:
         return self.text
 
 
+# An NLTagger holds one text at a time. Pages of a PDF are read in parallel, so
+# without this a page could get another page's names, or crash the process.
+TAGGER_LOCK = threading.RLock()
+
+
+def one_at_a_time(function):
+    @functools.wraps(function)
+    def locked(*args, **kwargs):
+        with TAGGER_LOCK:
+            return function(*args, **kwargs)
+    return locked
+
+
 class NLTaggerNlpEngine:
     """
     Presidio NLP engine backed by macOS NLTagger.
@@ -183,6 +207,7 @@ class NLTaggerNlpEngine:
     def is_loaded(self) -> bool:
         return self._loaded
 
+    @one_at_a_time
     def process_text(self, text: str, language: str):
         """
         Process text through NLTagger pipeline.
@@ -193,7 +218,7 @@ class NLTaggerNlpEngine:
         if not self._loaded:
             self.load()
 
-        self._tagger.setString_(text)
+        self._tagger.setString_(utf16_safe(text))
 
         tokens = []
         entities = []

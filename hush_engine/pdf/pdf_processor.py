@@ -162,7 +162,8 @@ class PDFProcessor:
                 image_bytes_list.append(img_bytes.getvalue())
 
             # Create PDF from image bytes
-            pdf_bytes = img2pdf.convert(image_bytes_list)
+            # The images do not say their resolution, and img2pdf would assume 96 DPI
+            pdf_bytes = img2pdf.convert(image_bytes_list, layout_fun=img2pdf.get_fixed_dpi_layout_fun((self.dpi, self.dpi)))
 
             # Write to file
             with open(output_path, 'wb') as f:

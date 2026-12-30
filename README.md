@@ -48,6 +48,7 @@ pip install hush-engine[accurate]         # Flair + Transformers + GLiNER (~2GB)
 pip install hush-engine[medical]          # Disease + drug NER
 pip install hush-engine[address]          # libpostal bindings (99.45% accuracy, requires brew install libpostal)
 pip install hush-engine[names]            # names-dataset (GPL-3.0, opt-in)
+pip install hush-engine[letopis]          # Letopis name model, macOS (~160 MB, Apache-2.0)
 pip install hush-engine[privacy-filter]   # OpenAI Privacy Filter add-on backend (~3GB, Apache-2.0)
 pip install hush-engine[full]             # medical + address + accurate + privacy-filter
 ```
@@ -160,6 +161,21 @@ config.set_enabled_integration("flair", False)
 
 Thresholds persist to `~/.hush/detection_config.json`. Integrations: `lgbm_ner`, `spacy`, `flair`, `transformers`, `gliner`, `name_dataset`, `libpostal`, `urlextract`, `phonenumbers`, `openai_privacy_filter`, `openai_privacy_filter_authoritative`.
 
+## Add-on model: Letopis
+
+[Letopis](https://huggingface.co/smkrv/letopis-pii-mmbert-small-int8-coreml) finds names the engine misses, above all names typed in lower case. It runs on macOS with Core ML, is off by default, and only adds to what the engine finds. After installing the extra, download the model once:
+
+```bash
+python -m hush_engine.offline letopis
+```
+
+```python
+from hush_engine.detection_config import get_config
+get_config().set_enabled_integration("letopis", True)
+```
+
+`python -m evaluation.letopis --split test` compares the engine with and without it.
+
 ## Add-on backend: OpenAI Privacy Filter
 
 OpenAI released [Privacy Filter](https://openai.com/index/introducing-openai-privacy-filter/) on 2026-04-22 as an open-weight PII-redaction model: Apache-2.0, 1.5B parameters total with 50M active (mixture-of-experts), 128K context, bidirectional token classifier with constrained Viterbi span decoding. Weights sit on [HuggingFace](https://huggingface.co/openai/privacy-filter); source is at [github.com/openai/privacy-filter](https://github.com/openai/privacy-filter); the full methodology is in the [model card PDF](https://cdn.openai.com/pdf/c66281ed-b638-456a-8ce1-97e9f5264a90/OpenAI-Privacy-Filter-Model-Card.pdf).
@@ -249,9 +265,24 @@ Set the `HUSH_AUDIT=1` environment variable to opt into internal audit logging (
 
 `~/.hush/config.json` and `~/.hush/detection_config.json` stay unchanged. Those are user settings (locale, thresholds, enabled libraries), not telemetry.
 
-`FileRouter` also sweeps stragglers out of `~/.hush/tmp` on startup and wraps every temp-file caller in `try/finally` unlink, so preview JPEGs don't accumulate between runs.
+Each engine process keeps its temporary files in its own folder in `~/.hush/tmp`. `FileRouter` deletes the folders of processes that are no longer running on startup deletes its own folder when it quits, and wraps every temp-file caller in `try/finally` unlink, so preview JPEGs don't accumulate between runs.
 
 ## Performance
+
+The number that matters for redaction is how many documents still show something private after everything found is hidden.
+Version 1.13, on a Mac with default settings, scored letter by letter:
+
+| Documents | With a leak | False alarms per document |
+|---|---|---|
+| 340 generated forms, letters and records that no rule was tuned on | 10.7% | 0.34 |
+| 150 real student essays (Kaggle), used while improving the rules | 2.7% | 6.9 |
+
+So check the result before you share it. Most of what is missed is names. Text written entirely in lower case is a known
+weakness: most names in it are missed. Reproduce with `python -m evaluation --split test`; see [evaluation](evaluation/README.md).
+
+### Older benchmark (v1.11)
+
+This one counts a value as found when some of its words are, so its scores are higher and do not compare with the table above.
 
 Synthetic golden set (1,000 samples generated with Faker):
 
@@ -310,8 +341,8 @@ python tests/benchmark_accuracy.py --samples 1000 \
 git clone https://github.com/NewMediaStudio/hush-engine.git
 cd hush-engine
 pip install -e ".[dev]"
-python -m spacy download en_core_web_lg
-pytest tests/
+pytest tests/ --ignore=tests/benchmark_accuracy.py --ignore=tests/benchmark_llm_comparison.py
+python -m evaluation.gate   # leaks and false alarms, about a minute
 ```
 
 ### Benchmarks

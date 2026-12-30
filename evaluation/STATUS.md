@@ -1,0 +1,119 @@
+# Status of the 1.13.0 engine work
+
+Branch `claude/project-thread-1xnve1`. Update this file with each push.
+
+## Done
+- Packaging, version, page errors, text positions, metadata removal (see `tests/test_release_fixes.py`).
+- No network use while detecting (`tests/test_no_network.py`). Optional models load only if already on disk; `python -m hush_engine.offline <model>` downloads one on request.
+- Evaluation (this folder).
+- Medical NER and Drug NER work again. The engine expected four-part matches and the libraries return three, so nothing was ever reported.
+- Job Titles: the engine reads the package's word list. The package's own code crashes on Python 3.7 and later.
+
+## Baseline before detection changes (commit c117efd)
+| | dev | test |
+|---|---|---|
+| Documents with a leak | 51.8% | 56.5% |
+| Values fully hidden | 79.3% | 79.7% |
+
+## After the detection changes so far
+| Documents with a leak | Before | Now |
+|---|---|---|
+| test (never tuned on) | 56.5% | 9.2% |
+| dev | 51.8% | 0.6% |
+| golden-synthetic | 33.8% | 0.5% |
+| kaggle (150 real essays) | 30.0% | 2.7% |
+
+False alarms fell from 14.0 to 5.5 per essay on kaggle. Rules for names were written on other essays (`kaggle(..., seed=11)`, minus these 150). The student number rules were written after looking at misses in golden-kaggle, which may overlap with these, so read 2.7% as a practice score.
+What is left on test is names (90% fully hidden).
+
+- `detectors/structured.py`: keys, IDs, wallets, labelled sensitive details. New types `SENSITIVE`, `CRYPTO`, `JOB_TITLE`.
+- `detectors/names_addresses.py`: trims name spans before filtering, finds labelled names, court parties, whole addresses.
+- `detectors/name_evidence.py`: known first and last names together, a name alone on its line, every other mention of a found name, labelled usernames. Drops guesses such as "Launch" and "start-up".
+- De-duplication keeps the longer span. It used to keep the more confident one and uncover the rest.
+
+Two leaks fixed last, both also in 1.12.1 (`tests/test_name_positions.py`): "Garcia's" was looked up as a surname, so 51 of 168 short examples showed a name; and `PersonRecognizer` joined words split over two lines without mapping positions back, so later names were covered too early. test went from 10.7% to 9.2%. The Letopis table below was measured before.
+
+## Images, PDFs and spreadsheets
+- `ocr/vision_ocr.py`: boxes come from Vision's word positions. The old code asked the wrong object, hid the error, and guessed positions from equal letter widths, so parts of a match stayed visible beside the box.
+- Apple's accurate mode silently skips whole lines (four of five in a Courier test page). A fast pass now finds them and each is read again.
+- `tests/test_boxes_cover_text.py` checks pixels in four fonts and a PDF: the old code fails 9 of 14, the new code none. The text scores above cannot show this kind of leak.
+- `heic.py`: iPhone photos through Apple's decoder. In a photo taken sideways the box covers the whole line, not only the match.
+- `spreadsheet.py`: every cell, every sheet, hidden ones too. The copy is a new workbook with values and formatting only. `.xls` is refused with a clear message.
+
+## Values side by side
+`python -m evaluation.pairs` puts every kind of labelled value beside every other (17 kinds, 4 separators). Filters that read nearby words cancelled each other: "Phone (415) 555-0147, SSN 482-91-4821" hid neither number. Before: 5.1% of values leaked, now none. `structured.py` treats unmistakable formats as exact matches.
+
+## Robustness and the release gate
+`--stress` rewrites the dev documents: capitals, lower case, wrapped lines, hard spaces, curly marks. The first run found names in capitals (20% of documents leaked, now 6.5%) and wrapped addresses (12%, now 0.6%).
+`python -m evaluation.gate` fails above the limits in `gate.py`; CI runs it on Python 3.12.
+`tests/test_robustness.py` also scans in four threads. Apple's name finder shared one text between threads: a segmentation fault without the lock in `nlp/nltagger_engine.py`.
+`data/popular_names/world_names.json` comes from `tools/world_names.py`. It leaves out US and UK names, because golden-synthetic was made with those.
+
+### How the app turns Letopis on
+- **Setting:** `saveConfig` with `{"enabled_integrations": {"letopis": true}}`. It is stored in `~/.hush/detection_config.json`, is off by default, and applies from the next scan. A model that could not be loaded is not tried again until the engine restarts, so restart it after a download.
+- **Packages:** `tokenizers>=0.19`, `huggingface-hub>=0.23` and `pyobjc-framework-CoreML>=9.0` (the `[letopis]` extra). Needs macOS 14 or later.
+- **Download, only when the person asks:** `python -m hush_engine.offline letopis`, or `snapshot_download(letopis.MODEL_ID, revision=letopis.REVISION)` with `from hush_engine.detectors import letopis`. Add `local_files_only=True` to check whether it is there. Detection never downloads it.
+- **Source:** https://huggingface.co/smkrv/letopis-pii-mmbert-small-int8-coreml, revision `6ea31de6ae89f2dfc0a758d3fb8ae79a61239e8f`, Apache 2.0. Show the credit in the app; `LICENSE` and `NOTICE` come with the files.
+- **Size:** 155.6 MB in 11 files.
+- **Where:** the Hugging Face cache, `~/.cache/huggingface/hub/models--smkrv--letopis-pii-mmbert-small-int8-coreml` (`HF_HOME` moves it). To use another folder, set `HUSH_LETOPIS_MODEL`; it needs `config.json`, `tokenizer.json` and `MMBertPII.mlmodelc`.
+- **SHA-256:** the fixed revision pins the files. The engine does not check these itself.
+  - `MMBertPII.mlmodelc/weights/weight.bin` (141,463,882 bytes): `b2e854ef90e0153dab20e10de028b1d6fdbcb8b4aac6ed9406956514e7db457c`
+  - `tokenizer.json` (13,718,522 bytes): `d5d80735cc9dfbbc2a4f3cc7c99300182ffffecd02fe38ab8b528d26c6220800`
+  - `config.json` (3,070 bytes): `61dd1af9154558930e273daa492896cde84da2a593494ddd43c893108c9b4963`
+- **If it is missing:** the engine writes `[Letopis] Switched on, but not used: ...` to stderr and scans without it. `letopis.available()` tells.
+- **Tested:** the download command, then a scan with the network blocked, from Python. Not tested inside the app.
+
+## The long-running benchmark
+`tests/benchmark_accuracy.py` has 485 recorded runs since February 2026 in `tests/benchmark_history`. The runs below are in `benchmark_history_archive_2026-12-30_1.13.0.json`. The released engine scored the same today as in April, so past runs compare directly. They ran in a copy of the repository, so `benchmark_history.json` is unchanged.
+
+| F1 (recall / precision) | Released | 1.13.0 |
+|---|---|---|
+| `--golden` | 99.7 (99.7 / 99.6) | 99.8 (100.0 / 99.6) |
+| `--samples 1000 --datasets kaggle_golden_1000.json` | 93.2 (92.0 / 94.4) | 95.6 (97.0 / 94.3) |
+
+Wrong names counted on the essays: 47 released, 91 at commit fd59ff0, 69 now, with the same 1,322 of 1,365 names found. `name_evidence.implausible` now drops a name made only of ordinary words (`data/common_words.txt`, from `tools/common_words.py`) or a country, unless a title stands before it. The words come from essays outside the benchmark and the rule was written on 400 of those: 564 names flagged there before, 239 after. They are the same kind of essay, so expect less on other documents.
+The benchmark does not count two or more capitalised words as wrong.
+Letopis at commit fd59ff0: essays 95.0 to 95.2, golden set unchanged, essay run 41% slower. The benchmark has no lower-case text, so it hardly shows what Letopis adds.
+The PDF mode does not run: `tests/data/training/benchmark_template.html` is missing and was never in git.
+
+## Training
+`tools/train_lgbm_ner.py` split single words at random after making noisy copies, and chose the threshold on the data it then reported. Now a name, with all its copies, stays on one side of a 70/10/10/10 split (train, early stopping, threshold, test). The metadata records options, seed, commit, input file hashes and results, and the engine uses the saved threshold.
+The 0.99 it reports on its own generated sentences says little: they come from the same templates. Decide with `python -m evaluation --models DIR --compare ...`.
+A new name model (`--entity-type PERSON --samples 6000`) was tried and **not adopted**: false alarms fell from 6.9 to 5.5 per essay, but leaks on golden-synthetic rose from 0.5% to 1.4%.
+Open question: nobody recorded what the current name model (28 March 2026) was trained on. A Kaggle training file from two days earlier exists, so its kaggle scores may flatter it. Without any LightGBM model kaggle was 5.3%, against 4.7% at the time.
+
+## Outside models
+Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB, Apache 2.0) is an option, off by default: integration switch `letopis`, code in `detectors/letopis.py`, extra `[letopis]`, download with `python -m hush_engine.offline letopis`. The person asked for it as an option on 2026-12-30. It was run with the network blocked. `python -m evaluation.letopis --split test` repeats the table; the model is not in git.
+
+| Documents with a leak | Engine | Letopis alone | Both |
+|---|---|---|---|
+| test | 10.7% | 68.2% | 0.3% |
+| test in lower case | 81.5% | 65.2% | 15.2% |
+| kaggle (150 real essays) | 2.7% | 19.3% | 0.7% |
+| golden-synthetic (first 400) | 0.5% | 63.0% | 0.0% |
+
+Together, false alarms stay at 0.34 per test document and rise from 6.9 to 7.9 per essay. Letopis takes a median of 13 ms per test document and 71 ms per essay on an M2 Max. It reads names well and misses most ID types, so it is an addition, not a replacement. It is Core ML, so it does not help Android as it is. The gain on kaggle is too small to be sure of.
+The app does not offer the switch yet. It can copy how it downloads the Privacy Filter: `letopis.MODEL_ID` and `letopis.REVISION`.
+Not run: Cisco PII Scanner (finds no names) and Protegrity-PII (needs an account and a licence review).
+
+## Settings
+`DetectionConfig.wants()` applies the user's switches and moved thresholds, in text, images, PDFs and spreadsheets. An untouched threshold never hides a match. Types without a switch follow `SWITCH_FOR`. With Email off, the address is not hidden as a username, and spreadsheets clear single cells instead of columns.
+
+## Presets
+`hush_engine/presets.json` holds the data and `presets.py` explains the format. HIPAA Safe Harbor, US court Rule 5.2, GDPR, Canada, California, PCI DSS. `FileRouter.detect(path, preset=id)`, or `preset` in the `detectPII` request; `getPresets` lists them. The kept part, such as the last four digits, is written on the bar. ZIP codes go completely under HIPAA: published lists of restricted prefixes disagree. Never call the result compliant.
+
+## Optional filters in the app's Preferences
+| Filter | Verdict | Fully hidden before | Now |
+|---|---|---|---|
+| Medical NER | works now | 66% of conditions | 98% |
+| Drug NER | works now | 72% of drug names | 100% |
+| Job Titles | works now, new type `JOB_TITLE` | 15% of titles | 94% |
+| eyecite | remove | finds published court citations; the engine already hides the party names | |
+| SciSpaCy | remove | the package has no model in it, needs older numpy/spaCy, and genes and proteins are not private | |
+| EDGAR Tools | remove | downloads public SEC filings; needs Python 3.11, the app has 3.10 | |
+
+## Next
+1. Add the Letopis switch to the app.
+
+## Not in git on purpose
+Kaggle data (get it from Kaggle), saved score files (regenerate with `--save`).

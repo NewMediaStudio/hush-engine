@@ -4,6 +4,7 @@ Uses hardware-accelerated text recognition on Apple Silicon
 """
 
 import os
+import re
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
@@ -12,7 +13,7 @@ from PIL import Image
 try:
     import Vision
     from Cocoa import NSURL
-    from Quartz import CIContext, CIImage  # noqa: F401
+    from Quartz import CGRectMake, CIContext, CIImage  # noqa: F401
     VISION_AVAILABLE = True
 except ImportError:
     VISION_AVAILABLE = False
@@ -33,6 +34,44 @@ class TextDetection:
     confidence: float
     bbox: Tuple[float, float, float, float]  # (x1, y1, x2, y2) in PIL coordinates
     char_boxes: Optional[List[Tuple[float, float, float, float]]] = None  # Per-character bounding boxes (optional)
+
+
+def _covered(inner, outer) -> bool:
+    """True if at least half of one box lies inside another."""
+    w = min(inner[2], outer[2]) - max(inner[0], outer[0])
+    h = min(inner[3], outer[3]) - max(inner[1], outer[1])
+    area = (inner[2] - inner[0]) * (inner[3] - inner[1])
+    return w > 0 and h > 0 and w * h >= 0.5 * area
+
+
+# Text recognition likes to add a space after a full stop: "sarah. mitchell@example. com"
+_EMAIL_GAP = re.compile(r"(?<=[\w])\. (?=[a-z0-9][\w.+\-]*@)|(?<=[\w])(?: @ ?|@ )(?=\w)|(?<=@)[\w\-]+(?:\.[\w\-]+)*\. (?=[a-z]{2,}\b)")
+
+
+# In a run of digit groups, "411l 111l" is a misread "4111 1111"
+_DIGIT_RUN = re.compile(r"(?<![A-Za-z0-9])[\dlI|O]{2,}(?:[ \-][\dlI|O]{2,})*(?![A-Za-z0-9])")
+_LOOKALIKES = str.maketrans("lI|O", "1110")
+
+
+def _fix_digits(text):
+    """Letters misread for digits, corrected without changing the length."""
+    def fix(m):
+        run = m.group()
+        groups = re.split(r"[ \-]", run)
+        # "Il 2024" is a word and a year: a group without any digit must be long
+        ok = sum(c.isdigit() for c in run) >= 3 and all(len(g) >= 3 or any(c.isdigit() for c in g) for g in groups)
+        return run.translate(_LOOKALIKES) if ok else run
+    return _DIGIT_RUN.sub(fix, text)
+
+
+def _close_gaps(text, boxes):
+    """Take out spaces that recognition added inside an email address."""
+    while True:
+        m = _EMAIL_GAP.search(text)
+        if not m:
+            return text, boxes
+        i = text.index(" ", m.start())
+        text, boxes = text[:i] + text[i + 1:], boxes[:i] + boxes[i + 1:]
 
 
 class VisionOCR:
@@ -122,90 +161,7 @@ class VisionOCR:
                 image_width = int(ci_width)
                 image_height = int(ci_height)
 
-            # Create the text recognition request
-            request = Vision.VNRecognizeTextRequest.alloc().init()
-            request.setRecognitionLevel_(self.vision_level)
-            request.setUsesLanguageCorrection_(True)
-
-            # Create request handler and perform the request
-            handler = Vision.VNImageRequestHandler.alloc().initWithCIImage_options_(ci_image, None)
-            success = handler.performRequests_error_([request], None)
-
-            if not success:
-                raise RuntimeError(f"Vision OCR failed on image: {image_path}")
-
-            # Extract results
-            results = request.results()
-            if not results:
-                return []  # No text detected
-
-            detections = []
-            for observation in results:
-                # Get the top candidate (highest confidence)
-                top_candidates = observation.topCandidates_(1)
-                if not top_candidates or len(top_candidates) == 0:
-                    continue
-
-                candidate = top_candidates[0]
-                # Convert PyObjC unicode to native Python string for Spacy compatibility
-                text = str(candidate.string())
-                confidence = float(candidate.confidence())
-
-                # Get bounding box for the entire text block
-                bbox = observation.boundingBox()
-
-                # Vision bounding box is (x, y, width, height) normalized (0-1)
-                # with origin at bottom-left
-                vision_box = (
-                    bbox.origin.x,
-                    bbox.origin.y,
-                    bbox.size.width,
-                    bbox.size.height
-                )
-
-                # Transform to PIL coordinates (x1, y1, x2, y2) in pixels
-                pil_bbox = self.vision_to_pil_coords(
-                    vision_box,
-                    image_height,
-                    image_width,
-                    padding=self.bbox_padding
-                )
-
-                # Extract character-level bounding boxes for precise entity localization
-                char_boxes = []
-                try:
-                    for i in range(len(text)):
-                        # Get bounding box for each character
-                        char_range = (i, 1)  # (location, length)
-                        char_bbox = observation.boundingBoxForRange_error_(char_range, None)[0]
-                        if char_bbox:
-                            char_vision_box = (
-                                char_bbox.origin.x,
-                                char_bbox.origin.y,
-                                char_bbox.size.width,
-                                char_bbox.size.height
-                            )
-                            char_pil_bbox = self.vision_to_pil_coords(
-                                char_vision_box,
-                                image_height,
-                                image_width
-                            )
-                            char_boxes.append(char_pil_bbox)
-                        else:
-                            # If character bbox is not available, use None
-                            char_boxes.append(None)
-                except Exception:
-                    # If character-level boxes are not available, leave as empty list
-                    char_boxes = []
-
-                detections.append(TextDetection(
-                    text=text,
-                    confidence=confidence,
-                    bbox=pil_bbox,
-                    char_boxes=char_boxes if char_boxes else None
-                ))
-
-            return detections
+            return self._recognize(ci_image, image_width, image_height)
 
         finally:
             # Clean up temporary preprocessed file
@@ -257,90 +213,93 @@ class VisionOCR:
             image_width = int(ci_width)
             image_height = int(ci_height)
 
-        # Create the text recognition request
+        return self._recognize(ci_image, image_width, image_height)
+
+    def _recognize(self, ci_image, width: int, height: int) -> List[TextDetection]:
+        """Read all text, and make sure no line was skipped.
+
+        Apple's accurate mode can silently drop whole lines, for example most of
+        a page in Courier. Its fast mode sees them. So a line that only the fast
+        pass sees is read again by itself.
+        """
+        detections = self._read(ci_image, width, height, self.vision_level)
+        fast = Vision.VNRequestTextRecognitionLevelFast
+        if self.vision_level == fast:
+            return detections
+        for line in self._read(ci_image, width, height, fast):
+            if line.confidence < 0.3 or any(_covered(line.bbox, d.bbox) for d in detections):
+                continue
+            again = self._read_again(ci_image, line.bbox, width, height)
+            # Text read poorly still beats text not read at all
+            detections.extend(again or [line])
+        return detections
+
+    def _read_again(self, ci_image, bbox, width, height) -> List[TextDetection]:
+        x1, y1, x2, y2 = bbox
+        margin = y2 - y1
+        left, top = max(0, int(x1 - margin)), max(0, int(y1 - margin / 2))
+        right, bottom = min(width, int(x2 + margin) + 1), min(height, int(y2 + margin / 2) + 1)
+        origin = ci_image.extent().origin
+        area = CGRectMake(origin.x + left, origin.y + height - bottom, right - left, bottom - top)
+        found = []
+        for d in self._read(ci_image.imageByCroppingToRect_(area), right - left, bottom - top, self.vision_level):
+            def move(box):
+                return (box[0] + left, box[1] + top, box[2] + left, box[3] + top)
+            moved = TextDetection(d.text, d.confidence, move(d.bbox), [move(c) for c in d.char_boxes])
+            if _covered(bbox, moved.bbox) or _covered(moved.bbox, bbox):    # not a sliver of a neighbour
+                found.append(moved)
+        return found
+
+    def _read(self, ci_image, width: int, height: int, level) -> List[TextDetection]:
+        """One pass of Apple's text recognition."""
         request = Vision.VNRecognizeTextRequest.alloc().init()
-        request.setRecognitionLevel_(self.vision_level)
+        request.setRecognitionLevel_(level)
         request.setUsesLanguageCorrection_(True)
-
-        # Create request handler and perform the request
         handler = Vision.VNImageRequestHandler.alloc().initWithCIImage_options_(ci_image, None)
-        success = handler.performRequests_error_([request], None)
-
+        success, _ = handler.performRequests_error_([request], None)
         if not success:
-            raise RuntimeError("Vision OCR failed on in-memory image")
-
-        # Extract results
-        results = request.results()
-        if not results:
-            return []  # No text detected
+            raise RuntimeError("Text recognition failed on this image")
 
         detections = []
-        for observation in results:
-            # Get the top candidate (highest confidence)
-            top_candidates = observation.topCandidates_(1)
-            if not top_candidates or len(top_candidates) == 0:
+        for observation in request.results() or []:
+            candidates = observation.topCandidates_(1)
+            if not candidates:
                 continue
-
-            candidate = top_candidates[0]
-            # Convert PyObjC unicode to native Python string for Spacy compatibility
-            text = str(candidate.string())
-            confidence = float(candidate.confidence())
-
-            # Get bounding box for the entire text block
-            bbox = observation.boundingBox()
-
-            # Vision bounding box is (x, y, width, height) normalized (0-1)
-            # with origin at bottom-left
-            vision_box = (
-                bbox.origin.x,
-                bbox.origin.y,
-                bbox.size.width,
-                bbox.size.height
-            )
-
-            # Transform to PIL coordinates (x1, y1, x2, y2) in pixels
-            pil_bbox = self.vision_to_pil_coords(
-                vision_box,
-                image_height,
-                image_width,
-                padding=self.bbox_padding
-            )
-
-            # Extract character-level bounding boxes for precise entity localization
-            char_boxes = []
-            try:
-                for i in range(len(text)):
-                    # Get bounding box for each character
-                    char_range = (i, 1)  # (location, length)
-                    char_bbox = observation.boundingBoxForRange_error_(char_range, None)[0]
-                    if char_bbox:
-                        char_vision_box = (
-                            char_bbox.origin.x,
-                            char_bbox.origin.y,
-                            char_bbox.size.width,
-                            char_bbox.size.height
-                        )
-                        char_pil_bbox = self.vision_to_pil_coords(
-                            char_vision_box,
-                            image_height,
-                            image_width
-                        )
-                        char_boxes.append(char_pil_bbox)
-                    else:
-                        # If character bbox is not available, use None
-                        char_boxes.append(None)
-            except Exception:
-                # If character-level boxes are not available, leave as empty list
-                char_boxes = []
-
+            text = _fix_digits(str(candidates[0].string()))
+            box = observation.boundingBox()
+            line = self.vision_to_pil_coords(
+                (box.origin.x, box.origin.y, box.size.width, box.size.height), height, width, padding=self.bbox_padding)
+            text, boxes = _close_gaps(text, self._character_boxes(candidates[0], text, line, width, height))
             detections.append(TextDetection(
-                text=text,
-                confidence=confidence,
-                bbox=pil_bbox,
-                char_boxes=char_boxes if char_boxes else None
-            ))
-
+                text=text, confidence=float(candidates[0].confidence()), bbox=line, char_boxes=boxes))
         return detections
+
+    def _character_boxes(self, candidate, text, line, width, height):
+        """One box per character: that of the word it belongs to.
+
+        Vision knows where words are, not letters. Guessing letters from the
+        line's width leaves parts of a match showing, because letters differ in
+        width. A word without a position gets the whole line.
+        """
+        boxes: List[Tuple[float, float, float, float]] = [line] * len(text)
+        margin = (line[3] - line[1]) * 0.08 + 1
+        for word in re.finditer(r"\S+", text):
+            # Vision counts UTF-16 units, Python counts characters
+            start = len(text[:word.start()].encode("utf-16-le")) // 2
+            length = len(word.group().encode("utf-16-le")) // 2
+            found, _ = candidate.boundingBoxForRange_error_((start, length), None)
+            box = found.boundingBox() if found else None
+            if not box or box.size.width <= 0 or box.size.height <= 0:
+                continue
+            x1, y1, x2, y2 = self.vision_to_pil_coords(
+                (box.origin.x, box.origin.y, box.size.width, box.size.height), height, width)
+            here = (max(0, x1 - margin), max(0, min(y1, line[1]) - 1),
+                    min(width, x2 + margin), min(height, max(y2, line[3]) + 1))
+            boxes[word.start():word.end()] = [here] * len(word.group())
+        for i, c in enumerate(text):        # a space takes the box of the word before it
+            if c.isspace() and i:
+                boxes[i] = boxes[i - 1]
+        return boxes
 
     @staticmethod
     def vision_to_pil_coords(

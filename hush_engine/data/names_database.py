@@ -17,7 +17,9 @@ Usage:
     db.is_name("Maria")       # True
 """
 
+import json
 import re
+from pathlib import Path
 from typing import Any, Dict, Optional, Set
 
 # Name titles (prefixes that indicate a name follows)
@@ -72,8 +74,9 @@ class NamesDatabase:
             FORENAMES_BY_LOCALE,
             SURNAMES_BY_LOCALE,
         )
-        self._first_names = ALL_FIRST_NAMES
-        self._last_names = ALL_LAST_NAMES
+        world = json.loads((Path(__file__).parent / "popular_names/world_names.json").read_text(encoding="utf-8"))
+        self._first_names = ALL_FIRST_NAMES | set(world["first"])
+        self._last_names = ALL_LAST_NAMES | set(world["last"])
         self._all_names = self._first_names | self._last_names
         self._forenames_by_locale = FORENAMES_BY_LOCALE
         self._surnames_by_locale = SURNAMES_BY_LOCALE

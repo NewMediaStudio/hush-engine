@@ -14,6 +14,7 @@ model architecture and faster inference.
 PRIVACY NOTICE:
 - Training data is 100% synthetic (Faker) or from public datasets (ai4privacy)
 - NO real user data is ever used
+- --custom-dataset is the exception: the file may hold real names. The metadata records its name and hash
 - NO user feedback files are read for training
 - Models are trained locally, nothing is uploaded
 
@@ -32,9 +33,11 @@ Usage:
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import random
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -153,12 +156,12 @@ def load_ai4privacy_data(
             # Augment with multiplier=2 (original + 2 augmented = 3x data)
             augmented = injector.augment_batch(injector_samples, multiplier=2, include_original=True)
 
-            # Convert back
+            # Convert back. A sentence and its noisy copies share a group, so
+            # that they never end up on both sides of a split.
             result = []
-            for sample in augmented:
-                text = sample["text"]
+            for i, sample in enumerate(augmented):
                 entities = [(e["start"], e["end"], e["label"]) for e in sample["entities"]]
-                result.append((text, entities))
+                result.append((sample["text"], entities, f"ai4privacy-{i // 3}"))
 
             logger.info(f"Augmented to {len(result)} samples (3x with noise injection)")
 
@@ -244,8 +247,8 @@ class SyntheticDataGenerator:
         try:
             from hush_engine.data.names_database import NamesDatabase
             db = NamesDatabase()
-            self.first_names = list(db._first_names)[:1000]
-            self.last_names = list(db._last_names)[:1000]
+            self.first_names = random.sample(sorted(n.title() for n in db.first_names), 5000)
+            self.last_names = random.sample(sorted(n.title() for n in db.last_names), 5000)
         except Exception:
             self.first_names = [self.fake.first_name() for _ in range(500)]
             self.last_names = [self.fake.last_name() for _ in range(500)]
@@ -787,6 +790,30 @@ class SyntheticDataGenerator:
         return samples
 
 
+def group_of(sentence: str, entities: List) -> str:
+    """The same name in ten sentences is one example, not ten."""
+    values = " ".join(sentence[e[0]:e[1]] for e in entities) or sentence
+    return "".join(c for c in values.casefold() if c.isalnum())
+
+
+def split_by_group(groups: np.ndarray, seed: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Indices for training (70%), early stopping, choosing the threshold, and testing (10% each)."""
+    share = np.array([int(hashlib.sha256(f"{seed}/{g}".encode()).hexdigest()[:8], 16) / 2**32 for g in groups])
+    return tuple(np.flatnonzero((share >= a) & (share < b)) for a, b in ((0, 0.7), (0.7, 0.8), (0.8, 0.9), (0.9, 1)))
+
+
+def score(predicted: np.ndarray, y: np.ndarray) -> Dict[str, float]:
+    tp = int(((predicted == 1) & (y == 1)).sum())
+    precision = tp / max(1, int((predicted == 1).sum()))
+    recall = tp / max(1, int((y == 1).sum()))
+    return {"precision": round(precision, 4), "recall": round(recall, 4),
+            "f1": round(2 * precision * recall / max(1e-9, precision + recall), 4), "tokens": len(y)}
+
+
+def choose_threshold(chances: np.ndarray, y: np.ndarray) -> float:
+    return max((0.3, 0.4, 0.5, 0.6, 0.7, 0.8), key=lambda t: score((chances >= t).astype(int), y)["f1"])
+
+
 def create_training_data(
     entity_type: str,
     n_positive: int,
@@ -795,7 +822,7 @@ def create_training_data(
     use_ai4privacy: bool = False,
     apply_augmentation: bool = True,
     custom_dataset_path: str = None,
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Create training data for a specific entity type.
 
@@ -812,7 +839,7 @@ def create_training_data(
         custom_dataset_path: Path to custom JSON dataset (Kaggle format)
 
     Returns:
-        (X, y) tuple of features and labels
+        (X, y, groups): features, labels, and which tokens must stay on the same side of a split
     """
     logger.info(f"Generating {n_positive} positive and {n_negative} negative samples for {entity_type}")
 
@@ -900,9 +927,11 @@ def create_training_data(
     # a fraction of negative tokens per sentence
     all_features = []
     all_labels = []
+    all_groups = []
     neg_sample_rate = 0.15  # Keep 15% of negative tokens per sentence
 
-    for sentence, entities in positive_samples + negative_samples:
+    for sentence, entities, *group in positive_samples + negative_samples:
+        group = group[0] if group else group_of(sentence, entities)
         tokens = tokenize(sentence)
         features_list = extract_features_with_context(sentence)
         feature_dicts = features_to_matrix(features_list)
@@ -923,18 +952,22 @@ def create_training_data(
                 # Always keep positive tokens
                 all_features.append(feature_dicts[i])
                 all_labels.append(1)
+                all_groups.append(group)
             elif i > 0 and (i - 1) in positive_indices:
                 # Keep tokens immediately after entities (right context)
                 all_features.append(feature_dicts[i])
                 all_labels.append(0)
+                all_groups.append(group)
             elif i < len(tokens) - 1 and (i + 1) in positive_indices:
                 # Keep tokens immediately before entities (left context)
                 all_features.append(feature_dicts[i])
                 all_labels.append(0)
+                all_groups.append(group)
             elif random.random() < neg_sample_rate:
                 # Undersample other negative tokens
                 all_features.append(feature_dicts[i])
                 all_labels.append(0)
+                all_groups.append(group)
 
     # Convert to numpy arrays
     X = np.zeros((len(all_features), len(FEATURE_NAMES)))
@@ -943,28 +976,32 @@ def create_training_data(
             X[i, j] = feat_dict.get(name, 0)
 
     y = np.array(all_labels)
+    groups = np.array(all_groups)
 
     logger.info(f"Created {len(y)} training samples ({sum(y)} positive, {len(y) - sum(y)} negative)")
-    return X, y
+    return X, y, groups
 
 
 def train_classifier(
     X: np.ndarray,
     y: np.ndarray,
+    groups: np.ndarray,
     entity_type: str,
+    seed: int,
     params: Dict = None
-) -> lgb.Booster:
+) -> Tuple[lgb.Booster, Dict]:
     """
     Train a LightGBM classifier.
 
     Args:
         X: Feature matrix
         y: Labels
+        groups: Tokens of one group stay on one side of the split
         entity_type: Entity type (for logging)
         params: LightGBM parameters
 
     Returns:
-        Trained Booster model
+        (model, results on groups it never saw)
     """
     # Calculate class weights for imbalanced data
     n_pos = sum(y)
@@ -986,15 +1023,14 @@ def train_classifier(
         'scale_pos_weight': scale_pos_weight,  # Handle class imbalance
         'verbose': -1,
         'num_threads': 4,
+        'seed': seed,
+        'deterministic': True,
     }
 
     if params:
         default_params.update(params)
 
-    # Split for validation
-    n_train = int(0.8 * len(y))
-    indices = np.random.permutation(len(y))
-    train_idx, val_idx = indices[:n_train], indices[n_train:]
+    train_idx, val_idx, threshold_idx, test_idx = split_by_group(groups, seed)
 
     train_data = lgb.Dataset(X[train_idx], y[train_idx], feature_name=FEATURE_NAMES)
     val_data = lgb.Dataset(X[val_idx], y[val_idx], feature_name=FEATURE_NAMES, reference=train_data)
@@ -1012,44 +1048,18 @@ def train_classifier(
         ]
     )
 
-    # Evaluate with threshold tuning
-    val_preds = model.predict(X[val_idx])
-
-    # Find optimal threshold using F1 score
-    best_f1 = 0
-    best_threshold = 0.5
-    for threshold in [0.3, 0.4, 0.5, 0.6, 0.7]:
-        val_preds_binary = (val_preds >= threshold).astype(int)
-        tp = sum((val_preds_binary == 1) & (y[val_idx] == 1))
-        fp = sum((val_preds_binary == 1) & (y[val_idx] == 0))
-        fn = sum((val_preds_binary == 0) & (y[val_idx] == 1))
-        precision = tp / (tp + fp) if (tp + fp) > 0 else 0
-        recall = tp / (tp + fn) if (tp + fn) > 0 else 0
-        f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0
-        if f1 > best_f1:
-            best_f1 = f1
-            best_threshold = threshold
-
-    # Final evaluation at best threshold
-    val_preds_binary = (val_preds >= best_threshold).astype(int)
-    tp = sum((val_preds_binary == 1) & (y[val_idx] == 1))
-    fp = sum((val_preds_binary == 1) & (y[val_idx] == 0))
-    fn = sum((val_preds_binary == 0) & (y[val_idx] == 1))
-    tn = sum((val_preds_binary == 0) & (y[val_idx] == 0))
-
-    accuracy = (tp + tn) / len(y[val_idx])
-    precision = tp / (tp + fp) if (tp + fp) > 0 else 0
-    recall = tp / (tp + fn) if (tp + fn) > 0 else 0
-
-    logger.info(f"Validation @ threshold={best_threshold} - Accuracy: {accuracy:.3f}, Precision: {precision:.3f}, Recall: {recall:.3f}, F1: {best_f1:.3f}")
-
-    return model
+    threshold = choose_threshold(model.predict(X[threshold_idx]), y[threshold_idx])
+    results = {"threshold": threshold, "test": score((model.predict(X[test_idx]) >= threshold).astype(int), y[test_idx])}
+    logger.info(f"On unseen groups: {results}")
+    return model, results
 
 
 def train_svm_classifier(
     X: np.ndarray,
     y: np.ndarray,
+    groups: np.ndarray,
     entity_type: str,
+    seed: int,
 ) -> Tuple:
     """
     Train an SVM classifier with RBF kernel.
@@ -1063,25 +1073,19 @@ def train_svm_classifier(
         entity_type: Entity type (for logging)
 
     Returns:
-        Tuple of (trained SVC model, fitted StandardScaler)
+        Tuple of (trained SVC model, fitted StandardScaler, results on groups it never saw)
     """
     from sklearn.preprocessing import StandardScaler
     from sklearn.svm import SVC
 
     logger.info(f"Training SVM classifier for {entity_type}...")
 
-    # Split for validation
-    n_train = int(0.8 * len(y))
-    indices = np.random.permutation(len(y))
-    train_idx, val_idx = indices[:n_train], indices[n_train:]
-
-    X_train, X_val = X[train_idx], X[val_idx]
-    y_train, y_val = y[train_idx], y[val_idx]
+    train_idx, _, threshold_idx, test_idx = split_by_group(groups, seed)
+    X_train, y_train = X[train_idx], y[train_idx]
 
     # Scale features for SVM (important for RBF kernel)
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)
-    X_val_scaled = scaler.transform(X_val)
 
     # Calculate class weights for imbalanced data
     n_pos = sum(y_train)
@@ -1101,41 +1105,17 @@ def train_svm_classifier(
     )
     model.fit(X_train_scaled, y_train)
 
-    # Evaluate with threshold tuning
-    val_probs = model.predict_proba(X_val_scaled)[:, 1]
+    def chances(idx):
+        return model.predict_proba(scaler.transform(X[idx]))[:, 1]
 
-    # Find optimal threshold using F1 score
-    best_f1 = 0
-    best_threshold = 0.5
-    for threshold in [0.3, 0.4, 0.5, 0.6, 0.7]:
-        val_preds_binary = (val_probs >= threshold).astype(int)
-        tp = sum((val_preds_binary == 1) & (y_val == 1))
-        fp = sum((val_preds_binary == 1) & (y_val == 0))
-        fn = sum((val_preds_binary == 0) & (y_val == 1))
-        precision = tp / (tp + fp) if (tp + fp) > 0 else 0
-        recall = tp / (tp + fn) if (tp + fn) > 0 else 0
-        f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0
-        if f1 > best_f1:
-            best_f1 = f1
-            best_threshold = threshold
-
-    # Final evaluation at best threshold
-    val_preds_binary = (val_probs >= best_threshold).astype(int)
-    tp = sum((val_preds_binary == 1) & (y_val == 1))
-    fp = sum((val_preds_binary == 1) & (y_val == 0))
-    fn = sum((val_preds_binary == 0) & (y_val == 1))
-    tn = sum((val_preds_binary == 0) & (y_val == 0))
-
-    accuracy = (tp + tn) / len(y_val)
-    precision = tp / (tp + fp) if (tp + fp) > 0 else 0
-    recall = tp / (tp + fn) if (tp + fn) > 0 else 0
-
-    logger.info(f"Validation @ threshold={best_threshold} - Accuracy: {accuracy:.3f}, Precision: {precision:.3f}, Recall: {recall:.3f}, F1: {best_f1:.3f}")
-
-    return model, scaler
+    threshold = choose_threshold(chances(threshold_idx), y[threshold_idx])
+    results = {"threshold": threshold, "test": score((chances(test_idx) >= threshold).astype(int), y[test_idx])}
+    logger.info(f"On unseen groups: {results}")
+    return model, scaler, results
 
 
-def save_model(model, entity_type: str, output_dir: Path, classifier_type: str = "lgbm", scaler=None):
+def save_model(model, entity_type: str, output_dir: Path, classifier_type: str = "lgbm", scaler=None,
+               results: Dict = None, made_from: Dict = None):
     """Save trained model to disk.
 
     Args:
@@ -1169,7 +1149,6 @@ def save_model(model, entity_type: str, output_dir: Path, classifier_type: str =
             "feature_names": FEATURE_NAMES,
             "kernel": model.kernel,
             "n_support_vectors": int(sum(model.n_support_)),
-            "privacy_note": "Trained on synthetic data only. No real PII used.",
         }
     else:
         # Save LightGBM model
@@ -1184,13 +1163,27 @@ def save_model(model, entity_type: str, output_dir: Path, classifier_type: str =
             "trained_at": datetime.now().isoformat(),
             "feature_names": FEATURE_NAMES,
             "num_trees": model.num_trees(),
-            "privacy_note": "Trained on synthetic data only. No real PII used.",
         }
 
+    metadata.update(results or {})
+    metadata["made_from"] = made_from or {}
     metadata_path = output_dir / f"{entity_type.lower()}_metadata.json"
     with open(metadata_path, 'w') as f:
         json.dump(metadata, f, indent=2)
     logger.info(f"Saved metadata to {metadata_path}")
+
+
+def describe(args) -> Dict:
+    """Enough to say later what a model learned from."""
+    files = [Path(args.custom_dataset)] if args.custom_dataset else []
+    files += sorted(AI4PRIVACY_DIR.glob("*.json")) if args.ai4privacy else []
+    root = Path(__file__).parent.parent
+    commit = subprocess.run(["git", "describe", "--always", "--dirty"], cwd=root, capture_output=True, text=True).stdout.strip()
+    return {
+        "options": {k: v for k, v in vars(args).items() if v and k not in ("output_dir", "custom_dataset", "all")}, "commit": commit,
+        "sources": ["synthetic (Faker)", *(["ai4privacy"] if args.ai4privacy else []), *(["custom"] if args.custom_dataset else [])],
+        "files": {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in files},
+    }
 
 
 def main():
@@ -1275,15 +1268,19 @@ def main():
     logger.info("PRIVACY: Using synthetic/public data only. No real PII.")
     logger.info("=" * 60)
 
-    generator = SyntheticDataGenerator(seed=args.seed)
+    np.random.seed(args.seed)
+    made_from = describe(args)
 
     for entity_type in entity_types:
         logger.info(f"\n{'='*60}")
         logger.info(f"Training classifier for: {entity_type}")
         logger.info(f"{'='*60}")
 
+        # A new generator for each type, so that --all gives the same models as one at a time
+        generator = SyntheticDataGenerator(seed=args.seed)
+
         # Create training data
-        X, y = create_training_data(
+        X, y, groups = create_training_data(
             entity_type=entity_type,
             n_positive=args.samples,
             n_negative=args.samples,  # Equal negative samples
@@ -1302,7 +1299,13 @@ def main():
                 logger.info(f"Before SMOTE: {n_pos_before} positive, {n_neg_before} negative")
 
                 smote = SMOTE(random_state=args.seed)
-                X, y = smote.fit_resample(X, y)
+                # Invented rows go only on the training side
+                train = np.isin(np.arange(len(y)), split_by_group(groups, args.seed)[0])
+                X_new, y_new = smote.fit_resample(X[train], y[train])
+                added = len(y_new) - train.sum()
+                X = np.vstack([X, X_new[train.sum():]])
+                y = np.concatenate([y, y_new[train.sum():]])
+                groups = np.concatenate([groups, np.repeat(groups[train][0], added)])
 
                 n_pos_after = sum(y)
                 n_neg_after = len(y) - n_pos_after
@@ -1313,11 +1316,11 @@ def main():
 
         # Train model based on classifier type
         if args.classifier == "svm":
-            model, scaler = train_svm_classifier(X, y, entity_type)
-            save_model(model, entity_type, args.output_dir, classifier_type="svm", scaler=scaler)
+            model, scaler, results = train_svm_classifier(X, y, groups, entity_type, args.seed)
+            save_model(model, entity_type, args.output_dir, classifier_type="svm", scaler=scaler, results=results, made_from=made_from)
         else:
-            model = train_classifier(X, y, entity_type)
-            save_model(model, entity_type, args.output_dir, classifier_type="lgbm")
+            model, results = train_classifier(X, y, groups, entity_type, args.seed)
+            save_model(model, entity_type, args.output_dir, classifier_type="lgbm", results=results, made_from=made_from)
 
     logger.info("\nTraining complete!")
     logger.info(f"Models saved to: {args.output_dir}")

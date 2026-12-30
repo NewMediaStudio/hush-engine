@@ -1,0 +1,87 @@
+"""Evaluate the engine:  python -m evaluation --split dev
+
+Runs with a clean HOME, so personal settings in ~/.hush neither change the
+result nor get changed by it.
+"""
+
+import argparse
+import json
+import os
+import sys
+from dataclasses import asdict
+from pathlib import Path
+
+from hush_engine.detection_config import VERSION
+
+from .documents import STRESS, filters, fingerprint, golden, kaggle, kaggle_clean, stressed, synthetic
+from .runner import COMPONENTS, evaluate
+from .scoring import LOWER_IS_BETTER, METRICS, DocScore, by_type, paired_change, summarize
+
+ROOT = Path(__file__).parent.parent
+KAGGLE = ROOT / "tests/data/pii-detection-removal-from-educational-data/train.json"
+GOLDEN = {"golden-synthetic": "synthetic_golden.json", "golden-kaggle": "kaggle_golden_1000.json"}
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="python -m evaluation", description=__doc__.splitlines()[0])
+    ap.add_argument("--split", choices=["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN], default="dev")
+    ap.add_argument("--per-template", type=int, default=12)
+    ap.add_argument("--limit", type=int, default=150, help="documents to sample from kaggle")
+    ap.add_argument("--workers", type=int, default=min(6, max(1, (os.cpu_count() or 2) // 2)))
+    ap.add_argument("--save", type=Path, help="write scores for a later --compare")
+    ap.add_argument("--compare", type=Path, help="scores saved from an earlier run on the same documents")
+    ap.add_argument("--misses", type=int, default=0, help="print this many missed values (dev only)")
+    ap.add_argument("--without", action="append", default=[], choices=sorted(COMPONENTS), help="run as if this were not installed")
+    ap.add_argument("--no-nltagger", action="append_const", dest="without", const="nltagger", help="same as --without nltagger")
+    ap.add_argument("--models", type=Path, help="folder with a newly trained name model, to compare with the one in use")
+    ap.add_argument("--stress", choices=sorted(STRESS), help="change how every document is written")
+    ap.add_argument("--verbose", action="store_true")
+    args = ap.parse_args()
+    if args.misses and args.split == "test":
+        ap.error("test failures stay hidden so nobody tunes on them; use --split dev")
+
+    if args.split == "kaggle":
+        docs = kaggle(KAGGLE, args.limit)
+    elif args.split == "kaggle-clean":
+        docs = kaggle_clean(KAGGLE, min(args.limit, 100))
+    elif args.split == "filters":
+        docs = filters()
+    elif args.split in GOLDEN:
+        docs = golden(ROOT / "tests/data" / GOLDEN[args.split])
+    else:
+        docs = synthetic(args.split, args.per_template)
+    if args.stress:
+        docs = [stressed(d, args.stress) for d in docs]
+    scores, speed = evaluate(docs, args.workers, args.verbose, args.without, args.models)
+
+    print(f"\n{args.split}, engine {VERSION}{''.join(f', no {c}' for c in args.without)}{f', {args.stress}' if args.stress else ''}: {len(docs)} documents, fingerprint {fingerprint(docs)}, "
+          f"median {speed['median_ms']:.0f} ms, p95 {speed['p95_ms']:.0f} ms")
+    for name, value in summarize(scores).items():
+        print(f"  {name:28s} {value:.2f}" if name.startswith("false") else f"  {name:28s} {value:6.1%}")
+    print("\n  Fully hidden, by type")
+    for kind, (total, ok) in by_type(scores).items():
+        print(f"    {kind:14s} {ok:4d}/{total:<4d} {ok / total:5.0%}")
+    print("\n  Detections that touch private text, by engine type")
+    for kind, (total, ok) in by_type(scores, "found").items():
+        print(f"    {kind:22s} {ok:4d}/{total:<4d} {ok / total:5.0%}")
+    if args.misses:
+        print("\n  Missed (█ = hidden)")
+        for kind, left in [m for s in scores for m in s.missed][:: max(1, sum(len(s.missed) for s in scores) // args.misses)]:
+            print(f"    {kind:12s} {left!r}")
+    if args.save:
+        args.save.write_text(json.dumps({"fingerprint": fingerprint(docs), "scores": [asdict(s) for s in scores]}))
+    if args.compare:
+        old = json.loads(args.compare.read_text())
+        if old["fingerprint"] != fingerprint(docs):
+            sys.exit("The saved scores come from different documents")
+        before = [DocScore(**s) for s in old["scores"]]
+        print("\n  Change from saved run (95% interval)")
+        for name in METRICS:
+            d, lo, hi = paired_change(before, scores, name)
+            sign = -1 if name in LOWER_IS_BETTER else 1
+            verdict = "better" if min(sign * lo, sign * hi) > 0 else "worse" if max(sign * lo, sign * hi) < 0 else "unclear"
+            print(f"    {name:28s} {d:+.3f}  [{lo:+.3f}, {hi:+.3f}]  {verdict}")
+
+
+if __name__ == "__main__":
+    main()

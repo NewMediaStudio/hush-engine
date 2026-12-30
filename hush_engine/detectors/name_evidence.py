@@ -1,0 +1,233 @@
+"""Use a list of names, and the rest of the document, to judge names and usernames.
+
+`known_names` adds what the statistical detectors miss: a first and last name
+together, a name alone on its line, and every other mention of a name already
+found. `implausible` drops what they invent: "Launch" as a person when the
+document also says "launch", "start-up" as a username.
+"""
+
+import re
+from functools import lru_cache
+from pathlib import Path
+from typing import FrozenSet, Iterable, Iterator, List, Set
+
+import hush_engine.data
+from hush_engine.data.countries_database import get_countries_database
+from hush_engine.data.names_database import get_names_database
+
+from .names_addresses import unwrapped
+from .structured import Match
+
+_WORD = r"[A-ZÀ-ÖØ-Þ][^\W\d_]*(?:['’\-][^\W\d_]+)*"
+_PAIR = re.compile(rf"(?<![\w@./\-])({_WORD})((?:[ \u00a0](?:[A-Z]\.|{_WORD}|de|da|van|von|der|den|del|la|bin|al)){{1,3}})(?![\w@]|[-./]\w)")
+_ONE = re.compile(rf"(?<![\w@./\-]){_WORD}(?![\w@]|[-./]\w)")
+_FIELD = re.compile(r"[^\n\t|,;:()–—\u00a0]+")
+_OWN_LINE_NUMBER = re.compile(r"^[ \t]*(\d{8,14})[ \t]*$", re.MULTILINE)
+# "Interviewer Pin No.: 210701234567", "ROLL AB:2107Y1A0512". A PIN of 3 to 8 digits is a card code, see structured.py
+_STUDENT_NUMBER = re.compile(
+    r"\b(?:roll|pin|enrol?lment|matric(?:ulation)?|reg(?:istration|d)?\.?|hall ?ticket)\s*(?:number|num|no)?\.?\s*[:#\-]?\s*"
+    r"(?P<value>(?:[A-Z][A-Za-z]\.?:)?(?=[A-Z0-9]*\d{4})[A-Z0-9]{9,14})(?!\w)", re.IGNORECASE)
+_LONG_NUMBER = re.compile(r"(?<![\w.,/#=\-+$€£])\d{12}(?![\w/=\-]|[.,]\d)")
+_LABELLED_USER = re.compile(
+    r"\b(?:user(?:name)?|login|handle|account|assigned to|assignee|comment(?:ed)? by|created by|updated by|reported by|"
+    r"reporter|closed by|reviewed by|member|profile|logged in as|signed in as)\s*[:=]?\s+@?(?P<value>[a-z][a-z0-9._\-]{3,29})"
+    r"(?=\s*(?:[(,;|:\n]|\.\s|$|logged|signed|has\b|was\b|changed|updated|commented|on\s+\d))", re.IGNORECASE)
+
+# First names that are more often something else
+_AMBIGUOUS = {
+    "art", "grace", "mark", "may", "young", "virginia", "jordan", "georgia", "florence", "sydney", "charlotte", "chelsea",
+    "austin", "dallas", "houston", "lincoln", "washington", "israel", "india", "china", "chad", "kenya", "asia", "carolina",
+    "victoria", "savannah", "madison", "phoenix", "diamond", "crystal", "faith", "joy", "rose", "lily", "summer", "autumn",
+    "dawn", "christian", "major", "king", "prince", "baby", "angel", "dean", "rich", "frank", "bill", "sue", "pat", "drew",
+    "guy", "miles", "page", "ray", "rob", "van", "will", "june", "august", "april", "mary", "sunny", "royal", "precious", "london",
+}
+_NEVER = {
+    "after", "although", "another", "because", "before", "being", "besides", "both", "despite", "during", "each", "finally",
+    "first", "firstly", "given", "having", "hence", "here", "however", "instead", "later", "many", "most", "moreover", "often",
+    "once", "other", "our", "overall", "second", "secondly", "several", "since", "some", "such", "their", "then", "there",
+    "therefore", "these", "this", "those", "though", "through", "thus", "today", "unlike", "until", "using", "what", "when",
+    "where", "which", "while", "with", "within", "without", "working", "yes", "your", "here’s", "here's", "it’s", "it's",
+}
+
+
+# "Mr. Story": whatever the word, a title makes it a name
+_TITLE = re.compile(r"\b(?:mr|mrs|ms|miss|mx|dr|prof|professor|rev|sir|judge|justice)\b\.?\s*$", re.IGNORECASE)
+_LAST_FIRST = re.compile(rf"(?<![\w@./\-])({_WORD}), ({_WORD})(?![\w@]|[-./]\w)")
+# These say plainly that a user name follows
+_CERTAIN_USER = re.compile(
+    r"\b(?:Assigned to|Comment by|Created by|Updated by|Closed by) (?P<a>[a-z][a-z]{5,24})(?=:| \()|\bUser (?P<b>[a-z]{5,24})(?= (?:logged|signed) )")
+
+
+@lru_cache(maxsize=1)
+def _ordinary_words() -> FrozenSet[str]:
+    """See tools/common_words.py. No known names among them."""
+    path = Path(hush_engine.data.__file__).with_name("common_words.txt")
+    return frozenset(path.read_text(encoding="utf-8").split())
+
+
+def _is_country(word: str) -> bool:
+    return word.lower() not in {"jordan", "chad", "georgia", "israel"} and get_countries_database().is_country(word)
+
+
+_OWNER = re.compile(r"['’][sS]$")
+
+
+def _plain(word: str) -> str:
+    return word.title() if word.isupper() else word
+
+
+def _common(word: str, lower_words: Set[str]) -> bool:
+    return word.lower() in lower_words or word.lower() in _NEVER
+
+
+def _words_in_lower_case(text: str) -> Set[str]:
+    return set(re.findall(r"(?<![\w@./\-])[a-zà-ÿ]{3,}(?![\w@])", text))
+
+
+def known_names(text: str, found: Iterable) -> Iterator[Match]:
+    """`found` are the names detected so far, as spans with start and end."""
+    names, lower = get_names_database(), _words_in_lower_case(text)
+
+    def name_like(word):
+        return names.is_name(_plain(word)) and not _common(word, lower)
+
+    seen: List[str] = [text[f.start:f.end] for f in found]
+    line, at = unwrapped(text), 0
+    while m := _PAIR.search(line, at):
+        words = re.findall(_WORD, m.group())
+        # "DEAR MARIA LOPEZ": try again from the next word
+        at = m.start(2)
+        if len(words) < 2 or not names.is_first_name(_plain(words[0])) or _common(words[0], lower):
+            continue
+        end = m.start(2)
+        for w in re.finditer(rf"[ \u00a0](?:[A-Z]\.|{_WORD}|\w+)", m[2]):
+            owner = _OWNER.search(w.group())        # "Maria Garcia's email"
+            word = _OWNER.sub("", w.group()[1:])
+            if re.fullmatch(_WORD, word) and len(word) > 1 and not name_like(word):
+                break
+            if re.fullmatch(r"[ \u00a0][A-Z]", w.group()):      # "So I", not an initial
+                break
+            end = m.start(2) + (owner.start() + w.start() if owner else w.end())
+            if owner:
+                break
+        if end > m.start(2):
+            yield Match(m.start(), end, "PERSON", 0.85, "known_name")
+            seen.append(line[m.start():end])
+            at = end
+
+    for m in _LAST_FIRST.finditer(text):
+        if (names.is_last_name(_plain(m[1])) and names.is_first_name(_plain(m[2])) and m[2].lower() not in _AMBIGUOUS
+                and not _common(m[1], lower) and not _common(m[2], lower)):
+            yield Match(m.start(), m.end(), "PERSON", 0.85, "last_name_first")
+            seen.append(m[2] + " " + m[1])
+
+    for field in _FIELD.finditer(text):
+        # A field of its own: one known first name is enough
+        value = field.group().strip(" .-*_•")
+        words = value.split()
+        if (2 <= len(words) <= 4 and all(re.fullmatch(_WORD, w) for w in words) and names.is_first_name(_plain(words[0]))
+                and words[0].lower() not in _AMBIGUOUS and not any(_common(w, lower) for w in words)):
+            start = field.start() + field.group().index(value)
+            yield Match(start, start + len(value), "PERSON", 0.8, "name_alone")
+            seen.append(value)
+
+    parts = {w for name in seen if len(name.split()) > 1 for w in re.findall(_WORD, name)
+             if len(w) > 2 and name_like(w)}
+    singles = [m for m in _ONE.finditer(text)]
+    for m in singles:
+        word = re.sub(r"['’]s$", "", m.group())
+        inside = m.start() > 0 and text[max(0, m.start() - 2):m.start()].strip(" \u00a0(\"“") not in (".", "!", "?", "")
+        # At the start of a sentence every word has a capital, but "John's" still belongs to someone
+        owner = word != m.group()
+        if word in parts or (names.is_first_name(word) and word.lower() not in _AMBIGUOUS and len(word) > 3
+                             and (inside or owner and word.lower() not in _ordinary_words()) and not _common(word, lower) and not _is_country(word)):
+            parts.add(word)
+    for m in singles:
+        word = re.sub(r"['’]s$", "", m.group())
+        if word in parts:
+            yield Match(m.start(), m.start() + len(word), "PERSON", 0.8, "repeated_name")
+
+
+def numbers_and_usernames(text: str) -> Iterator[Match]:
+    for m in _OWN_LINE_NUMBER.finditer(text):
+        yield Match(m.start(1), m.end(1), "ID", 0.85, "number_alone")
+    for m in _STUDENT_NUMBER.finditer(text):
+        yield Match(m.start("value"), m.end("value"), "ID", 0.9, "student_number")
+    for m in _LONG_NUMBER.finditer(text):
+        yield Match(m.start(), m.end(), "ID", 0.8, "long_number")
+    names = get_names_database()
+    for m in _CERTAIN_USER.finditer(text):
+        group = "a" if m["a"] else "b"
+        value = m[group]
+        if any(names.is_name(value[i:]) or names.is_name(value[:-i]) for i in range(1, len(value) - 3)):
+            yield Match(m.start(group), m.end(group), "USERNAME", 0.9, "labelled_username")
+    for m in _LABELLED_USER.finditer(text):
+        value = m["value"].rstrip(".")
+        # "user interface", "account number": a plain word is a username only if a name is in it
+        if value != value.lower() or not (re.search(r"[\d._]", value) or _contains_name(value, names)):
+            continue
+        yield Match(m.start("value"), m.start("value") + len(value), "USERNAME", 0.9, "labelled_username")
+
+
+def _contains_name(value: str, names) -> bool:
+    """jsmith, smithj, maryjones: made of names, give or take an initial."""
+    if value in _ORDINARY:
+        return False
+    for i in range(1, len(value)):
+        a, b = value[:i], value[i:]
+        if (len(a) == 1 and len(b) >= 4 and names.is_last_name(b)) or (len(b) == 1 and len(a) >= 4 and names.is_last_name(a)):
+            return True
+        if len(a) >= 3 and len(b) >= 3 and names.is_name(a) and names.is_name(b):
+            return True
+    return False
+
+
+_ORDINARY = {"interface", "account", "details", "manager", "settings", "profile", "number", "information", "experience",
+             "support", "service", "services", "password", "guide", "manual", "journey", "stories", "research", "testing"}
+
+
+def implausible(entity, text: str, lower: Set[str]) -> bool:
+    """True for a guess that the document itself speaks against."""
+    if (entity.recognition_metadata or {}).get("recognizer_name") in ("StructuredDetector", "LabeledPIIDetector"):
+        return False
+    value, names = entity.text.strip(), get_names_database()
+    if entity.entity_type == "PERSON":
+        words = value.split()
+        if words and all(_common(w, lower) and not names.is_name(w) for w in words):
+            return True
+        if _is_country(value):
+            return True
+        # "Design Thinking", "Launch": ordinary words, none of them a known name
+        parts = re.findall(r"[^\W\d_]+", re.sub(r"['’]s?\b", "", value))
+        if not parts or _TITLE.search(text[max(0, entity.start - 12):entity.start]) or _TITLE.match(value.split()[0]):
+            return False
+        return all(len(w) < 3 or w.lower() in _ordinary_words() for w in parts) and not any(
+            names.is_name(_plain(w)) for w in parts)
+    if entity.entity_type == "USERNAME":
+        if re.fullmatch(r"\d+(?:st|nd|rd|th|s|am|pm|km|kg|mg|ml|cm|mm|gb|mb|px)", value, re.IGNORECASE):
+            return True
+        # "account were", "profile with": a word after a label but without a colon
+        if (value.isalpha() and value.islower() and re.search(r"\w $", text[max(0, entity.start - 2):entity.start])
+                and not _contains_name(value, names)):
+            return True
+        if re.fullmatch(r"[^\W\d_]+(?:[.\-][^\W\d_]+)+", value):        # words joined by a dot or a hyphen
+            before = text[max(0, entity.start - 25):entity.start].lower()
+            if re.search(r"user|login|handle|account|profile|@|assign|\bby[: ]", before) or text[entity.end:entity.end + 1] == "@":
+                return False
+            if "-" in value and any(len(p) < 3 for p in value.split("-")):        # "post-it"
+                return True
+            return not any(len(p) > 2 and names.is_name(p.capitalize()) for p in re.split(r"[.\-]", value))
+    if entity.entity_type == "MEDICAL":
+        return len(value) <= 3 and value.islower()
+    return False
+
+
+def looks_like_full_name(value: str) -> bool:
+    """"Linda Garcia", unlike "Account Manager" or "Grace Period"."""
+    words, names = value.split(), get_names_database()
+    return (2 <= len(words) <= 4 and all(re.fullmatch(rf"{_WORD}|[A-Z]\.?", w) for w in words)
+            and any(names.is_name(_plain(w)) for w in words) and not any(w.lower() in _ordinary_words() for w in words))
+
+
+def lower_case_words(text: str) -> Set[str]:
+    return _words_in_lower_case(text)

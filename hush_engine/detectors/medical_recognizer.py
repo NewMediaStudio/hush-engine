@@ -8,6 +8,7 @@ Uses lightweight, zero-dependency libraries to detect:
 License: MIT (both libraries)
 """
 
+import re
 import sys
 from typing import List, Optional
 
@@ -48,6 +49,28 @@ def _load_drug_ner():
         DRUG_NER_AVAILABLE = True
     except ImportError:
         pass
+
+
+_WORD = re.compile(r"\w+(?:['’\-]\w+)*")
+
+# In the libraries' lists, but seldom about someone's health
+_EVERYDAY_WORDS = frozenset({
+    "shock", "strain", "choking", "drowning", "injury", "injuries", "calculus", "squint", "burns",
+    "combined", "sits", "indicators", "caps", "ids", "hand sanitizer", "water", "oxygen", "alcohol",
+})
+
+
+# Common short names the disease list leaves out
+_SHORT_NAMES = re.compile(r"\b(?:HIV(?:/AIDS)?|AIDS|COPD|PTSD|ADHD|OCD|IBS|IBD|GERD|ALS|STI|STD|hep [ABC])\b")
+
+
+def _is_condition(details: dict) -> bool:
+    """True for MeSH diseases (C) and mental disorders (F03).
+
+    The disease list also holds MeSH behaviours and social terms, such as
+    "insight", "goals" and "parents".
+    """
+    return any(code.startswith(("C", "F03")) for code in details.get("mesh_tree") or [])
 
 
 class FastMedicalRecognizer(EntityRecognizer):
@@ -102,117 +125,46 @@ class FastMedicalRecognizer(EntityRecognizer):
         if not MEDICAL_NER_AVAILABLE and not DRUG_NER_AVAILABLE:
             return results
 
-        # Tokenize text (simple whitespace tokenization)
-        tokens = text.split()
+        # The libraries match whole tokens, so punctuation must not stick to them
+        spans = [m.span() for m in _WORD.finditer(text)]
+        tokens = [text[a:b] for a, b in spans]
 
-        # Find diseases/conditions
-        if MEDICAL_NER_AVAILABLE and _medical_ner:
+        for finder, kind in ((_medical_ner, "disease"), (_drug_ner, "drug")):
+            if finder is None or not tokens:
+                continue
             try:
-                disease_matches = _medical_ner(tokens)
-                for match in disease_matches:
-                    # match is typically (mesh_code, term, start_idx, end_idx)
-                    if len(match) >= 4:
-                        mesh_code, term, start_idx, end_idx = match[:4]
-                        # Find character positions
-                        char_start = self._token_to_char_pos(text, tokens, start_idx)
-                        char_end = self._token_to_char_pos(text, tokens, end_idx - 1, end=True)
-
-                        if char_start is not None and char_end is not None:
-                            score = 0.85  # Base confidence
-                            # Higher confidence for longer terms
-                            if len(term.split()) > 1:
-                                score = min(0.95, score + 0.05)
-
-                            results.append(
-                                RecognizerResult(
-                                    entity_type="MEDICAL",
-                                    start=char_start,
-                                    end=char_end,
-                                    score=score,
-                                    analysis_explanation=AnalysisExplanation(
-                                        recognizer=self.name,
-                                        original_score=score,
-                                        pattern_name="medical_disease",
-                                        pattern=None,
-                                        validation_result=None,
-                                    ),
-                                    recognition_metadata={
-                                        "recognizer_name": self.name,
-                                        "mesh_code": mesh_code,
-                                        "medical_type": "disease",
-                                    },
-                                )
-                            )
+                matches = finder(tokens)
             except Exception as e:
-                sys.stderr.write(f"[FastMedicalRecognizer] Disease NER error: {e}\n")
+                sys.stderr.write(f"[FastMedicalRecognizer] {kind} lookup failed: {type(e).__name__}\n")
+                continue
+            for details, first, *_ in matches:
+                term = details.get("matching_string") or tokens[first]
+                if term.lower() in _EVERYDAY_WORDS or (kind == "disease" and not _is_condition(details)):
+                    continue
+                if term == "aids":  # "teaching aids", unlike AIDS
+                    continue
+                # The reported end is unreliable, so count the words that matched
+                last = min(first + len(term.split()), len(spans)) - 1
+                results.append(RecognizerResult(
+                    entity_type="MEDICAL",
+                    start=spans[first][0],
+                    end=spans[last][1],
+                    score=0.9 if last > first else 0.85,
+                    analysis_explanation=AnalysisExplanation(
+                        recognizer=self.name,
+                        original_score=0.85,
+                        pattern_name=f"medical_{kind}",
+                        pattern=None,
+                        validation_result=None,
+                    ),
+                    recognition_metadata={"recognizer_name": self.name, "medical_type": kind},
+                ))
 
-        # Find drugs/medications
-        if DRUG_NER_AVAILABLE and _drug_ner:
-            try:
-                drug_matches = _drug_ner(tokens)
-                for match in drug_matches:
-                    if len(match) >= 4:
-                        mesh_code, term, start_idx, end_idx = match[:4]
-                        char_start = self._token_to_char_pos(text, tokens, start_idx)
-                        char_end = self._token_to_char_pos(text, tokens, end_idx - 1, end=True)
-
-                        if char_start is not None and char_end is not None:
-                            # Check if we already found this span
-                            already_found = any(
-                                r.start == char_start and r.end == char_end
-                                for r in results
-                            )
-                            if not already_found:
-                                score = 0.85
-
-                                results.append(
-                                    RecognizerResult(
-                                        entity_type="MEDICAL",
-                                        start=char_start,
-                                        end=char_end,
-                                        score=score,
-                                        analysis_explanation=AnalysisExplanation(
-                                            recognizer=self.name,
-                                            original_score=score,
-                                            pattern_name="medical_drug",
-                                            pattern=None,
-                                            validation_result=None,
-                                        ),
-                                        recognition_metadata={
-                                            "recognizer_name": self.name,
-                                            "mesh_code": mesh_code,
-                                            "medical_type": "drug",
-                                        },
-                                    )
-                                )
-            except Exception as e:
-                sys.stderr.write(f"[FastMedicalRecognizer] Drug NER error: {e}\n")
-
+        if _medical_ner is not None:
+            results += [RecognizerResult("MEDICAL", m.start(), m.end(), 0.85,
+                                         recognition_metadata={"recognizer_name": self.name, "medical_type": "disease"})
+                        for m in _SHORT_NAMES.finditer(text)]
         return results
-
-    def _token_to_char_pos(
-        self, text: str, tokens: List[str], token_idx: int, end: bool = False
-    ) -> Optional[int]:
-        """Convert token index to character position in text."""
-        if token_idx < 0 or token_idx >= len(tokens):
-            return None
-
-        pos = 0
-        for i, token in enumerate(tokens):
-            # Find next occurrence of token
-            token_start = text.find(token, pos)
-            if token_start == -1:
-                return None
-
-            if i == token_idx:
-                if end:
-                    return token_start + len(token)
-                return token_start
-
-            pos = token_start + len(token)
-
-        return None
-
 
 def get_medical_recognizer() -> Optional[FastMedicalRecognizer]:
     """Get a medical recognizer instance if libraries are available."""

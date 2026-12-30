@@ -24,6 +24,8 @@ from typing import Dict, List, Optional, Tuple
 
 from presidio_analyzer import AnalysisExplanation, EntityRecognizer, RecognizerResult
 
+from hush_engine.nlp.nltagger_engine import one_at_a_time
+
 # ============================================================================
 # Lazy-loaded NER engines
 # ============================================================================
@@ -190,15 +192,17 @@ def _load_gliner():
     try:
         from gliner import GLiNER
 
+        from hush_engine.offline import local_model
+
         # Use the PII-specific model for best results
         try:
-            _gliner_model = GLiNER.from_pretrained("knowledgator/gliner-pii-large-v1.0")
+            _gliner_model = GLiNER.from_pretrained(local_model("knowledgator/gliner-pii-large-v1.0"), local_files_only=True)
             sys.stderr.write("[PersonRecognizer] Loaded GLiNER PII model\n")
             GLINER_AVAILABLE = True
         except Exception as e:
             # Fall back to base model
             try:
-                _gliner_model = GLiNER.from_pretrained("urchade/gliner_medium-v2.1")
+                _gliner_model = GLiNER.from_pretrained(local_model("urchade/gliner_medium-v2.1"), local_files_only=True)
                 sys.stderr.write("[PersonRecognizer] Loaded GLiNER base model\n")
                 GLINER_AVAILABLE = True
             except Exception:
@@ -218,9 +222,11 @@ def _load_flair():
         from flair.data import Sentence  # noqa: F401 — availability probe
         from flair.models import SequenceTagger
 
+        from hush_engine.offline import local_model
+
         # Use the fast NER model (good balance of speed and accuracy)
         try:
-            _flair_tagger = SequenceTagger.load("flair/ner-english-fast")
+            _flair_tagger = SequenceTagger.load(f"{local_model('flair/ner-english-fast')}/pytorch_model.bin")
             sys.stderr.write("[PersonRecognizer] Loaded Flair NER model\n")
             FLAIR_AVAILABLE = True
         except Exception as e:
@@ -263,10 +269,12 @@ def _load_transformers_ner():
     try:
         from transformers import pipeline
 
+        from hush_engine.offline import local_model
+
         # Use BERT-base NER - good balance of speed and accuracy
         _transformers_ner = pipeline(
             'ner',
-            model='dslim/bert-base-NER',
+            model=local_model('dslim/bert-base-NER'),
             aggregation_strategy='simple',
             device=-1  # CPU by default, change to 0 for GPU
         )
@@ -282,6 +290,7 @@ def _load_transformers_ner():
 # NER Backend Functions
 # ============================================================================
 
+@one_at_a_time
 def detect_with_nltagger(text: str) -> List[Tuple[str, int, int, float]]:
     """
     Detect PERSON entities using macOS NLTagger (v1.8.0).
@@ -299,7 +308,8 @@ def detect_with_nltagger(text: str) -> List[Tuple[str, int, int, float]]:
     import NaturalLanguage
 
     results = []
-    _nltagger_ner.setString_(text)
+    from hush_engine.nlp.nltagger_engine import utf16_safe
+    _nltagger_ner.setString_(utf16_safe(text))
 
     # Collect person name spans
     current_name = ""
@@ -1225,41 +1235,26 @@ class PersonRecognizer(EntityRecognizer):
         """Load all configured NER models."""
         self._preload_models()
 
-    def _preprocess_text(self, text: str) -> Tuple[str, Dict[int, int]]:
+    def _preprocess_text(self, text: str) -> Tuple[str, Optional[List[int]]]:
         """
-        Preprocess text to handle multi-line names and OCR artifacts.
-
-        Handles:
-        - Hyphenated line breaks: "MOHAM-\\nMED" → "MOHAMMED"
-        - Line breaks splitting names: "John\\nSmith" → "John Smith"
+        Join words split over two lines ("MOHAM-\\nMED") and write words in
+        capitals as "Mohammed", which the name models expect.
 
         Returns:
-            Tuple of (processed_text, position_map) where position_map maps
-            new positions to original positions for accurate span reporting.
+            (processed_text, positions). positions[i] is where character i of
+            the processed text stands in the original, None if nothing moved.
         """
-        # Join hyphenated words split across lines
-        # Pattern: word ending with hyphen followed by newline and continuation
-        processed = re.sub(r'(\w)-\s*\n\s*(\w)', r'\1\2', text)
+        parts, positions, at = [], [], 0
+        for m in re.finditer(r'(?<=\w)-\s*\n\s*(?=\w)', text):
+            parts.append(text[at:m.start()])
+            positions.extend(range(at, m.start()))
+            at = m.end()
+        parts.append(text[at:])
+        positions.extend(range(at, len(text)))
 
-        # Convert ALL CAPS words to Title Case for NER recognition.
-        # NER models (NLTagger, LightGBM) expect Title Case names — they
-        # don't recognize "SARAH MITCHELL" but do recognize "Sarah Mitchell".
-        # Only convert words that are 2+ chars and fully uppercase.
-        def _title_if_upper(m):
-            word = m.group(0)
-            if len(word) >= 2 and word.isupper() and word.isalpha():
-                return word.title()
-            return word
-        processed = re.sub(r'\b[A-Z]{2,}\b', _title_if_upper, processed)
-
-        # If no changes, return original with identity mapping
-        if processed == text:
-            return text, {}
-
-        # Build position mapping (simplified - works for most cases)
-        # For now, return processed text without detailed mapping
-        # This is acceptable as the positions will be approximately correct
-        return processed, {}
+        # Same length: [A-Z] has no letter whose lower case is longer
+        processed = re.sub(r'\b[A-Z]{2,}\b', lambda m: m.group().title(), "".join(parts))
+        return processed, positions if len(parts) > 1 else None
 
     def analyze(
         self,
@@ -1267,6 +1262,18 @@ class PersonRecognizer(EntityRecognizer):
         entities: List[str],
         nlp_artifacts=None,
     ) -> List[RecognizerResult]:
+        """Analyze text for PERSON entities. Positions are those in `text`."""
+        if "PERSON" not in entities:
+            return []
+        processed_text, positions = self._preprocess_text(text)
+        results = self._analyze_processed(processed_text)
+        if positions:
+            for r in results:
+                if r.end > r.start:
+                    r.start, r.end = positions[r.start], positions[min(r.end, len(positions)) - 1] + 1
+        return results
+
+    def _analyze_processed(self, processed_text: str) -> List[RecognizerResult]:
         """
         Analyze text for PERSON entities using smart cascade with ensemble scoring.
 
@@ -1275,19 +1282,11 @@ class PersonRecognizer(EntityRecognizer):
         precision (multiple engines agreeing) and recall (lower threshold works).
 
         Args:
-            text: Text to analyze
-            entities: List of entity types to detect
-            nlp_artifacts: Not used (we use our own NER engines)
+            processed_text: What _preprocess_text returned
 
         Returns:
-            List of RecognizerResult objects
+            List of RecognizerResult objects, with positions in processed_text
         """
-        if "PERSON" not in entities:
-            return []
-
-        # Preprocess text to handle hyphenated line breaks
-        processed_text, _ = self._preprocess_text(text)
-
         # Step 0: OpenAI Privacy Filter in "authoritative" mode short-circuits
         # the whole cascade. The model runs at most once per document; when
         # unavailable (not installed / load failed) we fall through to the
