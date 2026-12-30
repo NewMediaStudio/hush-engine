@@ -14,6 +14,7 @@ Documents that still show something private after redaction: 9.2% on generated, 
 
 - **Images and PDFs:** boxes cover every letter of a match. Lines that Apple's accurate mode skips are read again.
 - **PDFs:** scanning several pages at once could crash inside Apple's name finder. It now handles one text at a time.
+- **PDFs:** a redacted copy keeps the page size of the original. Pages came out four times too large.
 - **Photos:** `.heic` files open and save on a Mac without extra packages. Photos taken with the phone turned stay upright.
 - **Spreadsheets:** every cell of every sheet is scanned, and names in the first row count even if there are no headings.
 - **Names:** a name followed by 's is hidden ("Maria Garcia's email"). After a word split over two lines, names were covered a few letters too early.
