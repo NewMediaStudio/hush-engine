@@ -161,6 +161,10 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
     `cells` lists the rows (from 0) to clear, or is None for the whole column.
     `ref` names the place: "column:<sheet>:<column>" or "sheet:<sheet>".
     """
+    from .detection_config import get_config
+    settings = get_config()
+    # With a type switched off, its cells must survive: clear single cells, not columns
+    single_cells = not all(settings.get_enabled_entities().values())
     scan, detections = _Scanner(detector, locales), []
 
     def add(ref, label, hits: Iterable[Tuple[str, float]], **extra):
@@ -187,6 +191,7 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
             heading = _readable(first)
             body = [v for v, rows in places.items() if v and rows != [0]]
             named = next((kind for pattern, kind in _PRIVATE_HEADING if pattern.match(heading)), None)
+            named = named if named and settings.is_enabled(named) else None
             # A first row that is itself data: digits or "@" are what set it apart from a heading
             data_first = bool(re.search(r"[\d@]", first)) and bool(scan.check([first]))
             checked, hits = 0, {}
@@ -194,7 +199,7 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
             for i in range(0, len(to_check), _CHUNK):
                 hits.update(scan.check(to_check[i:i + _CHUNK], "" if data_first else heading))
                 checked = i + _CHUNK
-                if checked >= _ENOUGH and len(hits) >= _MOSTLY * checked:
+                if not single_cells and checked >= _ENOUGH and len(hits) >= _MOSTLY * checked:
                     break
             if data_first:
                 hits.update(scan.check([first]))
@@ -202,7 +207,7 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
                 hits = hits or {body[0]: (named, 0.9)}
             if not hits:
                 continue
-            whole = bool(named) or checked < len(to_check) or len(hits) >= _MOSTLY * len(body)
+            whole = bool(named) or checked < len(to_check) or (not single_cells and len(hits) >= _MOSTLY * len(body))
             cells = None if whole else sorted(r for v in hits for r in places[v])
             if whole and data_first:
                 cells = sorted(r for v, rows in places.items() if v for r in rows)

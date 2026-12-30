@@ -58,6 +58,10 @@ _LABELLED = re.compile(
     r"tenant|landlord|insured|claimant|employee|traveller|traveler|passenger|attn|attention|bill to|ship to|sold to|"
     r"nom(?: et pr[ée]nom)?|pr[ée]nom|nombre(?: completo)?|apellidos?|nachname|vorname|cognome|nome)"
     r"(?:\s*\([^)\n]{1,30}\))?[ ]*(?:[:\t|]|[ ]{3,})[ \t]*(?P<value>" + _NAME + r"(?:,[ ]" + _NAME + r")?)", re.IGNORECASE)
+# "Name Maria Lopez" without a colon, where a field can start
+_BARE_LABEL = re.compile(
+    r"(?:^|[,.;|\t]\s*)(?:(?:First|Last|Full|Legal|Patient|Client|Customer|Employee|Student|Contact)\s+)?[Nn]ame[ ]"
+    r"(?P<value>[A-ZÀ-ÖØ-Þ][\w'’\-]+(?:[ ]" + _CAP + r"){1,3})(?=\s*(?:$|[,.;|\n]))", re.MULTILINE)
 _OTHER_SCRIPT = re.compile(r"(?:姓名|氏名|名前|이름|성명|الاسم|الإسم|Имя|ФИО|Фамилия|नाम|שם|Όνομα)\s*[:：]\s*(?P<value>[^\n:：,;|]{2,40})")
 _COURT = re.compile(
     r"(?P<value>" + _NAME + r")(?=,?\s+(?:et al\.?,?\s+)?(?:Plaintiff|Defendant|Petitioner|Respondent|Appellant|Appellee|Applicant|Claimant)s?\b)")
@@ -73,6 +77,9 @@ def _names(text: str) -> Iterator[Match]:
         proper = re.match(_NAME + r"(?:,[ ]" + _NAME + r")?", text[a:b])
         if proper and not _NOT_NAMES.search(proper.group()):
             yield Match(a, a + proper.end(), "PERSON", 0.9, "labelled_name")
+    for m in _BARE_LABEL.finditer(text):
+        if not _NOT_NAMES.search(m["value"]):
+            yield Match(*m.span("value"), "PERSON", 0.85, "labelled_name")
     for m in _OTHER_SCRIPT.finditer(text):
         yield Match(m.start("value"), m.end("value"), "PERSON", 0.9, "labelled_name")
     for m in _COURT.finditer(text):

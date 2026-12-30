@@ -9169,6 +9169,14 @@ class PIIDetector:
             for m in find_structured(text) + find_names_and_addresses(text)
         )
 
+        # Types the user switched off go first, so they cannot absorb a match that is wanted
+        settings = get_config()
+        # and an address left visible on purpose is not hidden as a username instead
+        left_alone = [] if settings.is_enabled("EMAIL_ADDRESS") else [
+            (e.start, e.end) for e in entities if e.entity_type == "EMAIL_ADDRESS"]
+        entities = [e for e in entities if settings.is_enabled(e.entity_type)
+                    and not any(a <= e.start and e.end <= b for a, b in left_alone)]
+
         # Pass 5: Deduplicate overlapping entities (keep highest confidence)
         entities = self._deduplicate_entities(entities)
 
@@ -9236,7 +9244,8 @@ class PIIDetector:
         DEFAULT_THRESHOLD = 0.65  # Balanced default
         entities = [
             e for e in entities
-            if e.confidence >= ENTITY_THRESHOLDS.get(e.entity_type, DEFAULT_THRESHOLD)
+            if settings.is_enabled(e.entity_type) and e.confidence >= (
+                settings.user_threshold(e.entity_type) or ENTITY_THRESHOLDS.get(e.entity_type, DEFAULT_THRESHOLD))
         ]
 
         # Detection ran on normalized text. Report positions in the caller's text,

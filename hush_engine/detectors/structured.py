@@ -150,6 +150,38 @@ def _ids(text: str) -> Iterator[Match]:
             yield Match(m.start(1), m.end(1), "PASSPORT", 0.98, "machine_readable_line")
 
 
+# --- Formats that leave no doubt ------------------------------------------------------
+# The statistical filters drop a number when a nearby word suggests another type.
+# Side by side, "Phone (415) 555-0147, SSN 482-91-4821", each label cancelled the
+# other number and both stayed visible. These formats do not depend on context.
+
+_PLAIN = [
+    ("PHONE_NUMBER", "us_phone", re.compile(
+        r"(?<![\w.+-])(?:\+?1[ .-]?)?(?:\([2-9]\d{2}\) ?|[2-9]\d{2}(?P<gap>[-.]))[2-9]\d{2}(?(gap)(?P=gap)|[ .-])\d{4}(?![\w-]|\.\d)")),
+    ("PHONE_NUMBER", "international_phone", re.compile(
+        r"(?<![\w+])\+[1-9]\d{0,2}(?:[ .-]?\(\d{1,4}\))?(?:[ .-]?\d{2,5}){2,5}(?![\w-]|\.\d)")),
+    ("NATIONAL_ID", "us_ssn", re.compile(r"(?<![\w.-])(?!000|666)\d{3}(?P<gap>[- ])(?!00)\d{2}(?P=gap)(?!0000)\d{4}(?![\w-]|\.\d)")),
+]
+_SIN = re.compile(r"(?<![\w-])\d{3}([ -]?)\d{3}\1\d{3}(?![\w-])")
+_SIN_LABEL = re.compile(r"\bSIN\b|social insurance|assurance sociale|\bNAS\b", re.IGNORECASE)
+_IP = re.compile(r"(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w]|\.\d)")
+_IP_LABEL = re.compile(r"\bIP(?:v4)?(?:\s+addr(?:ess)?)?\s*[:=#]?\s*$", re.IGNORECASE)
+
+
+def _plain_formats(text: str) -> Iterator[Match]:
+    for entity_type, kind, pattern in _PLAIN:
+        for m in pattern.finditer(text):
+            digits = re.sub(r"\D", "", m.group())
+            if kind != "international_phone" or 8 <= len(digits) <= 15:
+                yield Match(m.start(), m.end(), entity_type, 0.9, kind)
+    for m in _SIN.finditer(text):
+        if _near(_SIN_LABEL, text, m.start(), 30):
+            yield Match(m.start(), m.end(), "NATIONAL_ID", 0.95, "canada_sin")
+    for m in _IP.finditer(text):
+        if _near(_IP_LABEL, text, m.start(), 20):
+            yield Match(m.start(), m.end(), "IP_ADDRESS", 0.95, "labelled_ip")
+
+
 # --- Sensitive details about a person ----------------------------------------------
 
 _SENSITIVE_LABELS = {
@@ -191,4 +223,4 @@ def _sensitive(text: str) -> Iterator[Match]:
 
 
 def find_structured(text: str) -> List[Match]:
-    return [m for finder in (_keys, _wallets, _ids, _sensitive) for m in finder(text) if m.end > m.start]
+    return [m for finder in (_keys, _wallets, _ids, _plain_formats, _sensitive) for m in finder(text) if m.end > m.start]

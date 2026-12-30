@@ -48,6 +48,22 @@ def _covered(inner, outer) -> bool:
 _EMAIL_GAP = re.compile(r"(?<=[\w])\. (?=[a-z0-9][\w.+\-]*@)|(?<=[\w])(?: @ ?|@ )(?=\w)|(?<=@)[\w\-]+(?:\.[\w\-]+)*\. (?=[a-z]{2,}\b)")
 
 
+# In a run of digit groups, "411l 111l" is a misread "4111 1111"
+_DIGIT_RUN = re.compile(r"(?<![A-Za-z0-9])[\dlI|O]{2,}(?:[ \-][\dlI|O]{2,})*(?![A-Za-z0-9])")
+_LOOKALIKES = str.maketrans("lI|O", "1110")
+
+
+def _fix_digits(text):
+    """Letters misread for digits, corrected without changing the length."""
+    def fix(m):
+        run = m.group()
+        groups = re.split(r"[ \-]", run)
+        # "Il 2024" is a word and a year: a group without any digit must be long
+        ok = sum(c.isdigit() for c in run) >= 3 and all(len(g) >= 3 or any(c.isdigit() for c in g) for g in groups)
+        return run.translate(_LOOKALIKES) if ok else run
+    return _DIGIT_RUN.sub(fix, text)
+
+
 def _close_gaps(text, boxes):
     """Take out spaces that recognition added inside an email address."""
     while True:
@@ -249,7 +265,7 @@ class VisionOCR:
             candidates = observation.topCandidates_(1)
             if not candidates:
                 continue
-            text = str(candidates[0].string())
+            text = _fix_digits(str(candidates[0].string()))
             box = observation.boundingBox()
             line = self.vision_to_pil_coords(
                 (box.origin.x, box.origin.y, box.size.width, box.size.height), height, width, padding=self.bbox_padding)

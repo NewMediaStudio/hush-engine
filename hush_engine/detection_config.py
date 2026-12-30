@@ -103,6 +103,21 @@ DEFAULT_THRESHOLDS = {
     "NATIONAL_ID": 0.45,   # Calibrated: lower for recall (was 44.6%)
     "NETWORK": 0.6,        # Higher threshold to reduce FPs (34 in benchmark)
     "VEHICLE": 0.5,        # VIN, license plates
+    # New entity types (v1.13.0)
+    "USERNAME": 0.5,
+    "SENSITIVE": 0.5,      # Labelled health, religion, orientation, immigration status and similar
+    "CRYPTO": 0.5,         # Wallet addresses
+    "JOB_TITLE": 0.5,      # Only with the optional Job Titles filter
+}
+
+# Types without a switch of their own follow the switch of the type they belong to
+SWITCH_FOR = {
+    "ADDRESS": "LOCATION",
+    "ORGANIZATION": "COMPANY",
+    "SSN": "NATIONAL_ID", "ITIN": "NATIONAL_ID", "PASSPORT": "NATIONAL_ID", "UK_NHS": "NATIONAL_ID",
+    "DRIVER_LICENSE": "NATIONAL_ID", "DRIVERS_LICENSE": "NATIONAL_ID",
+    "IBAN": "FINANCIAL", "IBAN_CODE": "FINANCIAL", "BANK_NUMBER": "FINANCIAL",
+    "VEHICLE_ID": "VEHICLE",
 }
 
 # Minimum threshold (don't go below this even with auto-adjustment)
@@ -177,7 +192,12 @@ class DetectionConfig:
         else:
             self.config_path = Path.home() / ".hush" / "detection_config.json"
 
-        self.config: Dict[str, Any] = {
+        self.config: Dict[str, Any] = self._defaults()
+        self._load_config()
+
+    @staticmethod
+    def _defaults() -> Dict[str, Any]:
+        return {
             "thresholds": DEFAULT_THRESHOLDS.copy(),
             "enabled_entities": {k: True for k in DEFAULT_THRESHOLDS.keys()},  # All enabled by default
             "enabled_integrations": DEFAULT_INTEGRATIONS.copy(),  # Detection library toggles
@@ -190,8 +210,6 @@ class DetectionConfig:
             "updated_at": datetime.now().isoformat(),
             "adjustment_history": []
         }
-
-        self._load_config()
 
     def _load_config(self):
         """Load config from file if it exists"""
@@ -269,6 +287,31 @@ class DetectionConfig:
         self.config["adjustment_history"] = self.config["adjustment_history"][-100:]
 
         self.save()
+
+    def _setting(self, name: str, entity_type: str, default):
+        settings = self.config.get(name, {})
+        for kind in (entity_type, SWITCH_FOR.get(entity_type)):
+            # A type's own setting wins over that of the type it belongs to
+            if kind in settings and settings[kind] != default(kind):
+                return settings[kind]
+        return None
+
+    def is_enabled(self, entity_type: str) -> bool:
+        """False if the user switched this type off."""
+        return self._setting("enabled_entities", entity_type, lambda kind: True) is None
+
+    def user_threshold(self, entity_type: str) -> Optional[float]:
+        """The threshold the user moved for this type, or None.
+
+        Untouched values never hide a match: detection has its own, finer
+        thresholds (ENTITY_THRESHOLDS in pii_detector.py).
+        """
+        return self._setting("thresholds", entity_type, DEFAULT_THRESHOLDS.get)
+
+    def wants(self, entity_type: str, confidence: float) -> bool:
+        """Apply the user's switch and threshold to one detection."""
+        threshold = self.user_threshold(entity_type)
+        return self.is_enabled(entity_type) and (threshold is None or confidence >= threshold)
 
     def get_all_thresholds(self) -> Dict[str, float]:
         """Get all thresholds"""
@@ -572,19 +615,15 @@ class DetectionConfig:
         return True
 
     def reset(self):
-        """Reset all thresholds to defaults"""
-        self.config = {
-            "thresholds": DEFAULT_THRESHOLDS.copy(),
-            "created_at": datetime.now().isoformat(),
-            "updated_at": datetime.now().isoformat(),
-            "adjustment_history": [{
-                "entity_type": "ALL",
-                "old_value": "custom",
-                "new_value": "defaults",
-                "reason": "Manual reset by user",
-                "timestamp": datetime.now().isoformat()
-            }]
-        }
+        """Put every setting back to its default"""
+        self.config = self._defaults()
+        self.config["adjustment_history"] = [{
+            "entity_type": "ALL",
+            "old_value": "custom",
+            "new_value": "defaults",
+            "reason": "Manual reset by user",
+            "timestamp": datetime.now().isoformat()
+        }]
         self.save()
 
     def is_modified(self) -> bool:
@@ -592,7 +631,7 @@ class DetectionConfig:
         for entity_type, default_val in DEFAULT_THRESHOLDS.items():
             if abs(self.config["thresholds"].get(entity_type, default_val) - default_val) > 0.01:
                 return True
-        return False
+        return not all(self.config["enabled_entities"].values())
 
     def get_stats(self) -> Dict[str, Any]:
         """Get config statistics"""

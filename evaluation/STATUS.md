@@ -35,6 +35,12 @@ False alarms rose from 14.0 to 14.9 per essay on kaggle.
 - `tests/test_boxes_cover_text.py` checks pixels in four fonts and a PDF: the old code fails 9 of 14, the new code none. The text scores above cannot show this kind of leak.
 - `spreadsheet.py`: every cell, every sheet, hidden ones too. The copy is a new workbook with values and formatting only. `.xls` is refused with a clear message.
 
+## Values side by side
+`python -m evaluation.pairs` puts every kind of labelled value beside every other (17 kinds, 4 separators). Filters that read nearby words cancelled each other: "Phone (415) 555-0147, SSN 482-91-4821" hid neither number. Before: 5.1% of values leaked, now none. `structured.py` treats unmistakable formats as exact matches.
+
+## Settings
+`DetectionConfig.wants()` applies the user's switches and moved thresholds, in text, images, PDFs and spreadsheets. An untouched threshold never hides a match. Types without a switch follow `SWITCH_FOR`. With Email off, the address is not hidden as a username, and spreadsheets clear single cells instead of columns.
+
 ## Optional filters in the app's Preferences
 | Filter | Verdict | Fully hidden before | Now |
 |---|---|---|---|
@@ -48,7 +54,6 @@ False alarms rose from 14.0 to 14.9 per essay on kaggle.
 ## Next
 1. Remaining names, mostly first names alone and repeated mentions.
 2. Settings and names below; national ID checks are repaired (`detectors/id_checks.py`).
-3. Settings: `enabled_entities` and `thresholds` are saved but never applied.
 6. Compliance presets as data. 7. Release gate in CI. 8. Training with grouped splits. 9. Compare outside models.
 
 ## Not in git on purpose

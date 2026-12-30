@@ -446,6 +446,13 @@ def supplement_ocr_with_pdf_text(ocr_detections: list, pdf_blocks: list,
     return list(ocr_detections) + supplementary
 
 
+def _wanted(detections: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Apply the user's switches to everything, faces and barcodes included."""
+    from ..detection_config import get_config
+    settings = get_config()
+    return [d for d in detections if settings.wants(d['entity_type'], d['confidence'])]
+
+
 def get_bbox_for_entity(
     entity_start: int,
     entity_end: int,
@@ -951,7 +958,7 @@ class FileRouter:
                 print(f"Spatial filtering error (continuing without): {e}", file=sys.stderr)
 
         return {
-            'detections': pii_detections,
+            'detections': _wanted(pii_detections),
             'all_text_blocks': all_text_blocks
         }
 
@@ -1272,7 +1279,7 @@ class FileRouter:
                 print(f"Spatial filtering error (continuing without): {e}", file=sys.stderr)
 
         return {
-            'detections': all_detections,
+            'detections': _wanted(all_detections),
             'all_text_blocks': all_text_blocks,
             'total_pages': total_pages,
             'failed_pages': failed_pages
