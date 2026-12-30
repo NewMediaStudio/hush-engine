@@ -55,7 +55,7 @@ What is left on test is names (90% fully hidden).
 | `--golden` | 99.7 (99.7 / 99.6) | 99.8 (100.0 / 99.6) | 99.8 (100.0 / 99.6) |
 | `--samples 1000 --datasets kaggle_golden_1000.json` | 93.2 (92.0 / 94.4) | 95.0 (97.0 / 93.2) | 95.2 (97.2 / 93.2) |
 
-Most wrong names on the essays are real names the answer key leaves out, or phrases such as "Design Thinking" and "Mind Mapping". The benchmark has no lower-case text, so it hardly shows what Letopis adds. Letopis made the essay run 41% slower.
+Wrong names counted on the essays rose from 47 to 91. The benchmark does not count two or more capitalised words as wrong, so phrases such as "Design Thinking" (flagged 11 times) come on top. That is the next thing to improve. The benchmark has no lower-case text, so it hardly shows what Letopis adds. Letopis made the essay run 41% slower.
 The PDF mode does not run: `tests/data/training/benchmark_template.html` is missing and was never in git.
 
 ## Training
