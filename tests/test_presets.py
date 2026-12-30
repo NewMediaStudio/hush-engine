@@ -39,7 +39,7 @@ def test_the_file_is_well_formed():
     ("us_court_5_2", "BANK_NUMBER", "000123456789", "", ("hide", "x6789")),
     ("us_court_5_2", "FINANCIAL", "12345", "", ("hide", None)),
     ("us_court_5_2", "DATE_TIME", "March 14, 1985", "born on ", ("hide", "1985")),
-    ("us_court_5_2", "DATE_TIME", "March 14, 2024", "filed on ", ("keep", None)),
+    ("us_court_5_2", "DATE_TIME", "March 14, 2024", "filed on ", ("review", None)),
     ("us_court_5_2", "PERSON", "Maria Lopez", "", ("review", "M. L.")),
     ("us_court_5_2", "PASSPORT", "X12345678", "", ("review", None)),
     ("gdpr", "SENSITIVE", "Catholic", "Religion: ", ("hide", None)),
@@ -104,3 +104,54 @@ def test_a_full_bar_wins_over_a_label():
 def test_request_interface(tmp_path):
     from hush_engine.rpc_server import ALLOWED_METHODS
     assert "getPresets" in ALLOWED_METHODS
+
+
+@pytest.fixture(scope="module")
+def under(router):
+    """What a preset would hide in one line of text."""
+    from hush_engine.detection_config import get_config
+
+    def run(preset_id, text):
+        preset = get_preset(preset_id)
+        with get_config().using_preset(preset):
+            found = router.detector.analyze_text(text)
+        decided = [(e, decide(preset, e.entity_type, e.text, subtype(e.entity_type, text[:e.start], e.text, text[e.end:]))) for e in found]
+        return [(e.start, e.end) for e, d in decided if d["action"] == "hide"]
+    return run
+
+
+@pytest.mark.parametrize("preset, text, value", [
+    ("pci_dss", "CVV: 123", "123"), ("pci_dss", "CVV2 123\n", "123"), ("pci_dss", "123 is the CVV", "123"),
+    ("pci_dss", "Security code: 4821", "4821"), ("pci_dss", "PIN: 4821", "4821"), ("pci_dss", "PIN 4821", "4821"),
+    ("pci_dss", "Track 2: ;4111111111111234=28041011234567890?", ";4111111111111234=28041011234567890?"),
+    ("pci_dss", "Amex 3782 822463 10005", "3782 822463 10005"),
+    ("hipaa_safe_harbor", "Medical Record Number: 4482913", "4482913"), ("hipaa_safe_harbor", "MRN: 44829", "44829"),
+    ("hipaa_safe_harbor", "MRN 482", "482"), ("hipaa_safe_harbor", "Certificate number: 88213-C", "88213-C"),
+    ("hipaa_safe_harbor", "Zip 03601", "03601"), ("hipaa_safe_harbor", "Admitted 03/14/2024, discharged March 17", "March 17"),
+    ("hipaa_safe_harbor", "Medicare ID 1EG4-TE5-MK73", "1EG4-TE5-MK73"), ("hipaa_safe_harbor", "Study ID: 0042-LX", "0042-LX"),
+    ("hipaa_safe_harbor", "Pacemaker serial number SN-88213405", "SN-88213405"), ("hipaa_safe_harbor", "Lives in Cook County", "Cook County"),
+    ("hipaa_safe_harbor", "She is ninety-three years old", "ninety-three years old"), ("hipaa_safe_harbor", "Age: 91", "91"),
+    ("hipaa_safe_harbor", "Subscriber ID W123456789", "W123456789"), ("hipaa_safe_harbor", "NPI 1234567893", "1234567893"),
+    ("us_court_5_2", "03/14/1985 (date of birth)", "03/14/1985"), ("us_court_5_2", "DOB\n03/14/1985", "03/14/1985"),
+    ("us_court_5_2", "Date of birth of the defendant, as shown in the attached record: 03/14/1985", "03/14/1985"),
+    ("us_court_5_2", "EIN 12-3456789", "12-3456789"), ("us_court_5_2", "Taxpayer ID: 98-7654321", "98-7654321"),
+    ("us_court_5_2", "Account No. 4471220098", "4471220098"), ("us_court_5_2", "Acct. ending 1234567", "1234567"),
+    ("canada_pipeda", "PHN 9876 543 210", "9876 543 210"), ("gdpr", "BRCA1 c.68_69delAG variant", "c.68_69delAG"),
+    ("california_ccpa", "Student ID 20441923", "20441923"),
+])
+def test_what_the_presets_promise_is_found(under, preset, text, value):
+    start = text.index(value)
+    covered = {i for a, b in under(preset, text) for i in range(a, b)}
+    assert set(range(start, start + len(value))) <= covered
+
+
+def test_only_the_birth_date_is_a_birth_date():
+    text = "Born March 14, 1985, hired May 6, 2024"
+    at = text.index("May")
+    assert subtype("DATE_TIME", text[:5], "March 14, 1985", text[19:]) == "birth_date"
+    assert subtype("DATE_TIME", text[:at], "May 6, 2024") is None
+
+
+def test_medical_words_stay_under_hipaa(under):
+    text = "Medical record 2024 asthma"
+    assert not any(a <= text.index("asthma") < b for a, b in under("hipaa_safe_harbor", text))

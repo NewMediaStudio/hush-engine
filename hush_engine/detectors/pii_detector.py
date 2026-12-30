@@ -25,6 +25,7 @@ from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
+from .name_evidence import implausible, known_names, lower_case_words, numbers_and_usernames
 from .names_addresses import find_names_and_addresses, tidy_person_spans
 from .structured import find_structured
 
@@ -9161,12 +9162,16 @@ class PIIDetector:
         entities = [e for e in entities if e.entity_type != "LOCATION" or not e.text.isascii()
                     or any(c.isdigit() or c.isupper() for c in e.text)]
 
+        # Drop guesses that the rest of the document speaks against
+        lower = lower_case_words(text)
+        entities = [e for e in entities if not implausible(e, text, lower)]
+
         # Pass 4.5: Exact formats and labelled values, which need no such filter
         entities.extend(
             PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end,
                       confidence=m.score, pattern_name=m.kind,
                       recognition_metadata={"recognizer_name": "StructuredDetector"})
-            for m in find_structured(text) + find_names_and_addresses(text)
+            for m in self._certain_matches(text, entities)
         )
 
         # Types the user switched off go first, so they cannot absorb a match that is wanted
@@ -9258,6 +9263,12 @@ class PIIDetector:
                     e.text = original_text[e.start:e.end]
 
         return entities
+
+    @staticmethod
+    def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
+        exact = find_structured(text) + find_names_and_addresses(text) + list(numbers_and_usernames(text))
+        people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
+        return exact + list(known_names(text, people))
 
     def _deduplicate_entities(self, entities: List[PIIEntity]) -> List[PIIEntity]:
         """Drop entities that lie inside another of the same type.

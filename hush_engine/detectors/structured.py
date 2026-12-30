@@ -182,6 +182,54 @@ def _plain_formats(text: str) -> Iterator[Match]:
             yield Match(m.start(), m.end(), "IP_ADDRESS", 0.95, "labelled_ip")
 
 
+# --- Numbers named by their label -----------------------------------------------------
+
+_LINK = r"(?:\s*(?:number|numbers|no\.?|num\.?|nr\.?|#|id|code)){0,2}\s*(?:\([^)\n]{1,20}\))?\s*(?:[:=#]|\bis\b|\bending(?: in)?\b)?\s*"
+_VALUE = r"(?P<value>(?=[A-Z0-9\-./]*\d)[A-Z0-9][A-Z0-9\-./]{1,40}[A-Z0-9](?:[ ]\d{2,6}(?!\w)){0,4})(?![\w])"
+_LABELLED_NUMBERS = [(entity_type, kind, re.compile(rf"(?<![\w])(?:{label}){_LINK}{_VALUE}", re.IGNORECASE)) for entity_type, kind, label in [
+    ("ID", "medical_record_number", r"MRN|medical record|patient id|patient (?=(?:number|no\b|#))|chart (?=(?:number|no\b|#))|encounter(?= (?:number|no\b|#|id))"),
+    ("ID", "health_plan_number", r"(?:health plan |plan )?(?:beneficiary|member|subscriber|policy ?holder)(?= ?(?:number|no\b|#|id|:))|medicare|medicaid|"
+                                 r"PHN|personal health|health (?:card|insurance)|group (?=(?:number|no\b|#))|policy (?=(?:number|no\b|#))"),
+    ("ID", "certificate_or_licence", r"certificate|(?:medical |professional |nursing |state )?licen[cs]e(?! plate)|DEA|NPI|registration (?=(?:number|no\b|#))"),
+    ("ID", "device", r"serial|device (?=(?:id|identifier|number|serial))|implant|IMEI|cookie id|advertising id"),
+    ("ID", "personal_number", r"(?:study|student|customer|client|employee|subject|participant)(?= ?(?:number|no\b|#|id\b))|badge (?=(?:number|no\b|#))"),
+    ("NATIONAL_ID", "taxpayer_number", r"EIN|TIN|ITIN|tax(?:payer)?(?: identification| id)?|employer identification"),
+    ("BANK_NUMBER", "account_number", r"(?:checking |savings |bank |brokerage |loan )?(?:account|acct\.?)|routing|sort code"),
+]]
+_CARD_CODE = re.compile(
+    r"\b(?:CVV2?|CVC2?|CSC|CAV2|security code|card (?:verification|security) (?:code|value|number)|card code|PIN(?: (?:code|number))?|passcode)"
+    r"\s*(?:\([^)\n]{1,20}\))?\s*(?:[:=#]|\bis\b)?\s*(?P<value>\d{3,8})(?!\d|[-/]\d)", re.IGNORECASE)
+_CARD_CODE_AFTER = re.compile(r"(?<![\d-])(?P<value>\d{3,4})(?=\s*(?:is|=|\()\s*(?:the |my |your )?(?:CVV2?|CVC2?|CSC|security code|PIN)\b)", re.IGNORECASE)
+_TRACK = re.compile(r";\d{12,19}=\d{4,}\??|%B\d{12,19}\^[^\^\n]{2,40}\^\d{4,}[^\n?]{0,60}\??")
+_ZIP = re.compile(r"\b(?:zip|postal)(?: ?code)?\s*[:=#]?\s*(?P<value>\d{5}(?:-\d{4})?|[A-Z]\d[A-Z] ?\d[A-Z]\d)(?!\w)", re.IGNORECASE)
+_MONTH = (r"(?:Jan(?:uary|\.)?|Feb(?:ruary|\.)?|Mar(?:ch|\.)|Apr(?:il|\.)?|May|June?|July?|Aug(?:ust|\.)?|Sep(?:t(?:ember|\.)?|\.)?|"
+          r"Oct(?:ober|\.)?|Nov(?:ember|\.)?|Dec(?:ember|\.)?)")
+_MONTH_DATE = re.compile(rf"(?<!\w)(?:{_MONTH} \d{{1,2}}(?:st|nd|rd|th)?(?:,? (?:19|20)\d\d)?|\d{{1,2}}(?:st|nd|rd|th)?(?: of)? {_MONTH}(?:,? (?:19|20)\d\d)?|"
+                         rf"{_MONTH},? (?:19|20)\d\d)(?![\w%]|[.,:]\d)")
+_OLD_AGE = re.compile(r"\b(?:ninety|(?:one|a) hundred)(?:[- ](?:and[- ])?\w+)?[- ]years?[- ]old\b", re.IGNORECASE)
+_COUNTY = re.compile(r"\b(?:[A-Z][a-z]+ ){1,2}(?:County|Parish)\b")
+_COMPANY = re.compile(r"(?<!\w)[A-Z][\w'’\-]*(?:(?:,? &|,| and)? [A-Z][\w'’\-]*){0,4},? (?:LLP|LLC|L\.L\.[CP]\.|PLLC|GmbH|Pty Ltd)(?!\w)")
+_VARIANT = re.compile(r"(?<!\w)(?:(?:BRCA[12]|[A-Z][A-Z0-9]{2,6}) )?(?:c\.[\d_+\-*]+(?:[ACGT]+>[ACGT]+|del\w*|dup\w*|ins\w*)|p\.\(?[A-Z][a-z]{2}\d+\w*\)?|rs\d{4,10})"
+                      r"(?: (?:variant|mutation))?(?!\w)")
+
+
+def _labelled_numbers(text: str) -> Iterator[Match]:
+    for entity_type, kind, pattern in _LABELLED_NUMBERS:
+        for m in pattern.finditer(text):
+            # Upper case or digits only: "certificate in 2019" and "license v2" are not numbers of a person
+            if m["value"] == m["value"].upper() and not re.fullmatch(r"(?:19|20)\d\d|\d{1,2}", m["value"]):
+                yield Match(m.start("value"), m.end("value"), entity_type, 0.9, kind)
+    for pattern, entity_type, kind in [
+        (_CARD_CODE, "CREDENTIAL", "security_code"), (_CARD_CODE_AFTER, "CREDENTIAL", "security_code"), (_ZIP, "LOCATION", "zip_code")]:
+        for m in pattern.finditer(text):
+            yield Match(m.start("value"), m.end("value"), entity_type, 0.95, kind)
+    for pattern, entity_type, kind in [
+        (_TRACK, "CREDENTIAL", "magnetic_stripe"), (_MONTH_DATE, "DATE_TIME", "month_and_day"), (_OLD_AGE, "AGE", "age_in_words"),
+        (_COUNTY, "LOCATION", "county"), (_COMPANY, "COMPANY", "company_with_suffix"), (_VARIANT, "SENSITIVE", "genetic_variant")]:
+        for m in pattern.finditer(text):
+            yield Match(m.start(), m.end(), entity_type, 0.9, kind)
+
+
 # --- Sensitive details about a person ----------------------------------------------
 
 _SENSITIVE_LABELS = {
@@ -223,4 +271,4 @@ def _sensitive(text: str) -> Iterator[Match]:
 
 
 def find_structured(text: str) -> List[Match]:
-    return [m for finder in (_keys, _wallets, _ids, _plain_formats, _sensitive) for m in finder(text) if m.end > m.start]
+    return [m for finder in (_keys, _wallets, _ids, _plain_formats, _labelled_numbers, _sensitive) for m in finder(text) if m.end > m.start]

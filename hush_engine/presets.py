@@ -24,6 +24,7 @@ from .detection_config import SWITCH_FOR
 _BIRTH = re.compile(r"birth|\bborn\b|\bd\.?o\.?b\b|naissance|geboren|nacimiento", re.IGNORECASE)
 _CODE = re.compile(r"\b(?:cvv2?|cvc2?|cid|csc|cav2?|security code|card code|pin)\b", re.IGNORECASE)
 _NEAR = 30
+_BIRTH_NEAR = 120
 
 
 @lru_cache(maxsize=1)
@@ -42,10 +43,18 @@ def get_preset(preset_id: str) -> Dict[str, Any]:
     raise ValueError(f"Unknown preset: {preset_id}")
 
 
-def subtype(entity_type: str, before: str, value: str = "") -> Optional[str]:
-    """What the words before a value say about it."""
+def _is_birth_date(before: str, value: str, after: str) -> bool:
+    if _BIRTH.search(value) or re.match(r"[\s\W]{0,3}(?:\w+ ){0,2}(?:date of birth|birth ?date|d\.?o\.?b\b)", after, re.IGNORECASE):
+        return True
+    labels = list(_BIRTH.finditer(before[-_BIRTH_NEAR:]))
+    # The label belongs to the first date after it
+    return bool(labels) and not re.search(r"(?<!\d)(?:19|20)\d\d(?!\d)|\d/\d+/\d|\n\s*\n", before[-_BIRTH_NEAR:][labels[-1].end():])
+
+
+def subtype(entity_type: str, before: str, value: str = "", after: str = "") -> Optional[str]:
+    """What the words around a value say about it."""
     near = before[-_NEAR:] + " " + value
-    if entity_type == "DATE_TIME" and _BIRTH.search(near):
+    if entity_type == "DATE_TIME" and _is_birth_date(before, value, after):
         return "birth_date"
     if entity_type == "MEDICAL" and len(re.sub(r"\D", "", value)) >= 4:
         return "record_number"

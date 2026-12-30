@@ -846,7 +846,8 @@ class FileRouter:
                 )
                 pii_detections.append({
                     'entity_type': entity.entity_type,
-                    'subtype': presets.subtype(entity.entity_type, merged_region.text[:entity.start], entity.text),
+                    'subtype': presets.subtype(entity.entity_type, merged_region.text[:entity.start], entity.text,
+                                                merged_region.text[entity.end:]),
                     'text': entity.text,
                     'confidence': entity.confidence,
                     'bbox': entity_bbox
@@ -1035,7 +1036,8 @@ class FileRouter:
                 )
                 page_detections.append({
                     'entity_type': entity.entity_type,
-                    'subtype': presets.subtype(entity.entity_type, merged_region.text[:entity.start], entity.text),
+                    'subtype': presets.subtype(entity.entity_type, merged_region.text[:entity.start], entity.text,
+                                                merged_region.text[entity.end:]),
                     'text': entity.text,
                     'confidence': entity.confidence,
                     'bbox': entity_bbox,

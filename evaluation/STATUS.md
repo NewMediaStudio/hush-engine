@@ -18,15 +18,17 @@ Branch `claude/project-thread-1xnve1`. Update this file with each push.
 ## After the detection changes so far
 | Documents with a leak | Before | Now |
 |---|---|---|
-| test (never tuned on) | 56.5% | 21.4% |
-| dev | 51.8% | 4% |
-| golden-synthetic | 33.8% | 8.9% |
-| kaggle (150 real essays) | 30.0% | 20.7% |
+| test (never tuned on) | 56.5% | 16.1% |
+| dev | 51.8% | 0.9% |
+| golden-synthetic | 33.8% | 0.8% |
+| kaggle (150 real essays) | 30.0% | 4.7% |
 
-False alarms rose from 14.0 to 14.9 per essay on kaggle.
+False alarms fell from 14.0 to 6.9 per essay on kaggle. Rules for names were written on other essays (`kaggle(..., seed=11)`, minus these 150).
+What is left on test is names (84% fully hidden). On kaggle it is student numbers inside a line.
 
 - `detectors/structured.py`: keys, IDs, wallets, labelled sensitive details. New types `SENSITIVE`, `CRYPTO`, `JOB_TITLE`.
 - `detectors/names_addresses.py`: trims name spans before filtering, finds labelled names, court parties, whole addresses.
+- `detectors/name_evidence.py`: known first and last names together, a name alone on its line, every other mention of a found name, labelled usernames. Drops guesses such as "Launch" and "start-up".
 - De-duplication keeps the longer span. It used to keep the more confident one and uncover the rest.
 
 ## Images, PDFs and spreadsheets
@@ -55,7 +57,6 @@ False alarms rose from 14.0 to 14.9 per essay on kaggle.
 | EDGAR Tools | remove | downloads public SEC filings; needs Python 3.11, the app has 3.10 | |
 
 ## Next
-1. Remaining names, mostly first names alone and repeated mentions.
 2. Settings and names below; national ID checks are repaired (`detectors/id_checks.py`).
 7. Release gate in CI. 8. Training with grouped splits. 9. Compare outside models.
 
