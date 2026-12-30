@@ -1,0 +1,11 @@
+[
+  {"text": "Phone (415) 555-0147, SSN 482-91-4821", "private": ["(415) 555-0147", "482-91-4821"], "was": "two labelled numbers side by side cancelled each other"},
+  {"text": "Maria Garcia's email is on file.", "private": ["Maria Garcia"], "was": "a name followed by 's, #7"},
+  {"text": "We received Robert Smith\u2019s application.", "private": ["Robert Smith"], "was": "the same with a curly apostrophe, #7"},
+  {"text": "The depart-\nment met on the infor-\nmation plan and the trans-\nfer. Thanks to Mr. Quillfeather for it.", "private": ["Quillfeather"], "was": "a name after a word split over two lines, #8"},
+  {"text": "Please  call\u00a0 Maria\u200b Lopez  at  (415) 555-0147  today", "private": ["Lopez", "(415) 555-0147"], "was": "positions moved after invisible characters and double spaces"},
+  {"text": "PATIENT: MARIA LOPEZ\nDEAR MARIA LOPEZ, your visit is booked.", "private": ["MARIA LOPEZ"], "was": "names in capitals"},
+  {"text": "\ud83d\ude00\ud83d\ude00 Hello, this is Linda Chen from the office.", "private": ["Linda Chen"], "was": "an emoji moved every later position"},
+  {"text": "She lives at 482 Oak Hill Avenue, Suite 12\nDenver, CO 80271 with her son.", "private": ["482 Oak Hill Avenue", "Denver, CO 80271"], "was": "an address over two lines"},
+  {"text": "key: sk-proj-Ab3dEf6hIj9kLmN0pQr5tUv8xYz1", "private": ["sk-proj-Ab3dEf6hIj9kLmN0pQr5tUv8xYz1"], "was": "only the start of a key was hidden"}
+]
