@@ -46,6 +46,12 @@ What is left on test is names (90% fully hidden). On kaggle it is student number
 `tests/test_robustness.py` also scans in four threads. Apple's name finder shared one text between threads: a segmentation fault without the lock in `nlp/nltagger_engine.py`.
 `data/popular_names/world_names.json` comes from `tools/world_names.py`. It leaves out US and UK names, because golden-synthetic was made with those.
 
+## Training
+`tools/train_lgbm_ner.py` split single words at random after making noisy copies, and chose the threshold on the data it then reported. Now a name, with all its copies, stays on one side of a 70/10/10/10 split (train, early stopping, threshold, test). The metadata records options, seed, commit, input file hashes and results, and the engine uses the saved threshold.
+The 0.99 it reports on its own generated sentences says little: they come from the same templates. Decide with `python -m evaluation --models DIR --compare ...`.
+A new name model (`--entity-type PERSON --samples 6000`) was tried and **not adopted**: false alarms fell from 6.9 to 5.5 per essay, but leaks on golden-synthetic rose from 0.5% to 1.4%.
+Open question: nobody recorded what the current name model (28 March 2026) was trained on. A Kaggle training file from two days earlier exists, so its kaggle scores may flatter it. Without any LightGBM model kaggle is 5.3%, against 4.7%.
+
 ## Settings
 `DetectionConfig.wants()` applies the user's switches and moved thresholds, in text, images, PDFs and spreadsheets. An untouched threshold never hides a match. Types without a switch follow `SWITCH_FOR`. With Email off, the address is not hidden as a username, and spreadsheets clear single cells instead of columns.
 
@@ -63,8 +69,8 @@ What is left on test is names (90% fully hidden). On kaggle it is student number
 | EDGAR Tools | remove | downloads public SEC filings; needs Python 3.11, the app has 3.10 | |
 
 ## Next
-1. Training with grouped splits. The trained models help little: without LightGBM, dev leaks were 3.9% against 0.9%, and test showed no clear change.
-2. Compare outside models. 3. Lower-case text: most names in it are missed (`--split dev --stress lower-case`).
+1. Compare outside models.
+2. Lower-case text: most names in it are missed (`--split dev --stress lower-case`).
 
 ## Not in git on purpose
 Kaggle data (get it from Kaggle), saved score files (regenerate with `--save`).

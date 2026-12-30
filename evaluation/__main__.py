@@ -33,6 +33,7 @@ def main():
     ap.add_argument("--misses", type=int, default=0, help="print this many missed values (dev only)")
     ap.add_argument("--without", action="append", default=[], choices=sorted(COMPONENTS), help="run as if this were not installed")
     ap.add_argument("--no-nltagger", action="append_const", dest="without", const="nltagger", help="same as --without nltagger")
+    ap.add_argument("--models", type=Path, help="folder with a newly trained name model, to compare with the one in use")
     ap.add_argument("--stress", choices=sorted(STRESS), help="change how every document is written")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
@@ -51,7 +52,7 @@ def main():
         docs = synthetic(args.split, args.per_template)
     if args.stress:
         docs = [stressed(d, args.stress) for d in docs]
-    scores, speed = evaluate(docs, args.workers, args.verbose, args.without)
+    scores, speed = evaluate(docs, args.workers, args.verbose, args.without, args.models)
 
     print(f"\n{args.split}, engine {VERSION}{''.join(f', no {c}' for c in args.without)}{f', {args.stress}' if args.stress else ''}: {len(docs)} documents, fingerprint {fingerprint(docs)}, "
           f"median {speed['median_ms']:.0f} ms, p95 {speed['p95_ms']:.0f} ms")

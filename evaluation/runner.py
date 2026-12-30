@@ -16,7 +16,7 @@ _detector = None
 COMPONENTS = {"nltagger": "NaturalLanguage", "lightgbm": "lightgbm"}
 
 
-def _start(verbose, without):
+def _start(verbose, without, models):
     global _detector
     for component in without:
         sys.modules[COMPONENTS[component]] = None
@@ -24,6 +24,9 @@ def _start(verbose, without):
     if not verbose:
         sys.stderr = open(os.devnull, "w")
         sys.stdout = open(os.devnull, "w")
+    if models:
+        from hush_engine.detectors import lgbm_ner
+        lgbm_ner.DEFAULT_MODEL_DIR = models
     from hush_engine.detectors import PIIDetector
     _detector = PIIDetector()
     _detector.analyze_text("warm up")
@@ -36,13 +39,13 @@ def _run(doc):
     return score_document(doc, [(e.start, e.end, e.entity_type) for e in found]), took
 
 
-def evaluate(docs, workers=6, verbose=False, without=()):
+def evaluate(docs, workers=6, verbose=False, without=(), models=None):
     real_home = os.environ.get("HOME")
     with tempfile.TemporaryDirectory(prefix="hush-eval-") as home:
         os.environ["HOME"] = home
         try:
             # Unlike multiprocessing.Pool, this raises if a worker cannot start
-            with ProcessPoolExecutor(workers, mp.get_context("spawn"), _start, (verbose, tuple(without))) as pool:
+            with ProcessPoolExecutor(workers, mp.get_context("spawn"), _start, (verbose, tuple(without), models)) as pool:
                 results = list(pool.map(_run, docs, chunksize=4))
         finally:
             if real_home is not None:
