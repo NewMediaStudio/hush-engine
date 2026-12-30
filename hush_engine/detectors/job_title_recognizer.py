@@ -17,6 +17,9 @@ _WORD = re.compile(r"\w+(?:['’\-/]\w+)*")
 _LABEL = re.compile(
     r"\b(?:job\s+title|title|position|occupation|profession|role|employed\s+as|works?\s+as|worked\s+(?:here\s+)?as)"
     r"\s*[:\-]?\s*(?:an?\s+|the\s+)?$", re.IGNORECASE)
+_FIELD = re.compile(
+    r"\b(?:job\s+title|position(?:\s+held)?|occupation|profession)[ \t]*:[ \t]*([A-Za-z][A-Za-z ,&/\-]{2,50}?)(?=[ \t]*(?:$|[\t|;.]| {3}))",
+    re.IGNORECASE | re.MULTILINE)
 _LONGEST = 7
 
 
@@ -65,4 +68,8 @@ class JobTitleRecognizer(EntityRecognizer):
                     i += n - 1
                     break
             i += 1
+        # A field that asks for the job names one, listed or not
+        for m in _FIELD.finditer(text):
+            results.append(RecognizerResult(
+                "JOB_TITLE", m.start(1), m.end(1), 0.85, recognition_metadata={"recognizer_name": self.name}))
         return results

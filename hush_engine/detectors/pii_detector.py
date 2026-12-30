@@ -16,7 +16,7 @@ except ImportError:
 
 import re
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, List, Optional, Set
 
 import pandas as pd
@@ -24,6 +24,9 @@ from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
 from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
+
+from .names_addresses import find_names_and_addresses, tidy_person_spans
+from .structured import find_structured
 
 # Phone number validation using Google's libphonenumber
 try:
@@ -9224,8 +9227,26 @@ class PIIDetector:
         # Pass 3: Resolve NHS/phone conflicts
         entities = self._resolve_nhs_phone_conflicts(entities, text)
 
+        # Pass 3.5: Cut name detections down to the name before judging them
+        tidied = []
+        for e in entities:
+            if e.entity_type != "PERSON":
+                tidied.append(e)
+                continue
+            tidied.extend(replace(e, text=text[a:b], start=a, end=b)
+                          for a, b in tidy_person_spans(text, e.start, e.end))
+        entities = tidied
+
         # Pass 4: Filter out common false positives
         entities = self._filter_false_positives(entities, text)
+
+        # Pass 4.5: Exact formats and labelled values, which need no such filter
+        entities.extend(
+            PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end,
+                      confidence=m.score, pattern_name=m.kind,
+                      recognition_metadata={"recognizer_name": "StructuredDetector"})
+            for m in find_structured(text) + find_names_and_addresses(text)
+        )
 
         # Pass 5: Deduplicate overlapping entities (keep highest confidence)
         entities = self._deduplicate_entities(entities)
@@ -9309,30 +9330,20 @@ class PIIDetector:
         return entities
 
     def _deduplicate_entities(self, entities: List[PIIEntity]) -> List[PIIEntity]:
-        """Remove duplicate entities, keeping the one with highest confidence."""
-        if not entities:
-            return entities
+        """Drop entities that lie inside another of the same type.
 
-        # Sort by start position, then by confidence (descending)
-        sorted_entities = sorted(entities, key=lambda e: (e.start, -e.confidence))
-
-        deduplicated = []
-        for entity in sorted_entities:
-            # Check if this entity overlaps with any already added
-            is_duplicate = False
-            for existing in deduplicated:
-                # Check for significant overlap (same or nearly same span)
-                if (entity.start >= existing.start and entity.end <= existing.end) or \
-                   (existing.start >= entity.start and existing.end <= entity.end) or \
-                   (abs(entity.start - existing.start) < 3 and abs(entity.end - existing.end) < 3):
-                    # Same span and same type - skip duplicate
-                    if entity.entity_type == existing.entity_type:
-                        is_duplicate = True
-                        break
-            if not is_duplicate:
-                deduplicated.append(entity)
-
-        return deduplicated
+        The longer one stays, with the higher confidence of the two, so that
+        removing a duplicate never uncovers text.
+        """
+        kept: List[PIIEntity] = []
+        for entity in sorted(entities, key=lambda e: (e.start, -e.end, -e.confidence)):
+            outer = next((k for k in kept if k.entity_type == entity.entity_type
+                          and k.start <= entity.start and entity.end <= k.end), None)
+            if outer is None:
+                kept.append(entity)
+            else:
+                outer.confidence = max(outer.confidence, entity.confidence)
+        return kept
 
     def _validate_entities(
         self,

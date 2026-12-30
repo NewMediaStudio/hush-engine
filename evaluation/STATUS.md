@@ -15,12 +15,34 @@ Branch `claude/project-thread-1xnve1`. Update this file with each push.
 | Documents with a leak | 51.8% | 56.5% |
 | Values fully hidden | 79.3% | 79.7% |
 
+## After the detection changes so far
+| Documents with a leak | Before | Now |
+|---|---|---|
+| test (never tuned on) | 56.5% | 21.4% |
+| dev | 51.8% | 4% |
+| golden-synthetic | 33.8% | 8.9% |
+| kaggle (150 real essays) | 30.0% | 20.7% |
+
+False alarms rose from 14.0 to 14.9 per essay on kaggle.
+
+- `detectors/structured.py`: keys, IDs, wallets, labelled sensitive details. New types `SENSITIVE`, `CRYPTO`, `JOB_TITLE`.
+- `detectors/names_addresses.py`: trims name spans before filtering, finds labelled names, court parties, whole addresses.
+- De-duplication keeps the longer span. It used to keep the more confident one and uncover the rest.
+
+## Optional filters in the app's Preferences
+| Filter | Verdict | Fully hidden before | Now |
+|---|---|---|---|
+| Medical NER | works now | 66% of conditions | 98% |
+| Drug NER | works now | 72% of drug names | 100% |
+| Job Titles | works now, new type `JOB_TITLE` | 15% of titles | 94% |
+| eyecite | remove | finds published court citations; the engine already hides the party names | |
+| SciSpaCy | remove | the package has no model in it, needs older numpy/spaCy, and genes and proteins are not private | |
+| EDGAR Tools | remove | downloads public SEC filings; needs Python 3.11, the app has 3.10 | |
+
 ## Next
-1. False alarms from everyday words in the medical lists.
+1. Remaining names, mostly first names alone and repeated mentions.
 2. Spreadsheets: scan every cell and sheet (today a sample of rows, one sheet).
 3. Settings: `enabled_entities` and `thresholds` are saved but never applied.
-4. Developer keys in full; MRZ, OHIP, RAMQ, US A-Number, PAN, CURP, Ethereum, recovery phrases; labelled sensitive categories.
-5. Addresses (US city and postcode lines) and names.
 6. Compliance presets as data. 7. Release gate in CI. 8. Training with grouped splits. 9. Compare outside models.
 
 ## Not in git on purpose

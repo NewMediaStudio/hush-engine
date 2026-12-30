@@ -1,0 +1,169 @@
+"""Private values with a shape or label that leaves little doubt.
+
+These are found by exact format, check digit or label, so they skip the
+heuristic false-alarm filters that the statistical detections need.
+"""
+
+import re
+from typing import Iterator, List, NamedTuple
+
+
+class Match(NamedTuple):
+    start: int
+    end: int
+    entity_type: str
+    score: float
+    kind: str
+
+
+# --- Developer and AI keys: the whole key, not only its prefix ----------------
+
+_KEYS = [
+    ("openai_or_similar_key", r"sk-(?:proj-|svcacct-|admin-|ant-[a-z0-9]+-|or-v\d-)?[A-Za-z0-9_\-]{20,}"),
+    ("stripe_key", r"(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+/=]{20,}"),
+    ("github_token", r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}"),
+    ("gitlab_token", r"gl(?:pat|ptt|rt|dt|cbt|soat|agent)-[A-Za-z0-9_\-.]{20,}"),
+    ("slack_token", r"xox[abeoprs]-[A-Za-z0-9\-]{20,}|xapp-\d-[A-Za-z0-9\-]{20,}"),
+    ("slack_webhook", r"https://hooks\.slack\.com/services/[A-Za-z0-9/]{20,}"),
+    ("sendgrid_key", r"SG\.[A-Za-z0-9_\-]{16,}\.[A-Za-z0-9_\-]{30,}"),
+    ("hugging_face_token", r"hf_[A-Za-z0-9]{30,}"),
+    ("aws_key_id", r"(?:AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16}"),
+    ("google_key", r"AIza[A-Za-z0-9_\-]{35}|ya29\.[A-Za-z0-9_\-]{30,}|GOCSPX-[A-Za-z0-9_\-]{20,}"),
+    ("package_token", r"npm_[A-Za-z0-9]{36}|pypi-[A-Za-z0-9_\-]{50,}|dckr_pat_[A-Za-z0-9_\-]{20,}"),
+    ("ai_service_key", r"(?:gsk|xai|r8|pplx|nvapi|tgp_v1|AQ\.|fw|csk)[_\-][A-Za-z0-9_\-]{30,}"),
+    ("other_service_key", r"(?:dop_v1|shpat|shpss|shpca|shppa|lin_api|ntn|secret|figd|phc|phx|sntrys|dapi|rnd|key|sbp|EAAC)[_\-][A-Za-z0-9_\-]{30,}"),
+    ("json_web_token", r"eyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}"),
+    ("private_key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]+?(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|\Z)"),
+]
+_KEY_RE = re.compile("|".join(f"(?P<{name}>(?<![A-Za-z0-9])(?:{p}))" for name, p in _KEYS))
+_URL_PASSWORD = re.compile(r"\b[a-z][a-z0-9+.\-]{2,20}://([^\s:/@]*:[^\s/@]{3,})@[\w.\-]+")
+
+
+def _keys(text: str) -> Iterator[Match]:
+    for m in _KEY_RE.finditer(text):
+        # A hyphenated phrase such as "sk-learn-..." has no digits
+        if m.lastgroup == "private_key" or any(c.isdigit() for c in m.group()) or len(set(m.group())) > 20:
+            yield Match(m.start(), m.end(), "CREDENTIAL", 0.99, m.lastgroup)
+    for m in _URL_PASSWORD.finditer(text):
+        yield Match(m.start(1), m.end(1), "CREDENTIAL", 0.99, "password_in_address")
+
+
+# --- Crypto wallets ------------------------------------------------------------
+
+_ETHEREUM = re.compile(r"\b0x[0-9a-fA-F]{40}\b")
+_PHRASE_LABEL = re.compile(
+    r"\b(?:(?:secret|wallet|backup)\s+)?(?:recovery|seed|mnemonic|backup|secret\s+recovery)\s*(?:phrase|words?|seed)?"
+    r"\s*(?:\((?:\d+\s+words?)\))?\s*[:=\-]\s*", re.IGNORECASE)
+_PHRASE = re.compile(r"(?:\d{1,2}[.)]?\s*)?[a-z]{3,8}(?:[\s,]+(?:\d{1,2}[.)]?\s*)?[a-z]{3,8}){11,23}(?![a-z])")
+_PROSE = {"the", "and", "for", "are", "was", "were", "with", "that", "this", "you", "your", "from", "have", "has",
+          "not", "but", "our", "they", "them", "his", "her", "she", "who", "been", "did", "had", "its", "their"}
+
+
+def _wallets(text: str) -> Iterator[Match]:
+    for m in _ETHEREUM.finditer(text):
+        yield Match(m.start(), m.end(), "CRYPTO", 0.99, "ethereum_wallet")
+    for label in _PHRASE_LABEL.finditer(text):
+        m = _PHRASE.match(text, label.end())
+        if m:
+            yield Match(m.start(), m.end(), "CREDENTIAL", 0.99, "wallet_recovery_phrase")
+    # Without a label: a line that is nothing but 12 or 24 short words, none of them everyday glue
+    for m in re.finditer(r"^[ \t]*([a-z]{3,8}(?: [a-z]{3,8}){11}(?:(?: [a-z]{3,8}){12})?)[ \t]*$", text, re.MULTILINE):
+        if not _PROSE & set(m[1].split()):
+            yield Match(m.start(1), m.end(1), "CREDENTIAL", 0.9, "wallet_recovery_phrase")
+
+
+# --- Government IDs --------------------------------------------------------------
+
+_OHIP = re.compile(r"(?<![\w-])(\d{4}[ -]?\d{3}[ -]?\d{3})(?:[ -]?([A-Z]{2}))?(?![\w-])")
+_OHIP_LABEL = re.compile(r"health\s*(?:card|insurance|number|no\b|#)|\bOHIP\b|\bHCN\b", re.IGNORECASE)
+_RAMQ = re.compile(r"(?<!\w)[A-Z]{4}[ -]?(\d\d)(\d\d)[ -]?(\d\d)\d\d(?!\w)")
+_A_NUMBER = re.compile(r"(?<![\w-])A(?:[ -]?\d{3}[ -]?\d{3}[ -]?\d{3}|[ -]?\d{8,9})(?![\w-])")
+_A_LABEL = re.compile(r"alien|uscis|a[- ]?(?:number|no\.?|#)|registration", re.IGNORECASE)
+_PAN = re.compile(r"(?<!\w)[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z](?!\w)")
+_CURP = re.compile(r"(?<!\w)[A-Z][AEIOUX][A-Z]{2}\d{6}[HMX][A-Z]{2}[B-DF-HJ-NP-TV-Z]{3}[A-Z0-9]\d(?!\w)")
+_MRZ_LINE = re.compile(r"^[ \t]*([A-Z0-9<«‹]{28,46})[ \t]*$", re.MULTILINE)
+
+
+def _luhn(digits: str) -> bool:
+    total = 0
+    for i, c in enumerate(reversed(digits)):
+        n = int(c) * (2 if i % 2 else 1)
+        total += n - 9 if n > 9 else n
+    return total % 10 == 0
+
+
+def _near(label: "re.Pattern", text: str, start: int, reach: int = 40) -> bool:
+    return bool(label.search(text, max(0, start - reach), start))
+
+
+def _ids(text: str) -> Iterator[Match]:
+    for m in _OHIP.finditer(text):
+        labelled = _near(_OHIP_LABEL, text, m.start())
+        # OCR can misread a digit, so a label is enough without the check digit
+        if labelled or (m[2] and _luhn(re.sub(r"\D", "", m[1]))):
+            yield Match(m.start(), m.end(), "NATIONAL_ID", 0.95, "ontario_health_card")
+    for m in _RAMQ.finditer(text):
+        month, day = int(m[2]), int(m[3])
+        if month % 50 in range(1, 13) and month < 63 and 1 <= day <= 31 or _near(re.compile("RAMQ|assurance maladie", re.I), text, m.start()):
+            yield Match(m.start(), m.end(), "NATIONAL_ID", 0.95, "quebec_health_card")
+    for m in _A_NUMBER.finditer(text):
+        if len(re.sub(r"\D", "", m.group())) == 9 or _near(_A_LABEL, text, m.start()):
+            yield Match(m.start(), m.end(), "NATIONAL_ID", 0.9, "us_alien_number")
+    for m in _PAN.finditer(text):
+        yield Match(m.start(), m.end(), "NATIONAL_ID", 0.9, "india_pan")
+    for m in _CURP.finditer(text):
+        yield Match(m.start(), m.end(), "NATIONAL_ID", 0.95, "mexico_curp")
+
+    # Passport and ID card machine-readable lines
+    lines = list(_MRZ_LINE.finditer(text))
+    marked = [i for i, m in enumerate(lines) if re.search(r"[<«‹]{2}", m[1])]
+    for i, m in enumerate(lines):
+        # A full second line can have no "<<", so take a line next to a marked one as well
+        close = any(j != i and abs(j - i) == 1 and "\n" not in text[min(m.end(), lines[j].end()):max(m.start(), lines[j].start())].strip("\n")
+                    for j in marked)
+        if i in marked or (close and any(c.isdigit() for c in m[1])):
+            yield Match(m.start(1), m.end(1), "PASSPORT", 0.98, "machine_readable_line")
+
+
+# --- Sensitive details about a person ----------------------------------------------
+
+_SENSITIVE_LABELS = {
+    "religion": r"relig(?:ion|ious (?:affiliation|belief|preference)s?)|faith|denomination",
+    "ethnicity": r"ethnic(?:ity| (?:origin|background|group))|race(?:\s*(?:/|and|&)\s*ethnicity)?|racial (?:origin|background)|tribal affiliation|indigenous (?:status|identity)|caste",
+    "immigration": r"(?:immigration|citizenship|residency|visa|refugee|asylum)(?: status| category| type| class)?|nationality|country of citizenship",
+    "sexuality": r"sexual (?:orientation|preference|history)|gender identity|transgender status",
+    "politics": r"political (?:affiliation|party|opinions?|beliefs?|views?)|party (?:affiliation|registration)",
+    "union": r"(?:trade |labou?r )?union(?: (?:membership|member|affiliation|local|status))?",
+    "health": r"pregnan(?:cy|t)(?: status)?|disabilit(?:y|ies)(?: status)?|diagnos[ie]s|medical (?:conditions?|history)|mental health(?: (?:history|status))?|HIV(?: status)?|allergies|substance (?:use|abuse)(?: history)?",
+    "criminal": r"criminal (?:record|history|convictions?)|(?:prior )?(?:convictions?|arrests?|offen[cs]es?)(?: history)?|charges|parole status|probation status",
+    "genetic": r"genetic (?:test(?:s|ing)?|markers?|data|condition)(?: results?)?|genotype|carrier status|DNA (?:profile|results?)",
+}
+_SENSITIVE = re.compile(
+    r"(?:^|[|;•\t]|[ ]{2,}|(?<=[.!?]) )[ \t]*(?:" + "|".join(f"(?P<{k}>{v})" for k, v in _SENSITIVE_LABELS.items())
+    + r")\s?(?:\([^)\n]{1,30}\))?[ \t]*(?:[:=\t|]|[ ]{2,}|–|—)[ \t]*(?P<value>[^\n\t|;]{2,90}?)(?=\s*$|[\t|;]|[ ]{3,}|\.\s)",
+    re.IGNORECASE | re.MULTILINE)
+_EMPTY = re.compile(r"^(?:n/?a|none|nil|unknown|not (?:applicable|stated|provided|recorded|specified|disclosed)|prefer not to (?:say|answer)|"
+                    r"on file|see (?:below|attached|above).*|[\W_]+|yes ?/ ?no.*|select.*|please .*)$", re.IGNORECASE)
+
+_GROUPS = (r"(?:roman catholic|catholic|protestant|christian|muslim|jewish|hindu|sikh|buddhist|atheist|jehovah'?s witness|mormon|"
+           r"gay|lesbian|bisexual|pansexual|asexual|queer|transgender|trans(?: man| woman)?|non-?binary|"
+           r"(?:an? )?(?:undocumented|illegal) immigrant|undocumented|(?:an? )?(?:asylum seeker|refugee)|"
+           r"(?:\w+ (?:weeks|months) )?pregnant|HIV[- ]positive)")
+_ABOUT_SOMEONE = re.compile(
+    r"\b(?:I am|I'm|he is|he's|she is|she's|they are|identif(?:y|ies) as|came out as|is an?|patient is|client is|applicant is|employee is)\s+"
+    r"(?P<value>(?:an? |\d{1,2} weeks |currently |openly )*" + _GROUPS + r")\b", re.IGNORECASE)
+_CONVICTED = re.compile(r"\b(?P<value>(?:convicted of|pleaded guilty to|pled guilty to|charged with|arrested for)\s+[a-z][a-z \-]{3,50}?)(?= in\b| on\b| and\b|[.,;\n]|$)", re.IGNORECASE)
+
+
+def _sensitive(text: str) -> Iterator[Match]:
+    for m in _SENSITIVE.finditer(text):
+        if not _EMPTY.match(m["value"].strip()):
+            yield Match(m.start("value"), m.end("value"), "SENSITIVE", 0.9, next(k for k in _SENSITIVE_LABELS if m[k]))
+    for m in _ABOUT_SOMEONE.finditer(text):
+        yield Match(m.start("value"), m.end("value"), "SENSITIVE", 0.8, "about_a_person")
+    for m in _CONVICTED.finditer(text):
+        yield Match(m.start("value"), m.end("value"), "SENSITIVE", 0.8, "criminal")
+
+
+def find_structured(text: str) -> List[Match]:
+    return [m for finder in (_keys, _wallets, _ids, _sensitive) for m in finder(text) if m.end > m.start]

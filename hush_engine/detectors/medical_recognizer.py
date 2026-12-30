@@ -54,7 +54,23 @@ def _load_drug_ner():
 _WORD = re.compile(r"\w+(?:['’\-]\w+)*")
 
 # In the libraries' lists, but seldom about someone's health
-_EVERYDAY_WORDS = frozenset()
+_EVERYDAY_WORDS = frozenset({
+    "shock", "strain", "choking", "drowning", "injury", "injuries", "calculus", "squint", "burns",
+    "combined", "sits", "indicators", "caps", "ids", "hand sanitizer", "water", "oxygen", "alcohol",
+})
+
+
+# Common short names the disease list leaves out
+_SHORT_NAMES = re.compile(r"\b(?:HIV(?:/AIDS)?|AIDS|COPD|PTSD|ADHD|OCD|IBS|IBD|GERD|ALS|STI|STD|hep [ABC])\b")
+
+
+def _is_condition(details: dict) -> bool:
+    """True for MeSH diseases (C) and mental disorders (F03).
+
+    The disease list also holds MeSH behaviours and social terms, such as
+    "insight", "goals" and "parents".
+    """
+    return any(code.startswith(("C", "F03")) for code in details.get("mesh_tree") or [])
 
 
 class FastMedicalRecognizer(EntityRecognizer):
@@ -123,7 +139,9 @@ class FastMedicalRecognizer(EntityRecognizer):
                 continue
             for details, first, *_ in matches:
                 term = details.get("matching_string") or tokens[first]
-                if term.lower() in _EVERYDAY_WORDS:
+                if term.lower() in _EVERYDAY_WORDS or (kind == "disease" and not _is_condition(details)):
+                    continue
+                if term == "aids":  # "teaching aids", unlike AIDS
                     continue
                 # The reported end is unreliable, so count the words that matched
                 last = min(first + len(term.split()), len(spans)) - 1
@@ -142,6 +160,10 @@ class FastMedicalRecognizer(EntityRecognizer):
                     recognition_metadata={"recognizer_name": self.name, "medical_type": kind},
                 ))
 
+        if _medical_ner is not None:
+            results += [RecognizerResult("MEDICAL", m.start(), m.end(), 0.85,
+                                         recognition_metadata={"recognizer_name": self.name, "medical_type": "disease"})
+                        for m in _SHORT_NAMES.finditer(text)]
         return results
 
 def get_medical_recognizer() -> Optional[FastMedicalRecognizer]:
