@@ -13,6 +13,7 @@ import hashlib
 import json
 import logging
 import os
+import signal
 import stat
 import sys
 import traceback
@@ -54,7 +55,7 @@ from . import detection_config
 from .analyze_feedback import FeedbackAnalyzer
 from .library_manager import get_library_manager
 from .locale_manager import get_locale_manager
-from .ui.file_router import FileRouter
+from .ui.file_router import FileRouter, remove_temp_folder
 
 # =============================================================================
 # SECURITY: Audit Logging
@@ -647,8 +648,17 @@ class RPCServer:
             sys.exit(1)
 
 
+def _stop(signum, frame):
+    """Delete page previews, then end the way the signal asks."""
+    remove_temp_folder()
+    signal.signal(signum, signal.SIG_DFL)
+    os.kill(os.getpid(), signum)
+
+
 def main():
     """Entry point"""
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGHUP, _stop)
     server = RPCServer()
     server.run()
 

@@ -17,6 +17,7 @@ If a Python version was tested by GitHub instead, add `--elsewhere "3.12=<link t
 | Style, package | ruff or twine complains, or a data file is missing from the package |
 | Clean install and tests, for each supported Python | anything fails, or a version was tested nowhere |
 | Known leaks (`tests/known_leaks.json`, part of the tests) | any old leak is back |
+| Temporary files (`tests/test_temp_files.py`, and after the sample scan) | a page preview is left after a quit, or a second engine deletes files of the first |
 | Release gate | a set goes over its limit in `evaluation/gate.py` |
 | Benchmark | recall or precision falls under the limits in the script |
 | Sample files, network blocked | a saved copy still shows a value that was found and is not listed with a reason in `KNOWN` in the script, or anything needs the network |

@@ -81,12 +81,14 @@ try:
     LOCALE_MANAGER_AVAILABLE = True
 except ImportError:
     LOCALE_MANAGER_AVAILABLE = False
+import atexit
 import fcntl
 import os
 import shutil
 import stat
 import tempfile
 import threading
+import time
 from dataclasses import dataclass
 
 from PIL import Image
@@ -514,8 +516,10 @@ def get_bbox_for_entity(
 # SECURITY: Secure Temp File Handling
 # =============================================================================
 
+PREVIEW_SECONDS = 60    # how long a caller has to read a page preview
 _temp_folder: Optional[Path] = None     # this process's own folder in ~/.hush/tmp
 _temp_lock: Optional[int] = None        # held until this process ends, however it ends
+_temp_owner: Optional[int] = None       # the process that made the folder
 _temp_guard = threading.Lock()          # PDF pages are checked in parallel
 
 
@@ -533,6 +537,12 @@ def _lock_folder(folder: Path) -> Optional[int]:
         return None
 
 
+def remove_temp_folder() -> None:
+    """Delete this process's temp folder, such as the last page preview. Runs when the process ends."""
+    if _temp_folder is not None and _temp_owner == os.getpid():     # not in a forked copy
+        shutil.rmtree(_temp_folder, ignore_errors=True)
+
+
 def get_secure_temp_dir() -> Path:
     """
     Get or create this process's own temp folder in ~/.hush/tmp, readable only by the owner.
@@ -540,7 +550,7 @@ def get_secure_temp_dir() -> Path:
     The process keeps the folder locked. macOS drops the lock when the process
     ends, even in a crash, which is how sweep_orphan_temp_files knows.
     """
-    global _temp_folder, _temp_lock
+    global _temp_folder, _temp_lock, _temp_owner
     with _temp_guard:
         while _temp_folder is None or not _temp_folder.exists():    # "Clear Cache" in Hushbee can delete it
             parent = Path.home() / ".hush" / "tmp"
@@ -550,6 +560,9 @@ def get_secure_temp_dir() -> Path:
                 os.close(_temp_lock)
             _temp_folder = Path(tempfile.mkdtemp(prefix="run-", dir=parent))    # mkdtemp makes it 0o700
             _temp_lock = _lock_folder(_temp_folder)
+            if _temp_owner != os.getpid():
+                _temp_owner = os.getpid()
+                atexit.register(remove_temp_folder)
             if _temp_lock is None:      # another process swept it before it was locked
                 _temp_folder = None
         return _temp_folder
@@ -657,6 +670,8 @@ class FileRouter:
         self._face_detector = None
         self._qr_detector = None
         self._barcode_detector = None
+        self._previews: Dict[str, float] = {}     # page previews on disk, and when they were made
+        self._preview_guard = threading.Lock()
         self._image_anonymizer = None
         self._spreadsheet_anonymizer = None
         self._pdf_processor = None
@@ -933,7 +948,7 @@ class FileRouter:
                         'bbox': [float(x), float(y), float(x + w), float(y + h)]
                     })
                 print(f"Detected {len(face_detections)} face(s)", file=sys.stderr)
-            except Exception as e:
+            except ImportError as e:
                 print(f"Face detection error: {e}", file=sys.stderr)
 
         # Detect QR codes
@@ -952,7 +967,7 @@ class FileRouter:
                 })
             if qr_detections:
                 print(f"Detected {len(qr_detections)} QR code(s)", file=sys.stderr)
-        except Exception as e:
+        except ImportError as e:
             print(f"QR code detection error: {e}", file=sys.stderr)
 
         # Detect barcodes
@@ -971,7 +986,7 @@ class FileRouter:
                 })
             if barcode_detections:
                 print(f"Detected {len(barcode_detections)} barcode(s)", file=sys.stderr)
-        except Exception as e:
+        except ImportError as e:
             print(f"Barcode detection error: {e}", file=sys.stderr)
 
         # Apply spatial filtering for improved precision
@@ -1142,7 +1157,7 @@ class FileRouter:
                     })
                 if face_detections:
                     print(f"Page {page_num}: Detected {len(face_detections)} face(s)", file=sys.stderr)
-            except Exception as e:
+            except ImportError as e:
                 print(f"Page {page_num}: Face detection error: {e}", file=sys.stderr)
 
         # Detect QR codes in this page if enabled
@@ -1160,7 +1175,7 @@ class FileRouter:
                     })
                 if qr_detections:
                     print(f"Page {page_num}: Detected {len(qr_detections)} QR code(s)", file=sys.stderr)
-            except Exception as e:
+            except ImportError as e:
                 print(f"Page {page_num}: QR code detection error: {e}", file=sys.stderr)
 
         # Detect barcodes in this page if enabled
@@ -1178,7 +1193,7 @@ class FileRouter:
                     })
                 if barcode_detections:
                     print(f"Page {page_num}: Detected {len(barcode_detections)} barcode(s)", file=sys.stderr)
-            except Exception as e:
+            except ImportError as e:
                 print(f"Page {page_num}: Barcode detection error: {e}", file=sys.stderr)
 
         print(f"Page {page_num}: Found {len(page_detections)} total detections", file=sys.stderr)
@@ -1349,19 +1364,16 @@ class FileRouter:
 
         page_image = page_images[0]
 
-        # NOTE: This is the one create_secure_temp_file caller that cannot be
-        # wrapped in try/finally — the path IS the RPC response body (Swift
-        # renders the preview by reading from disk). Orphans are handled by
-        # the startup sweep in FileRouter.__init__ and the below per-request
-        # sweep that clears prior previews before writing the new one.
-        # Future: switch to base64 image bytes in the response so no temp
-        # JPEG touches disk for PDF previews either.
-        for stale in get_secure_temp_dir().glob("tmp*.jpg"):
-            try:
-                stale.unlink()
-            except OSError:
-                pass
-        temp_path = create_secure_temp_file(suffix='.jpg')
+        # The caller reads the picture from disk, so it cannot be deleted here.
+        # It goes with the first request after PREVIEW_SECONDS, or when the process ends.
+        with self._preview_guard:
+            now = time.monotonic()
+            for path, made in list(self._previews.items()):
+                if now - made > PREVIEW_SECONDS:
+                    Path(path).unlink(missing_ok=True)
+                    del self._previews[path]
+            temp_path = create_secure_temp_file(suffix='.jpg')
+            self._previews[temp_path] = now
         page_image.save(temp_path, 'JPEG', quality=85)
 
         # Optionally optimize the preview image
