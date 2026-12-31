@@ -9,6 +9,7 @@ This module provides preprocessing functions to handle:
 import base64
 import re
 import unicodedata
+from bisect import bisect_left, bisect_right
 from typing import List, Optional, Tuple
 from urllib.parse import unquote
 
@@ -38,6 +39,10 @@ class OffsetMap:
         if end <= start:
             return original_start, original_start
         return original_start, self._ends[min(end, len(self._ends)) - 1]
+
+    def to_normalized(self, start: int, end: int) -> Tuple[int, int]:
+        """Return the normalized span covering original characters [start, end)."""
+        return bisect_right(self._ends, start), bisect_left(self._starts, end)
 
 
 def _clusters(text: str):
