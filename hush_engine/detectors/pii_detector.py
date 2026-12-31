@@ -17,7 +17,8 @@ from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
 from .lower_case import lower_case_names, lower_case_places
 from .name_evidence import complete_names, implausible, known_names, lower_case_words, numbers_and_usernames
-from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm
+from .addresses import whole_addresses
+from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
 from .structured import find_structured
 
 # Phone number validation using Google's libphonenumber
@@ -9270,7 +9271,7 @@ class PIIDetector:
 
     @staticmethod
     def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
-        exact = find_structured(text) + find_names_and_addresses(text) + list(numbers_and_usernames(text))
+        exact = find_structured(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + list(numbers_and_usernames(text))
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = list(known_names(text, people))
         return exact + known + list(complete_names(text, people + known)) + [

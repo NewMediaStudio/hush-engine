@@ -1,6 +1,6 @@
 """Practice documents for what the other sets are too easy to show.
 
-    python -m evaluation --split addresses | numbers | rare-names
+    python -m evaluation --split addresses | address-mix | numbers | rare-names
 
 Written by hand for this purpose: street, town and person names that no list
 knows, and numbers whose label is the only clue. Street and town names are put
@@ -221,6 +221,8 @@ _RARE = {
 
 def practice(split: str, per_template: int = 12) -> List[Document]:
     kind, half = (split[:-6], "check") if split.endswith("-check") else (split, "tune")
+    if kind == "address-mix":
+        return _mixed(half, 40 * per_template)
     templates = _RARE[half] if kind == "rare-names" else _T[kind, half]
     names = _unlisted_names(half) if kind == "rare-names" else {}
     docs = []
@@ -263,4 +265,42 @@ def _unlisted_names(half: str) -> dict:
     return out
 
 
-PRACTICE = [f"{kind}{half}" for kind in ("addresses", "numbers", "rare-names") for half in ("", "-check")]
+# Every pair of conditions, not every combination: kind of street, flat, town, what stands before and after, way of writing
+_MIX = {
+    "tune": {
+        "before": ["Address: ", "Home address - ", '"street": "', "She lives at ", "Sent it to ", "", "Patient: M. Osterlund, ", "Tel 212-555-0143, ", "the parcel for ", "Location\t"],
+        "after": ["", ".", ", and the bell is broken", " since last winter", "\nPhone: 212-555-0188", '", "zip": null', " (rear entrance)", "; call first", " and 2 other places", "\tyes"],
+    },
+    "check": {
+        "before": ["Residence: ", "Deliver to: ", "addr=", "He was found near ", "Works from ", "- ", "Order 88120, ", "maria@example.com, ", "the flat above ", "| Home | "],
+        "after": ["", "!", " but nobody opened", ", where the fire began", "\nEmail: maria@example.com", " | none", " [verified]", ": two rooms", ", DOB 03/14/1985", "\n\nRegards"],
+    },
+}
+
+
+def _mixed(half: str, count: int) -> List[Document]:
+    docs = []
+    for i in range(count):
+        r = random.Random(f"mix/{half}/{i}")
+        make, name = _Maker(half, r), r.choice
+        streets = [lambda: f"{make.number()} {make.word()} {name(_SUFFIXES[half])}", lambda: f"{make.number()} {make.word()} {make.word()} {name(_SUFFIXES[half])}",
+                   lambda: f"{make.number()} {r.randint(11, 180)}th {name(['Street', 'Ave', 'St', 'Road'])}", lambda: f"{make.number()} {name(['N', 'SW', 'East', 'S.'])} {make.word()} {name(_SUFFIXES[half])}",
+                   lambda: f"{make.number()} {make.word()} {name(_SUFFIXES[half])}", lambda: f"{make.number()} O'{make.word()} {name(_SUFFIXES[half])}", lambda: f"{make.number()}-{r.randint(1, 99)} {make.word()} {name(_SUFFIXES[half])}",
+                   lambda: make.EUROPE()]
+        towns = [lambda: "", lambda: f", {make.city()}", lambda: f", {make.city()}, {name(_STATES)}", lambda: f", {make.city()}, {name(_STATES)} {make.zip()}", lambda: f"\n{make.city()}, {name(_STATES)} {make.zip()}",
+                 lambda: f" {make.city()} {name(_STATES)} {make.zip()}", lambda: f", {make.city()} {make.zip()}", lambda: f", {make.city()}, {name(_LONG_STATES)}, {make.zip()}, USA"]
+        s = i % len(streets)
+        value = streets[s]()
+        if s != len(streets) - 1:       # the European ones are whole
+            value += name(["", "", f" {make.unit()}", f", {make.unit()}"]) + name(towns)()
+        style = name(["plain", "plain", "plain", "plain", "lower", "upper", "no commas"])
+        if style == "no commas":
+            value = value.replace(",", "")
+        before, after = name(_MIX[half]["before"]), name(_MIX[half]["after"])
+        change = {"lower": str.lower, "upper": lambda t: "".join(c.upper() if len(c.upper()) == 1 else c for c in t)}.get(style, str)
+        before, value, after = change(before), change(value), change(after)
+        docs.append(Document(f"mix-{half}-{i}", before + value + after, [(len(before), len(before) + len(value), style.upper())], f"mix-{half}-{i}", ["mix"]))
+    return docs
+
+
+PRACTICE = [f"{kind}{half}" for kind in ("addresses", "address-mix", "numbers", "rare-names") for half in ("", "-check")]
