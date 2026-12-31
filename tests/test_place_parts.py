@@ -50,6 +50,10 @@ def test_not_parts(text):
     ("Flat 11\nVenx Court\nTarvell Close\nUlwick\nKent\nL3 6HZ", "Flat 11\nVenx Court\nTarvell Close\nUlwick\nKent\nL3 6HZ"),
     ("ADR;TYPE=home:;;12 Tarvell Loop;Ulwick;OH;44210;USA", "12 Tarvell Loop;Ulwick;OH;44210;USA"),
     ("N3*12 Tarvell Loop~\nN4*Ulwick*OH*44210~", "12 Tarvell Loop~\nN4*Ulwick*OH*44210"),
+    ("Plot No. 138, Brasvell Road, Yarmidale 647 858, India", "Plot No. 138, Brasvell Road, Yarmidale 647 858, India"),
+    ("Blk 88 Elmilin Road #04-59, Singapore 698121", "Blk 88 Elmilin Road #04-59, Singapore 698121"),
+    ("Sent to Pelnack-Yardolin-Allee 238, 55369 Quinsby.", "Pelnack-Yardolin-Allee 238, 55369 Quinsby"),
+    ("ul. Dunwick 132 m. 8, 75-239 Quingason", "ul. Dunwick 132 m. 8, 75-239 Quingason"),
     ("the Tenant, who for now lives at 12\nTarvell Loop, Ulwick, OH 44210", "Tarvell Loop, Ulwick, OH 44210"),
 ])
 def test_whole(text, value):
@@ -58,3 +62,20 @@ def test_whole(text, value):
         hidden.update(range(m.start, m.end))
     at = text.index(value)
     assert set(range(at, at + len(value))) <= hidden
+
+
+@pytest.mark.parametrize("text,name", [
+    ('{"id": 118, "lastName": "Keohane"}', "Keohane"), ("id;surname;balance\n17;Berg;20.50", "Berg"), ("Surname: O'Neill\nWard: 4", "O'Neill"),
+    ("audit: record 77 changed by Berg, old value kept", "Berg"), ("[09:14] Cho: the invoice is wrong", "Cho"), ("Agent: hello\nKeohane: hi", "Keohane"),
+    ("MR STONE CALLED", "STONE"), ("Assigned to: Mulvaney\nPriority: high", "Mulvaney"), ("INFO user=dkeohane action=login", "dkeohane"),
+])
+def test_last_names_alone(text, name):
+    assert name in found(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Assigned to: Billing\nPriority: high", '{"last_name": null}', "Last name: required\nFirst name: required", "[10:01] Warning: disk full\n[10:02] Error: stop",
+    "Total: 12\nPark: open until 9", "INFO user=system action=cleanup", "user=jenkins", "The bill was signed by Congress in May.", "Approved by the Board.", "Signed: Electronically",
+])
+def test_not_a_last_name(text):
+    assert found(text) == []

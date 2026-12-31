@@ -19,7 +19,7 @@ from .structured import Match
 
 _UP = "A-ZÀ-ÖØ-ÞŁŚŻŹĆŃŐŰČŠŽĐİ"
 _CAP = rf"[{_UP}][^\W\d_]*(?:['’\-.][^\W\d_]+)*"
-_NUMBER = r"(?:\d{1,6}(?:[ ]?[A-Za-z](?![\w'’.]))?(?:[ ]?[-/–][ ]?\d{1,5}[A-Za-z]?)?(?:[ ](?:½|1/2))?(?![\w.%°]|,\d))"
+_NUMBER = r"(?:\d{1,6}(?:[ ]?[A-Za-z](?![\w'’.]))?(?:[ ]?[-/–][ ]?\d{1,5}[A-Za-z]?){0,2}(?:[ ](?:½|1/2))?(?![\w.%°]|,\d))"
 _DIRECTION = r"(?:[NSEW]{1,2}\b\.?|North|South|East|West|Northeast|Northwest|Southeast|Southwest|NORTH|SOUTH|EAST|WEST)"
 # The usual ones, seldom anything else after a number and a name
 _USUAL = (r"(?:Street|St|Avenue|Ave|Av|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Court|Ct|Crescent|Cres|Circle|Cir|Place|Pl|Terrace|Ter|Parkway|Pkwy|"
@@ -38,8 +38,9 @@ _RARE_CAPITALS = _RARE.upper()
 _NAME_WORD = rf"(?:\d{{1,3}}(?:st|nd|rd|th|ST|ND|RD|TH)|{_CAP}\.?|of|the|and|de|la|du|des|del|y)"
 _UNIT = (r"(?:(?i:Apt|Apartment|Suite|Ste|Unit|Floor|Fl|Flat|Room|Rm|Studio|Bldg|Building|Tower|Block|Level|Lot|Trlr|Trailer|Penthouse|PO Box|P\.O\. Box|Box|"
          r"Appt|Piso|Etage|Bâtiment|Hinterhaus)\b\.?[ ]?(?:no\.?[ ]?|\#[ ]?)?[A-Za-z]?\d{1,6}(?:[-/]?[A-Za-z0-9]{1,4})?|"
-         r"(?i:Apt|Apartment|Suite|Ste|Unit|Flat|Bldg|Building|Tower|Block|Floor|Room)\b\.?[ ]?\#?[A-Z]{1,2}|\#[ ]?\d{1,5}[A-Za-z]?|"
-         r"\d{1,3}(?:st|nd|rd|th)[ ](?i:Floor)|\d{1,2}(?:[ºª°]|[oa](?=[ ][A-Z]\b))[ ]?(?:(?i:izq|dcha|dto|esq)\.?|[A-Z])?|Penthouse|PENTHOUSE|Basement|BASEMENT|Rear|Upper|Lower|Bsmt)(?![\w])")
+         r"(?i:Apt|Apartment|Suite|Ste|Unit|Flat|Bldg|Building|Tower|Block|Floor|Room)\b\.?[ ]?\#?[A-Z]{1,2}|\#[ ]?\d{1,5}(?:-\d{1,4})?[A-Za-z]?|"
+         r"\d{1,3}(?:st|nd|rd|th)[ ](?i:Floor)|\d{1,2}(?:[ºª°]|[oa]\b)[ ]?(?:(?i:izq|dcha|dto|esq|andar|piso|planta)\b\.?|[A-Z]\b)?|(?i:bus|bte|m|bl|sc|et|ap|esc|pta|lok|dv|dpto|int)\b\.?[ ]?\d{1,4}[A-Z]?|"
+         r"(?i:Sector|Phase|Ward|District|Zone|Block|Stage)[ ]\d{1,3}[A-Z]?|\#\d{1,3}-\d{1,4}|Penthouse|PENTHOUSE|Basement|BASEMENT|Rear|Upper|Lower|Bsmt)(?![\w])")
 _ENGLISH = re.compile(rf"(?:{_DIRECTION}[ ])?(?P<name>{_NAME_WORD}(?:[ ]{_NAME_WORD}){{0,4}}?)[ ](?:(?P<usual>(?i:{_USUAL}))|(?P<rare>{_RARE}|{_RARE_CAPITALS}))"
                       rf"(?:[ ](?:{_USUAL}|{_RARE}|{_RARE_CAPITALS}))?"        # "72 Old Mill Heights"
                       rf"(?!\w)\.?(?:[ ]{_DIRECTION}(?!\w))?")
@@ -48,18 +49,19 @@ _HOUSE = re.compile(rf"(?<![\w$€£#.,/\-:+]){_NUMBER}[ ](?={_DIRECTION}\b|{_NA
 
 # Street word first or last in one word, number after: "Lindenstraße 12", "Calle Mayor 5", "ul. Polna 3/7"
 _AFTER = re.compile(
-    rf"(?<![\w\-])(?:(?:{_CAP}[ \-])?[{_UP}][^\W\d_]*(?i:straße|strasse|str\.|weg|platz|allee|gasse|ufer|damm|straat|laan|plein|gracht|kade|dijk|singel|gatan|vägen|"
+    rf"(?<![\w\-])(?:{_CAP}(?:-{_CAP}){{0,3}}-(?:Allee|Straße|Strasse|Str\.|Weg|Platz|Ring|Ufer|Damm|Gasse)|(?:{_CAP}[ \-])?[{_UP}][^\W\d_]*(?i:straße|strasse|str\.|weg|platz|allee|gasse|ufer|damm|straat|laan|plein|gracht|kade|dijk|singel|gatan|vägen|"
     rf"gränd|vej|gade|veien|vegen|gata|katu|utca)"
     rf"|(?i:calle|c/|avenida|avda\.?|av\.|paseo|plaza|carrera|cra\.?|camino|carretera|via|viale|piazza|piazzale|corso|largo|vicolo|strada|rua|travessa|praça|alameda|"
-    rf"estrada|ul\.|ulica|aleja|al\.|os\.|pl\.|jalan|jl\.|strada|bulevardul|bd\.)[ ]?(?:(?:de|del|della|dei|da|do|das|dos|la|las|los|el|il|san|santa)[ ]){{0,2}}"
+    rf"estrada|ul\.|ulica|aleja|al\.|os\.|pl\.|jalan|jl\.|lorong|str\.|aleea|bulevardul|bd\.)[ ]?(?:(?:de|del|della|dei|da|do|das|dos|la|las|los|el|il|san|santa)[ ]){{0,2}}"
     rf"(?:{_CAP}|\d{{1,3}})(?:[ ](?:{_CAP}|de|del|la|di|da|do|e|y)){{0,4}}"
     rf"|(?:Am|An der|Auf der|Im|In der|Zum|Zur|Unter den)[ ](?:{_CAP})(?:[ ]{_CAP})?)"
-    rf",?[ ](?:n[º°o]\.?[ ]?|nr\.?[ ]?|\#[ ]?|km[ ])?\d{{1,5}}(?:[ ]?[a-zA-Z](?!\w))?(?:[ ]?[-/][ ]?\d{{1,4}}[a-zA-Z]?)?(?![\w.]\w|\w)")
+    rf",?[ ](?:n[º°o]\.?[ ]?|nr\.?[ ]?|\#[ ]?|km[ ])?\d{{1,5}}(?:[ ]?[a-zA-Z](?![\w.]))?(?:[ ]?[-/][ ]?\d{{1,4}}[a-zA-Z]?)?(?![\w.]\w|\w)")
 _FRENCH = re.compile(
     rf"(?<![\w.,/\-])\d{{1,5}}(?:[ ]?(?:bis|ter|quater|[a-zA-Z]))?,?[ ](?i:rue|avenue|av\.?|boulevard|bd\.?|boul\.?|place|allée|chemin|impasse|quai|cours|route|rte|square|passage|voie|"
     rf"sentier|ruelle|rond-point|faubourg|chaussée|côte|montée)[ ](?:(?:de|du|des|la|le|les|d['’]|l['’]|de l['’]|et|aux?|sur)[ ]?){{0,3}}{_CAP}(?:[ ](?:{_CAP}|de|du|des|la|le|les|et|\d{{1,4}}(?=[ ]\w))){{0,5}}")
 _MILITARY = re.compile(r"(?<!\w)(?:(?:PSC|Unit|CMR|UNIT)[ ]\d{1,5}(?:,?[ ]Box[ ]\d{1,5}|,?[ ]BOX[ ]\d{1,5})?|(?:USS|USNS|USNV|USCGC)[ ]" + _CAP
                        + r"(?:[ ]" + _CAP + r")?)(?:,[ ]*|[ ]*\n[ ]*|[ ])(?:APO|FPO|DPO),?[ ](?:AA|AE|AP)[ ]\d{5}(?:-\d{4})?(?!\w)")
+_PREFIX = re.compile(r"(?<!\w)(?:(?:(?i:Plot|House|Lot|Blk|Block|Door|Shop|H\.?[ ]?No|D\.?[ ]?No)\.?[ ]?)?(?:(?:No|NO|Nº|N°)\b\.?[ ]?)?)$")
 _UNIT_BEFORE = re.compile(rf"(?:(?<!\w){_UNIT}[ ]*(?:,[ ]*\n?|\n|[ ]))+$", re.IGNORECASE)
 
 _ROUTE = re.compile(rf"(?:(?:US|U\.S\.|State|County|Old|North|South|East|West|[NSEW]\.?)[ ]){{0,2}}(?i:Highway|Hwy|Route|Rte|Road|Rd|Interstate|FM|Freeway)[ ]\d{{1,4}}[A-Z]?(?!\w)(?:[ ]{_DIRECTION}(?!\w))?")
@@ -69,6 +71,11 @@ _BOX = re.compile(r"(?<!\w)(?:(?i:P\.?[ ]?O\.?[ ]?Box|Post Office Box|GPO Box|Pr
 # A house with a name takes the place of the number: "Rose Cottage, Mill Lane"
 _HOUSE_NAME = re.compile(rf"(?<![\w\-])(?:(?:The|THE)[ ])?{_CAP}(?:[ ]{_CAP}){{0,3}}?[ ](?i:House|Cottage|Court|Farm|Farmhouse|Lodge|Barn|Rectory|Vicarage|Manor|Hall|Villa|Villas|Mansions?|Chambers|Building|Tower|"
                          r"Towers|Centre|Center|Business Park|Business Centre|Industrial Estate|Trading Estate|Retail Park|Mill|Grange|Apartments)(?:[ ]*,[ ]*\n?[ \t]*|[ ]*\n[ \t]*)")
+# "House 14, Road 9, Calton", "Plot No. 14, Fox Road", "Flat 2B, Fox Towers": counts if a postcode, region or country follows
+_PLOT = re.compile(rf"(?<![\w\-])(?:(?i:Plot|House|Lot|Blk|Block|Door|Shop|Villa|Flat|Apartment|Apt|Unit|H\.?[ ]?No|D\.?[ ]?No)\.?[ ]?(?i:No\b\.?)?|(?:No|NO|Nº|N°)\.?)[ ]?\d{{1,5}}[ ]?[A-Z]?(?:[/\-]\d{{1,5}}[A-Z]?)?"
+                   rf"(?:,[ ]*(?:(?i:Road|Street|Lane|Block|Sector|Phase|Cross)[ ]\d{{1,3}}[A-Z]?|{_CAP}(?:[ ]{_CAP}){{0,3}})(?=[ ]*,))")
+# "Calwick 5 B 12, 00456 Calton": no street word, but the postcode and the town stand right behind
+_BEFORE_CODE = re.compile(rf"(?<![\w\-]){_CAP}(?:[ \-]{_CAP}){{0,2}}[ ]\d{{1,3}}(?:[ ]?[a-zA-Z](?:[ ]\d{{1,3}})?)?(?=[ ]*(?:,[ ]*\n?|\n)[ ]*(?:\d{{5}}|\d{{3}}[ ]\d{{2}}|\d{{2}}-\d{{3}})[ ]{_CAP})")
 _HOUSE_NUMBER = re.compile(rf"{_NUMBER}[ ]")
 
 # What can follow a street
@@ -87,6 +94,7 @@ _PARTS = [(kind, re.compile(pattern)) for kind, pattern in [
     ("sure", rf"{_PLACE}[ ]*(?:,[ ]*\n?|\n)[ \t]*{_PLACE}[ ]*(?:,[ ]*\n?|\n)[ \t]*[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}}(?!\w)"),
     ("sure", rf"{_PLACE}[ ]*,?[ ]*\(?{_REGION}\)?\.?,?[ ]*{_CODE}"),
     ("sure", rf"{_REGION}\.?,?[ ]+{_CODE}"),
+    ("region", rf"(?:Co\.|County)[ ]{_CAP}"),
     ("region", _REGION),
     ("sure", rf"{_CODE}(?:[ ]+|,[ ]*){_PLACE}(?:[ ]\({_CAP}\))?"),
     ("sure", rf"{_PLACE}[ ]*,?[ ]+{_CODE}"),
@@ -111,7 +119,7 @@ def _everyday(word: str) -> bool:
 
 def _read_on(text: str, at: int) -> "tuple[int, bool]":
     """How far the address goes from the end of its street, and whether a postcode, region or flat confirms it."""
-    end, confirmed, line_of_place = at, False, None
+    end, confirmed, line_of_place, places = at, False, None, 0
     while gap := _GAP.match(text, at):
         same_line, comma = "\n" not in gap.group(), "," in gap.group() or "-" in gap.group() or "–" in gap.group()
         for kind, pattern in _PARTS:
@@ -135,8 +143,11 @@ def _read_on(text: str, at: int) -> "tuple[int, bool]":
         at = m.end()
         if kind == "place":
             word = m.group().split()[0]
-            if _MONTH.match(word) or line_of_place is not None:
+            places += 1
+            if _MONTH.match(word) or places > 3 or (places > 1 and not comma and same_line):
                 break
+            if places > 1:
+                continue    # a second or third one, "Calton, Port Calton", only if a postcode or country follows
             line_of_place = gap.start()
             if same_line:
                 # "12 Fox Street, Anna said": a person, not a town
@@ -178,6 +189,10 @@ def _starts(text: str) -> Iterator["tuple[int, int, str]"]:
             yield m.start(), street.end(), "usual"
     for m in _AFTER.finditer(text):
         yield m.start(), m.end(), "foreign"
+    for m in _PLOT.finditer(text):
+        yield m.start(), m.end(), "plot"
+    for m in _BEFORE_CODE.finditer(text):
+        yield m.start(), m.end(), "plot"
     for m in _FRENCH.finditer(text):
         yield m.start(), m.end(), "foreign"
 
@@ -197,6 +212,8 @@ def find_addresses(text: str) -> List[Match]:
             continue
         if kind == "rare":
             ok = confirmed or labelled or (unusual and not year) or (_PREPOSITION.search(before) and len(number) > 1 and not year)
+        elif kind == "plot":
+            ok = confirmed and end > street_end
         elif kind == "none":
             ok = (confirmed and end > street_end and (unusual or labelled or len(number) > 2)) or (labelled and not year)
         elif kind == "foreign":
@@ -205,6 +222,8 @@ def find_addresses(text: str) -> List[Match]:
             ok = True
         if not ok:
             continue
+        if kind != "plot" and (prefix := _PREFIX.search(text[max(0, start - 14):start])):
+            start -= len(prefix.group())
         # "Flat 3, 12 Rose Lane"
         if flat := _UNIT_BEFORE.search(text[max(0, start - 40):start]):
             start -= len(flat.group())

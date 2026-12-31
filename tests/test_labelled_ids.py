@@ -153,3 +153,20 @@ def test_profile_pages_of_people(text, link):
 ])
 def test_links_to_organisations_and_repositories_are_not_profiles(text):
     assert find_labelled_ids(text) == []
+
+
+@pytest.mark.parametrize("text,value", [
+    ('{"user": "guest", "pass": "kT8qD7fM"}', "kT8qD7fM"), ("curl -u guest:kT8qD7fM https://files.example/list", "kT8qD7fM"), ("Passwort: kT8qD7fM", "kT8qD7fM"),
+    ("my pass is kT8qD7fM", "kT8qD7fM"), ("Credentials: guest / kT8qD7fM", "kT8qD7fM"), ("GET /api/v2/customers/33-2598-25/orders 200", "33-2598-25"),
+    ("Kundennummer: 22990920", "22990920"), ("customers EMB-377-G6 and YDA-164-W7 asked", "YDA-164-W7"), ("Customer ID: 342.629.67", "342.629.67"),
+])
+def test_other_words_commands_and_paths(text, value):
+    assert value in [text[m.start:m.end] for m in find_labelled_ids(text)]
+
+
+@pytest.mark.parametrize("text", [
+    "Pass: 12\nFail: 3", "Tests pass: yes, all of them", "The pass is closed in winter.", "def f():\n    pass\n\nx = 1", "access: read / write", "GET /users/profile/edit",
+    "/accounts/2024/report", "curl -u user:password https://x", "customers 3 and 4 left",
+])
+def test_pass_is_not_always_a_password(text):
+    assert find_labelled_ids(text) == []
