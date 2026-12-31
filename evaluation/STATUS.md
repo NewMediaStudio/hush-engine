@@ -177,6 +177,7 @@ Fully hidden on the check halves (`test` was not run again after this step; its 
 
 - 1.13.1 covered some last names only by accident: its place pattern ignored capitals, so "by Berg, old" was a place. Trimming those matches uncovered the names. Now the words around them say that they are names.
 - A chain of joined capitals ("Aaa-Bbb-...") made the new address pattern take minutes. It is bounded, and `tests/test_place_parts.py` checks long runs.
+- Slow patterns: `whole_code` tried every split of a run of letters (3,000 hex characters: 16 s, now 0.6 s). Old company and town patterns repeated words without limit from every word, across line breaks; the limit is now eight more words. The scores did not move. What is left in a CSV with phone numbers is mostly the phone number library, which reads the text once per country.
 - Not solved: a name that is also a word where nothing else marks it ("Stone noted damage").
 
 Left: names no list knows (13% of `rare-names-check` documents leak), a town after a sentence that does not speak of living or travelling ("your order leaves ..."),

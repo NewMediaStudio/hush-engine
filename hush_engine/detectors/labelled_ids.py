@@ -551,7 +551,8 @@ def find_labelled_ids(text: str) -> List[Match]:
 # --- No segment left behind ------------------------------------------------------------------------------
 
 _WHOLE = {"ID", "NATIONAL_ID", "BANK_NUMBER", "CREDENTIAL", "PASSPORT", "DRIVERS_LICENSE", "VEHICLE", "VEHICLE_ID", "DEVICE_ID", "CREDIT_CARD", "FINANCIAL"}
-_LEFT = re.compile(r"(?:[A-Za-z0-9]+[-_]?|[A-Z0-9]+[./](?<!//))+$")
+# Character by character: a repeat inside a repeat takes seconds on a run of 30 letters
+_LEFT = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|(?<=[A-Za-z0-9])[-_]|(?<=[A-Z0-9])[./])*$")
 _RIGHT = re.compile(r"(?:[-_]?[A-Za-z0-9]+|[./][A-Z0-9]+(?![a-z]))+")
 
 

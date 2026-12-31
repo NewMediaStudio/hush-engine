@@ -253,7 +253,7 @@ _SENSITIVE_LABELS = {
     "genetic": r"genetic (?:test(?:s|ing)?|markers?|data|condition)(?: results?)?|genotype|carrier status|DNA (?:profile|results?)",
 }
 _SENSITIVE = re.compile(
-    r"(?:^|[|;•\t]|[ ]{2,}|(?<=[.!?]) )[ \t]*(?:" + "|".join(f"(?P<{k}>{v})" for k, v in _SENSITIVE_LABELS.items())
+    r"(?:^|[|;•\t]|[ ]{2,20}|(?<=[.!?]) )[ \t]{0,20}(?:" + "|".join(f"(?P<{k}>{v})" for k, v in _SENSITIVE_LABELS.items())
     + r")\s?(?:\([^)\n]{1,30}\))?[ \t]*(?:[:=\t|]|[ ]{2,}|–|—)[ \t]*(?P<value>[^\n\t|;]{2,90}?)(?=\s*$|[\t|;]|[ ]{3,}|\.\s)",
     re.IGNORECASE | re.MULTILINE)
 _EMPTY = re.compile(r"^(?:n/?a|none|nil|unknown|not (?:applicable|stated|provided|recorded|specified|disclosed)|prefer not to (?:say|answer)|"

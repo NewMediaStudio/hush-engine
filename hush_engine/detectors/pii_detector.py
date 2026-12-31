@@ -577,7 +577,7 @@ class PIIDetector:
             patterns=[
                 Pattern(
                     name="canadian_city_prov",
-                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+)*,?\s+{provinces}\b",
+                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+){{0,8}},?\s+{provinces}\b",
                     score=0.6,
                 )
             ],
@@ -608,7 +608,7 @@ class PIIDetector:
             patterns=[
                 Pattern(
                     name="us_city_state_zip",
-                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+)*,?\s+{us_states}\s+{us_zip}\b",
+                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+){{0,8}},?\s+{us_states}\s+{us_zip}\b",
                     score=0.9,
                 )
             ],
@@ -620,7 +620,7 @@ class PIIDetector:
             patterns=[
                 Pattern(
                     name="us_city_state",
-                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+)*,?\s+{us_states}\b",
+                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+){{0,8}},?\s+{us_states}\b",
                     score=0.6,
                 )
             ],
@@ -856,7 +856,7 @@ class PIIDetector:
                 Pattern(
                     name="indian_locality_state",
                     # Matches: locality name + comma + state (e.g., "SUNDARPARA PT IV, ASSAM")
-                    regex=rf"\b[A-Z][A-Za-z\s]+(?:PT|PART|PHASE)?\s*[IVX0-9]*,?\s+{indian_states}\b",
+                    regex=rf"\b[A-Z][A-Za-z\s]{{1,80}}(?:PT|PART|PHASE)?\s*[IVX0-9]*,?\s+{indian_states}\b",
                     score=0.80,
                 ),
             ],
@@ -1255,7 +1255,7 @@ class PIIDetector:
                 Pattern(
                     name="city_state_country",
                     # City, State, Country or City, State Zip Country
-                    regex=r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*,\s*[A-Z]{2,3},?\s*(?:USA|Canada|UK|Australia|United\s+States|United\s+Kingdom)\b",
+                    regex=r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,8},\s*[A-Z]{2,3},?\s*(?:USA|Canada|UK|Australia|United\s+States|United\s+Kingdom)\b",
                     score=0.90,
                 ),
             ],
@@ -2440,10 +2440,10 @@ class PIIDetector:
 
         # Company name regex: Capitalized words followed by a legal designation
         # Matches "Alleles Company Ltd.", "Apple Inc.", "Siemens AG", etc.
-        company_legal_regex = rf"\b[A-Z][a-zA-Z0-9&',.-]+(?:\s+[A-Z][a-zA-Z0-9&',.-]+)*\s+(?:{designations_pattern})\b"
+        company_legal_regex = rf"\b[A-Z][a-zA-Z0-9&',.-]+(?:\s+[A-Z][a-zA-Z0-9&',.-]+){{0,8}}\s+(?:{designations_pattern})\b"
 
         # Company name with business suffix: "Johnson & Partners", "Davis Creative Agency"
-        company_suffix_regex = rf"\b[A-Z][a-zA-Z0-9&',.-]+(?:\s+[A-Z&][a-zA-Z0-9&',.-]+)*\s+(?:{business_suffix_pattern})\b"
+        company_suffix_regex = rf"\b[A-Z][a-zA-Z0-9&',.-]+(?:\s+[A-Z&][a-zA-Z0-9&',.-]+){{0,8}}\s+(?:{business_suffix_pattern})\b"
 
         # Hyphenated company names (e.g., "Jackson-Guzman", "Hewlett-Packard")
         # Two capitalized words connected by hyphen - reduced score to avoid false positives
@@ -2478,10 +2478,10 @@ class PIIDetector:
         numeric_prefix_company_regex = r"\b\d+(?:\s*[-&]\s*\d+)?(?:\s+[A-Z][a-zA-Z]+)+(?:\s+(?:Company|Inc|LLC|Ltd|Corp|Group|Market|Store|Shop|Center|Centre))?\b"
 
         # "The X Company" pattern - "The ABC Company", "The Acme Corporation"
-        the_company_regex = rf"\b[Tt]he\s+[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*\s+(?:{designations_pattern}|Company|Corporation|Group|Foundation)\b"
+        the_company_regex = rf"\b[Tt]he\s+[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){{0,8}}\s+(?:{designations_pattern}|Company|Corporation|Group|Foundation)\b"
 
         # ALL CAPS company names with suffixes: "ALLELES DESIGN", "ACME CORP"
-        all_caps_company_regex = rf"\b[A-Z]{{2,}}(?:\s+[A-Z]{{2,}})*\s+(?:{designations_pattern.upper()}|COMPANY|CORPORATION|GROUP|SOLUTIONS|SERVICES|INTERNATIONAL|ENTERTAINMENT|MEDIA|TECHNOLOGIES|INDUSTRIES|SYSTEMS|PARTNERS|ASSOCIATES|CONSULTING|LOGISTICS|VENTURES|CAPITAL|HOLDINGS)\b"
+        all_caps_company_regex = rf"\b[A-Z]{{2,}}(?:\s+[A-Z]{{2,}}){{0,8}}\s+(?:{designations_pattern.upper()}|COMPANY|CORPORATION|GROUP|SOLUTIONS|SERVICES|INTERNATIONAL|ENTERTAINMENT|MEDIA|TECHNOLOGIES|INDUSTRIES|SYSTEMS|PARTNERS|ASSOCIATES|CONSULTING|LOGISTICS|VENTURES|CAPITAL|HOLDINGS)\b"
 
         # CamelCase company names (common in tech): "VeriTrust", "SwiftFlow", "TechCorp"
         # Must have at least 2 capital letters to avoid matching regular words
@@ -4099,7 +4099,7 @@ class PIIDetector:
                 # Mixed case + digits + special chars (8-20 chars): z9P@m3Kt#7nY5
                 Pattern(
                     name="complex_password",
-                    regex=r"\b(?=[A-Za-z\d@#$%^&*!]*[a-z])(?=[A-Za-z\d@#$%^&*!]*[A-Z])(?=[A-Za-z\d@#$%^&*!]*\d)(?=[A-Za-z\d]*[@#$%^&*!])[A-Za-z\d@#$%^&*!]{8,20}\b",
+                    regex=r"\b(?=[A-Za-z\d@#$%^&*!]{0,19}[a-z])(?=[A-Za-z\d@#$%^&*!]{0,19}[A-Z])(?=[A-Za-z\d@#$%^&*!]{0,19}\d)(?=[A-Za-z\d]{0,19}[@#$%^&*!])[A-Za-z\d@#$%^&*!]{8,20}\b",
                     score=0.75,
                 ),
                 # CamelCase with special chars: PurpleElephant!SkyDolphin
@@ -4553,7 +4553,7 @@ class PIIDetector:
 
         # Short password with special characters
         # Matches: "]8Szx", "}ICd2", "{AR93;FE{l", "X1p83<A", "rz@8Bim"
-        credential_special_chars_short = r'[a-zA-Z0-9]{2,}[!@#$%^&*()_+=\[\]{};:\'",<.>/?\\|-][a-zA-Z0-9]{1,}'
+        credential_special_chars_short = r'(?<![a-zA-Z0-9])[a-zA-Z0-9]{2,}[!@#$%^&*()_+=\[\]{};:\'",<.>/?\\|-][a-zA-Z0-9]{1,}'
 
         # Password with mixed symbols
         # Matches: "{R12L-w#VIg", "cuHUga^8dE", "Zn_3@8B"

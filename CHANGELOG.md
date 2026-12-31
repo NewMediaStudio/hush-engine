@@ -28,6 +28,7 @@ false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%
 
 ### Changed
 
+- **Speed on awkward text:** 10,000 characters of capitalised words took about 30 seconds and now take under one; a table of 500 rows with names and towns took 18 and takes one. `tests/test_speed.py` guards this.
 - **Speed:** about half the processor time on 3,000-character pages, and less than a third on 10,000 characters.
 - Labels such as "Account number:" and "-year-old" stay readable beside a hidden value.
 

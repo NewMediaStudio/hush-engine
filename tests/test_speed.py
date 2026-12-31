@@ -1,0 +1,70 @@
+"""Awkward text must not take long: no pattern may start over at every character."""
+
+import random
+import re
+import time
+
+import pytest
+
+from hush_engine.detectors import PIIDetector
+from hush_engine.detectors.addresses import whole_addresses
+from hush_engine.detectors.labelled_ids import find_columns, find_labelled_ids, whole_code
+from hush_engine.detectors.lower_case import lower_case_names, lower_case_places
+from hush_engine.detectors.name_evidence import names_by_position, numbers_and_usernames
+from hush_engine.detectors.names_addresses import find_names_and_addresses
+from hush_engine.detectors.place_parts import find_place_columns, find_place_parts
+from hush_engine.detectors.structured import find_structured
+
+SIZE = 5000
+_UNITS = {
+    "one long word": "a", "digits": "1234567890", "at signs": "a@", "apostrophes": "'", "newlines": "\n", "commas": ",", "tabs": "\t", "json": '{"a": "b", "city": 12}, ',
+    "csv": "Dana Whitlock,Port Ulwick,Called back late\n", "password": "password ", "capital words": "Aaa Bbb ", "all capitals": "AAA BBB ", "joined capitals": "Aaa-Bbb-", "chat": "[10:00] Abc: hi\n",
+}
+TEXTS = {name: (unit * (SIZE // len(unit) + 1))[:SIZE] for name, unit in _UNITS.items()}
+TEXTS["hex run"] = "".join(random.Random(1).choices("ABCDEFabcdef0123456789+/", k=SIZE))
+
+
+def _widen_every_code(text):
+    for m in re.finditer(r"\d+", text):
+        whole_code(text, *m.span(), "ID")
+
+
+FUNCTIONS = {
+    "whole_addresses": lambda t: whole_addresses(t, t), "whole_code": _widen_every_code,
+    **{f.__name__: (lambda t, f=f: list(f(t))) for f in (
+        find_place_parts, find_place_columns, find_labelled_ids, find_columns, lower_case_names, lower_case_places, names_by_position, numbers_and_usernames,
+        find_names_and_addresses, find_structured)},
+}
+
+
+@pytest.mark.parametrize("name", TEXTS)
+def test_no_finder_is_slow(name):
+    slow = {}
+    for function, run in FUNCTIONS.items():
+        start = time.process_time()
+        run(TEXTS[name])
+        if (seconds := time.process_time() - start) > 2:
+            slow[function] = round(seconds, 1)
+    assert not slow
+
+
+@pytest.fixture(scope="module")
+def detector():
+    return PIIDetector()
+
+
+@pytest.mark.parametrize("name", ["hex run", "capital words", "all capitals", "csv", "at signs", "password"])
+def test_a_whole_scan_is_not_slow(detector, name):
+    # Far above the usual half second, far below the 7 to 50 seconds these took
+    start = time.process_time()
+    detector.analyze_text(TEXTS[name])
+    assert time.process_time() - start < 6
+
+
+@pytest.mark.parametrize("text,part,whole", [
+    ("no. CUST-48213-AB today", "48213", "CUST-48213-AB"), ("ref AB/12.C-9 x", "9", "AB/12.C-9"), ("see ab/12-9 x", "9", "12-9"), ("a -12-9 x", "9", "12-9"),
+])
+def test_a_code_is_widened_as_before(text, part, whole):
+    at = text.rindex(part)
+    start, end = whole_code(text, at, at + len(part), "ID")
+    assert text[start:end] == whole
