@@ -139,6 +139,23 @@ Causes come from `python -m evaluation.insights`. Practice documents: `evaluatio
 
 Second set, `ids-2-check`, written before the rules: plates 53% to 94%, customer numbers 94% to 99%, passwords 75% to 93%, no more false alarms on its clean half. A plate without a label counts only in a line that mentions a vehicle.
 
+Third round, on outside documents: 4,000 from Nemotron-PII (NVIDIA, CC BY 4.0). Misses were read in the first 2,000 only. Fully hidden in the other 2,000, of which only scores were read:
+
+| | Before | Now |
+|---|---|---|
+| Web cookies | 5% | 96% |
+| Card security codes | 44% | 94% |
+| PINs | 66% | 92% |
+| SWIFT codes | 68% | 96% |
+| Coordinates | 85% | 98% |
+| User names | 76% | 86% |
+| National numbers | 92% | 95% |
+| Passwords | 92% | 95% |
+| Reference and unique IDs | 92% | 96% |
+
+False alarms per document there: 2.063 before, 2.069 now; in the first 2,000: 2.026 before, 2.019 now. Public web addresses, times of day and general facts such as occupation stay visible and still count as misses in that set.
+Practice set `ids-4-check` (28 ways a value can sit in a document): 62% before, 91% now.
+
 ## Addresses, and the 1.15.0 round as a whole
 Documents with a leak, and false alarms per document. `test` was run once, at the end.
 

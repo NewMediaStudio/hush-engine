@@ -28,8 +28,12 @@ _LABELS = [
      r"fecha de nacimiento|nacid[oa](?: el)?|data di nascita|nat[oa] il|data de nascimento|geboortedatum|data urodzenia", False),
     ("phone", "PHONE_NUMBER", rf"(?:(?:home|work|office|daytime|evening|contact|direct|emergency) )?(?:(?:tele)?phone|mobile|cell(?: ?phone)?|tel\.?|fax|landline|whatsapp)(?: {_NOUN})?|"
      r"(?:contact|callback|call ?back) (?:number|no\.?)|(?:handy|telefon|mobil|fax|rufnummer|telefoon)(?:nummer|nr\.?)?|t[ée]l[ée]phone|t[ée]l\.|portable|tel[ée]fono|m[óo]vil|celular|cellulare|telefone", False),
-    ("username", "USERNAME", r"user ?name|(?:log ?in|screen|account|display|nick) ?name|log ?in(?: id)?|handle|nickname|user id|user(?= ?[(\[])|benutzer(?:name|kennung)|anmeldename|"
+    ("username", "USERNAME", r"user ?name|user (?:named|called)|(?:log ?in|screen|account|display|nick) ?name|log ?in(?: id)?|handle|nickname|user id|user(?= ?[(\[])|benutzer(?:name|kennung)|anmeldename|"
      r"nom d['’]utilisateur|identifiant|(?:nombre de )?usuario|nome utente|gebruikersnaam|nome de usu[áa]rio", False),
+    ("pin", "CREDENTIAL", r"(?:(?:card )?(?:cvv|cvc|csc|cav|cid)2?(?: (?:code|number|value))?|cvn|card (?:verification|security) (?:code|value|number)|security code|(?:(?:new|old|current|confirm|temporary|card|access|door|gate|sim|unlock|atm) )?pins?(?: ?code| number)?)", False),
+    ("bank", "BANK_NUMBER", rf"(?:(?:bank|aba|wire) )?(?:routing|transit|sort)(?: ?{_NOUN}| ?code)|aba(?: {_NOUN})?|iban(?: {_NOUN})?|bankleitzahl|blz", False),
+    ("bic", "FINANCIAL", r"(?:swift|bic)(?: ?/? ?(?:bic|swift))?(?: (?:code|number|address|id))?", False),
+    ("cookie", "CREDENTIAL", r"(?:(?:http|session|web|browser|auth|login|set|tracking) ?)?cookies?(?: (?:information|value|data|header|string|id))?", False),
     ("secret", "CREDENTIAL",
      r"(?:(?:api|access|secret|auth|authentication|authorization|bearer|refresh|client|webhook|signing|private|encryption|shared|app|"
      r"login|temporary|temp|admin|root|user|account|db|database|wi ?fi|security|service|personal access|session|new|old|current|default) ){1,3}"
@@ -99,7 +103,7 @@ _STRAIGHT = re.compile(
     rf"(?P<sign>(?:(?:=>|:=|==?|->|→|\.{{2,20}}|[:|#–—\-/_^]|,(?=[ \"'])|\b{_VERB}\b(?:[ ]*:)?){_MARKS}[ \t\u00a0]*){{0,3}})(?P<line>\r?\n[ \t]*(?:\n[ \t]*)?(?:(?:[-*•]|\d{{1,2}}[.)])[ \t]+)?)?"
     rf"(?P<open>[{_QUOTE}(\[*<]{{0,3}})", re.IGNORECASE)
 # "on file is", ", which is", "you have for me is"
-_WORDS = re.compile(rf",?(?:[ ]+[a-z][a-z'’]*){{0,6}}?(?:[ ]+{_VERB}(?:[ ]*:?[ ]+|:[ ]*\n+[ \t]*)|[ ]*:[ ]*(?:\n{{0,2}}[ \t]*(?:[-*•]|\d{{1,2}}[.)])[ \t]+)?)(?P<open>[{_QUOTE}(]{{0,2}})", re.IGNORECASE)
+_WORDS = re.compile(rf"\)?,?(?:[ ]+[a-z][a-z'’]*){{0,6}}?(?:[ ]+{_VERB}(?:[ ]*:?[ ]+|:[ ]*\n+[ \t]*)|[ ]*:[*_]{{0,2}}[ ]*(?:\n{{0,2}}[ \t]*(?:[-*•]|\d{{1,2}}[.)])[ \t]+)?)(?P<open>[{_QUOTE}(]{{0,2}})", re.IGNORECASE)
 # "set the password to", "passcode, type", "has been changed to"
 _SET_TO = re.compile(rf",?(?:[ ]+[a-z]+){{0,5}}?[ ]+(?:to|type|enter|use|try)[ ]*:?[ ]+(?P<open>[{_QUOTE}(]{{0,2}})", re.IGNORECASE)
 # "... your member ID?" and the answer on the next line, after the speaker's name
@@ -188,7 +192,24 @@ def _letters_at(text: str, at: int) -> Optional[Tuple[int, int]]:
     return m.span()
 
 
-_USER_VALUE = re.compile(r"@?[A-Za-z][\w\-]{2,29}(?:\.[A-Za-z0-9][\w\-]{0,29}){0,3}(?![\w@(=]|://)")
+# Three digits on the back of a card, or the code that goes with it
+_PIN_VALUE = re.compile(r"\d{3,8}(?![\w%°]|[.,:/\-]\d|[ ](?:digits?|characters?|times|people|users|cards?)\b)")
+_BIC_VALUE = re.compile(r"(?=[A-Z0-9]*[A-Z]{4})[A-Z]{4}[A-Z0-9]{4,7}(?![\w\-])")
+# "sid=8f2c; Path=/; Secure": a cookie and what the browser may do with it
+_ATTRIBUTE = r"(?:Path|Domain|Expires|Max-Age|HttpOnly|Secure|SameSite|Priority|Partitioned)"
+_COOKIE_VALUE = re.compile(rf"[A-Za-z_][\w.\-]{{1,40}}=(?![=\s])[^\s;,\"'<>`()\[\]{{}}|]{{2,600}}"
+                           rf"(?:;[ ]?(?:{_ATTRIBUTE}(?:=(?:[A-Z][a-z]{{2}}, [^;\n\"'<>|)]{{8,24}}(?:GMT|UTC)|[^\s;\"'<>`|)\]]{{0,80}}))?|[A-Za-z_][\w.\-]{{1,40}}=[^\s;,\"'<>`()|]{{1,300}})){{0,12}}")
+_SHORT_SHAPES = {"pin": _PIN_VALUE, "bic": _BIC_VALUE, "cookie": _COOKIE_VALUE}
+
+
+def _short_at(kind: str, text: str, at: int) -> Optional[Tuple[int, int]]:
+    m = _SHORT_SHAPES[kind].match(text, at)
+    if not m or (kind == "bic" and m.group().lower() in _ordinary()):
+        return None
+    return m.start(), m.start() + len(m.group().rstrip(".,"))
+
+
+_USER_VALUE = re.compile(r"@?(?=[\w.\-]{3})[A-Za-z][\w\-]{0,29}(?:\.[A-Za-z0-9][\w\-]{0,29}){0,3}(?![\w@(=]|://)")
 _PHONE_VALUE = re.compile(r"(?:\+|\()?\d(?:[ ().\-/\u00a0]{0,2}\d){5,14}(?![\w]|[.,]\d)")
 _DAY = r"(?:0?[1-9]|[12]\d|3[01])"
 _DATE_VALUE = re.compile(
@@ -210,7 +231,7 @@ def _user_at(text: str, at: int) -> Optional[Tuple[int, int]]:
         return None
     if value.isalpha() and value == value.capitalize() and (len(value) < 6 or value[:3] not in ("The", "Mr", "Its")):
         return None
-    return m.span()
+    return m.end() - len(value), m.end()
 
 
 _CARD_VALUE = re.compile(r"\d(?:[ \u00a0\-]?\d){11,18}(?![\w\-])")
@@ -346,14 +367,23 @@ def _secret_at(text: str, at: int, opened: str, sign: str) -> Optional[Tuple[int
 
 # --- Putting label and value together -------------------------------------------------------------
 
+_STATUS = re.compile(r"(?i:(?:in)?active|failed|passed|enabled|disabled|expired|revoked|(?:in)?valid|pending|success(?:ful)?|required|ipv[46]|(?:aes|sha|rsa)-?\d{3,4})")
+
+
 def _value_at(kind: str, strict: bool, text: str, at: int, opened: str, sign: str) -> Optional[Tuple[int, int]]:
     if kind == "secret":
-        return _secret_at(text, at, opened, sign)
+        found = _secret_at(text, at, opened, sign)
+        value = text[slice(*found)] if found else ""
+        # Markdown: "**Rotation", "Policy:**", "|-----"
+        bare = value.strip("*_:|#")
+        return None if not any(c.isalnum() for c in bare) or _STATUS.fullmatch(bare) or (bare != value and (bare.isalpha() or value.startswith("**"))) else found
     if kind == "card":
         m = _CARD_VALUE.match(text, at)
         return m.span() if m else None
     if kind == "plate":
         return _plate_at(text, at)
+    if kind in _SHORT_SHAPES:
+        return _short_at(kind, text, at)
     if kind == "username":
         return _user_at(text, at)
     if kind in ("phone", "birth"):
@@ -387,17 +417,19 @@ def _labels(text: str) -> Iterator[_Label]:
 # "4821-A, 4822-B and 4823-C", "from 4821-A to 4822-B", "not 4821", a list with bullets or numbers
 _NEXT = re.compile(rf"[{_QUOTE}]?(?:[ ]*[,;][ ]*(?:and[ ]+|or[ ]+|not[ ]+|but[ ]+(?:[a-z]+[ ]+){{1,4}})?|[ ]+(?:and|or|nor|to|not|&|/|->|→|but[ ]+(?:[a-z]+[ ]+){{1,4}})[ ]+|"
                    rf"[ ]*\r?\n[ \t]*(?:[-*•]|\d{{1,2}}[.)])[ \t]+)(?P<open>[{_QUOTE}(]?)")
-_FAR = {"secret", "national", "plate", "device", "licence", "person", "unique", "card", "phone", "birth", "username"}
-_LINKED = re.compile(rf"(?:\b(?:is|was|be|been|says?|said|reads?|have|has|got|yes|down|contains?|entered|typed)[:,]?|[:>{_QUOTE}])[ ]*[{_QUOTE}(]?$|[.!?][ ]+$", re.IGNORECASE)
+_FAR = {"secret", "national", "plate", "device", "licence", "person", "unique", "card", "phone", "birth", "username", "pin", "bic", "cookie", "bank"}
+_LINKED = re.compile(rf"(?:\b(?:is|was|be|been|says?|said|reads?|have|has|got|yes|down|contains?|entered|typed|of|named|as|like|it['’]s)[:,]?|[:>{_QUOTE}])[ ]*[{_QUOTE}(]?$|[.!?][ ]+$", re.IGNORECASE)
 
 
 def _clear(kind: str, text: str, found: Optional[Tuple[int, int]]) -> bool:
     """A code that could not be a quantity, a product or a word, also at some distance from its label."""
-    if not found or kind in ("card", "phone", "birth", "username"):
+    if not found or kind in ("card", "phone", "birth", "username", "bic", "cookie"):
         return bool(found)
     value = text[slice(*found)]
     digits, letters = sum(c.isdigit() for c in value), sum(c.isalpha() for c in value)
     if _THING_BEFORE.search(text[max(0, found[0] - 16):found[0]]) or re.match(r"[^\W\d_]+ [a-z]", value):
+        return False
+    if kind == "pin":  # Too short to be sure of: it needs "is" or a colon
         return False
     if kind == "secret":
         return len(value) >= 7 and (digits >= 1 or bool(re.search(r"[!?#$%&*+=]", value[1:-1])))
@@ -412,11 +444,24 @@ def _further(label: _Label, text: str, at: int) -> Iterator[Tuple[int, int]]:
             found = code_at(text, m.end())
         if found and re.match(r"[A-Za-z_]\w*=", text[found[0]:found[1]]):
             return
+        # "whose username is gholt and lives there", "- Minimum length"
+        many = label.kind == "username" and text[label.end - 1] in "sS"  # "Logins: gholt, rmarsh"
+        if found and label.kind in ("username", "secret") and not many and text[slice(*found)].strip("*_:.").isalpha():
+            return
         # A list names its label once, so its later items may be plainer
         if not found or sum(c.isalnum() for c in text[slice(*found)]) < 4 or _THING_BEFORE.search(text[max(0, found[0] - 16):found[0]]):
             return
         yield found
         at = found[1]
+
+
+_RANGE = re.compile(r"\d{1,3}(?:\.\d+)?(?:-\d{1,3}(?:\.\d+)?)?")  # "Reference range: 150-450"
+# "R001", "NFR02": the rows of a list, not somebody's number
+_ROW_NAME = re.compile(r"[A-Z]{1,5}-?0\d{1,2}")
+
+
+_SAYS = {"secret": r"\b(?:is|was|of|says?|said|reads?|yes|typed|entered)[,]?[ ]+$",
+         "username": rf"\b(?:is|was|named|of|as|out to be|should be|says?|said|reads?|yes|typed|entered|contains?)[:,]?[ ]+[{_QUOTE}]?$|[:{_QUOTE}][ ]*$"}
 
 
 def _alone(text: str, found: Tuple[int, int], link: str) -> bool:
@@ -434,10 +479,17 @@ def _far(label: _Label, text: str, since: int, until: int) -> Optional[Tuple[int
         found = _value_at(label.kind, not linked, text, at, "", "is")
         if not found or (label.kind == "username" and not linked):
             continue
-        if _clear(label.kind, text, found) or (linked and sum(c.isalnum() for c in text[slice(*found)]) >= 4 and _alone(text, found, linked.group())):
+        # 'reset it with "Forgot"', "the rules are: Minimum"
+        if label.kind in ("secret", "username") and text[slice(*found)].isalpha() and not re.search(_SAYS[label.kind], linked.group() if linked else ""):
+            continue
+        if label.strict and _RANGE.fullmatch(text[slice(*found)]):
+            continue
+        if _clear(label.kind, text, found) or (linked and sum(c.isalnum() for c in text[slice(*found)]) >= (3 if label.kind == "pin" else 4) and _alone(text, found, linked.group())):
             return found
     start = max(since, label.start - 70)
     start = max(start, text.rfind("\n", start, label.start) + 1)
+    if label.kind == "secret":  # Not from the sentence or cell before
+        start = max([start] + [start + m.end() for m in re.finditer(r"[.!?|][ ]+", text[start:label.start])])
     last = None
     for m in re.finditer(rf"(?<![^\s(\[{_QUOTE}])[^\s(\[{_QUOTE}]", text[start:label.start]):
         found = _value_at(label.kind, True, text, start + m.start(), "", "is")
@@ -482,10 +534,18 @@ def _beside_labels(text: str) -> Iterator[Match]:
                     yield Match(*more, label.entity_type, 0.95, "labelled_bare")
                 continue
         for link in (_NESTED, _WORDS, _SET_TO, _ANSWER):
-            if label.kind == "bare" or (link is _SET_TO and label.kind != "secret"):
+            if label.kind == "bare" or (link is _SET_TO and label.kind not in ("secret", "pin")):
                 continue
             if not found and (m := link.match(text, label.end)):
                 found = _value_at(label.kind, label.strict, text, m.end(), m["open"], "is")
+                between = text[label.end:m.end()]
+                if found and label.kind == "secret" and text[slice(*found)].istitle() and text[slice(*found)].lower() in _ordinary():
+                    found = None  # "... to this address. The Client"
+                if found and link is _WORDS and ":" in between and not re.search(_VERB, between):
+                    value = text[slice(*found)].strip("*_")
+                    # "Reference range: 150-450"
+                    if (label.strict and _RANGE.fullmatch(value)) or (label.kind in ("secret", "username") and value.isalpha()):
+                        found = None
         # "48213-AB is my customer number", "48213-AB (customer number)"
         before_at = max(0, label.start - 40)
         b = _BEFORE.search(text[before_at:label.start])
@@ -495,6 +555,8 @@ def _beside_labels(text: str) -> Iterator[Match]:
             start = max(start, text.rfind("\n", start, value_end) + 1)
             for p in list(re.finditer(r"[^\s\"'“”`(),;]+", text[start:value_end]))[-6:]:
                 got = _value_at(label.kind, label.strict, text, start + p.start(), "", "is")
+                if got and label.kind == "secret" and text[slice(*got)].lower() in _ordinary():
+                    continue  # "The Client is responsible for keeping the password safe"
                 if got and got[1] <= value_end and not text[got[1]:value_end].strip("\"'”`’.)!?"):
                     yield Match(*got, label.entity_type, 0.95, f"labelled_{label.kind}")
                     found = found or got
@@ -529,8 +591,14 @@ def _cells(line: str, delimiter: str) -> List[Tuple[int, int]]:
         at = end + 1
 
 
+# Under these headings one small word is a user name: "gholt"
+_WHO = re.compile(r"(?:user|author|assignee|assigned to|owner|reporter|reviewer|committer|approver|account|(?:created|updated|modified|changed|performed|submitted|approved|accessed) by)s?", re.IGNORECASE)
+
+
 def _whole_label(cell: str) -> Optional[_Label]:
     cell = cell.strip(" :")
+    if _WHO.fullmatch(cell):
+        return _Label(0, 0, "username", "USERNAME", True)
     # The last words count: "primary customer id"
     end = len(re.sub(r"[ ]*\([^()]{1,20}\)$|[ ](?:on file|on record|used|given|now|here|today)$", "", cell))
     m = next((x for x in _LABEL.finditer(cell) if x.end() == end), None)
@@ -540,7 +608,7 @@ def _whole_label(cell: str) -> Optional[_Label]:
     return _Label(0, 0, kind, entity_type, strict)
 
 
-_CELL_SHAPES = {"card": _CARD_VALUE, "site": _ADDRESS, "phone": _PHONE_VALUE, "birth": _DATE_VALUE}
+_CELL_SHAPES = {**_SHORT_SHAPES, "card": _CARD_VALUE, "site": _ADDRESS, "phone": _PHONE_VALUE, "birth": _DATE_VALUE}
 
 
 def _cell_value(label: _Label, cell: str) -> bool:
@@ -550,7 +618,9 @@ def _cell_value(label: _Label, cell: str) -> bool:
     if label.kind in _CELL_SHAPES:
         return bool(_CELL_SHAPES[label.kind].fullmatch(cell))
     if label.kind == "username":
-        return _user_at(cell, 0) == (0, len(cell))
+        return _user_at(cell, 0) in ((0, len(cell)), (1, len(cell))) and (not label.strict or (cell == cell.lower() and len(cell) >= 5))
+    if label.kind == "unique" and _ROW_NAME.fullmatch(cell):
+        return False
     if label.kind in _LETTERS and _letters_at(cell, 0) == (0, len(cell)):
         return True
     return (3 <= len(cell) <= 45 and len(cell.split()) <= 7 and sum(c.isdigit() for c in cell) >= 2
@@ -617,11 +687,54 @@ _NOT_AN_IP = re.compile(r"\b(?:v|ver|version|release|upgrade(?:d)?(?: from| to)?
 _IPV6 = re.compile(r"(?<![\w:.])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:){1,7}(?::?[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6}|:)(?![\w:])", re.IGNORECASE)
 
 
+# Four groups, the last of two digits: 3-3-3-2 numbers in Brazil and Russia
+_FOUR_GROUPS = re.compile(r"(?<![\w.\-])(?:\d{3}-\d{3}-\d{3}[ \-]\d\d|\d{3}\.\d{3}\.\d{3}-\d\d)(?![\w\-]|\.\d)")
+_PLACE = re.compile(r"(?<![\w.])(?:-?\d{1,2}\.\d{3,10}[ ]?°?[ ]?[NS][ ,;/]{1,3}-?\d{1,3}\.\d{3,10}[ ]?°?[ ]?[EW]\b|"
+                    r"(?:(?<=[Cc]oordinate )|(?<=[Cc]oordinates )|(?<=[Cc]oordinates: )|(?<=[Cc]oordinates:\*\* )|(?<=[Cc]oordinate:\*\* )|(?<=[|] ))"
+                    r"-?\d{1,2}\.\d{4,10}[ ]-?\d{1,3}\.\d{4,10}(?!\w|\.\d))")
+# "read_dev_7Kq...": the words say what the key is for, the rest is the key
+_KEY = re.compile(r"(?<![\w\-/=+])(?:(?:[a-z]{2,10}[_\-]){1,3}(?=[A-Za-z]*\d)(?=[a-z0-9]*[A-Z])(?=[A-Z0-9]*[a-z])[A-Za-z0-9]{16,80}|(?=[A-Za-z]*\d)[A-Za-z0-9]{28,80})(?![\w\-/=+])")
+_CHANGES = re.compile(r"[a-z][A-Z0-9]|[A-Z][0-9]|[0-9][A-Za-z]|[A-Z](?=[A-Z][a-z])")
+_HEX_GROUPS = re.compile(r"(?<![\w:])[0-9a-f]{4}(?:::?[0-9a-f]{3,4}){5,9}(?![\w:])", re.IGNORECASE)
+_CALL = re.compile(r"\b(?i:call|phone|ring|text|dial|reach (?:us|me|him|her|them|out)|contact|team|available|or)[^\n.\d]{0,40}?[ ](?i:at|on)?[ ]?(?P<value>0\d{1,3}[ \-]\d{3,4}[ \-]\d{3,4})(?![\w\-]|[.,]\d)")
+_SET_COOKIE = re.compile(rf"(?<![\w.\-])(?=[\w.\-]{{2,40}}=[^\s;]{{2,600}};[ ]?{_ATTRIBUTE}\b)")
+
+
+# Capitals, small letters, digits and marks in one word: a strong password, if the document speaks of passwords
+_ABOUT_PASSWORDS = re.compile(r"pass ?word|passwd|\bpwd\b|passphrase|credential|log ?in\b|sign ?in\b|kennwort|passwort|mot de passe|contrase", re.IGNORECASE)
+_STRONG = re.compile(rf"(?<![^\s:|,;>/({_QUOTE}])(?=[^\s!@#$%^&*]{{0,40}}[!@#$%^&*])[A-Za-z0-9!@#$%^&*?+~_\-]{{8,40}}(?=[.,;:]?(?:[\s|<){_QUOTE}]|$))")
+
+
+def _strong_passwords(text: str) -> Iterator[Match]:
+    if not _ABOUT_PASSWORDS.search(text):
+        return
+    for m in _STRONG.finditer(text):
+        value = m.group()
+        if (re.search("[a-z]", value) and re.search("[A-Z]", value) and re.search(r"\d", value) and re.search(r"[!@#$%^&*][A-Za-z0-9]|\d[!@#$%^&*]+$|[A-Za-z][!@#$%^&*]+$", value)
+                and len(set(value)) >= 7 and re.search("[!@#$%^*]", value) and not re.match(r"[@#$%&*-]", value)):
+            yield Match(m.start(), m.end(), "CREDENTIAL", 0.9, "strong_password")
+
+
 def _shapes(text: str) -> Iterator[Match]:
+    for m in _KEY.finditer(text):
+        value = re.split("[_\\-]", m.group())[-1]
+        # Letters and digits change places all the time in a random key, seldom in a name
+        if value.lower() != value != value.upper() and len(_CHANGES.findall(value)) * 3 >= len(value) and sum(c.isdigit() for c in value) >= 3:
+            yield Match(m.start(), m.end(), "CREDENTIAL", 0.9, "random_key")
+    for m in _HEX_GROUPS.finditer(text):
+        if re.search(r"\d", m.group()) and re.search(r"[a-fA-F]", m.group()):
+            yield Match(m.start(), m.end(), "IP_ADDRESS", 0.9, "ipv6")
+    for m in _CALL.finditer(text):
+        yield Match(m.start("value"), m.end("value"), "PHONE_NUMBER", 0.9, "call")
+    for m in _SET_COOKIE.finditer(text):
+        found = _short_at("cookie", text, m.start())
+        if found and not re.match(_ATTRIBUTE, text[found[0]:found[1]]):
+            yield Match(*found, "CREDENTIAL", 0.95, "cookie")
     for m in _UUID.finditer(text):
         if not _NOT_PRIVATE_UUID.search(text[max(0, m.start() - 24):m.start()]):
             yield Match(m.start(), m.end(), "ID", 0.9, "uuid")
     for pattern, entity_type, kind in [(_MAC, "ID", "mac_address"), (_CARD_GROUPS, "CREDIT_CARD", "card_groups"), (_UK_TEMPORARY, "NATIONAL_ID", "uk_temporary_number"),
+                                       (_FOUR_GROUPS, "NATIONAL_ID", "four_groups"), (_PLACE, "COORDINATES", "place"),
                                        (_PREFIXED, "ID", "prefixed_id")]:
         for m in pattern.finditer(text):
             yield Match(m.start(), m.end(), entity_type, 0.95, kind)
@@ -665,8 +778,33 @@ def _logins_and_paths(text: str) -> Iterator[Match]:
             yield Match(m.start("value"), m.start("value") + len(value), "ID", 0.95, "labelled_path")
 
 
+_REPEATED = {"ID", "NATIONAL_ID", "CREDENTIAL", "USERNAME", "PHONE_NUMBER", "BANK_NUMBER", "CREDIT_CARD", "FINANCIAL", "VEHICLE"}
+
+
+def _again(text: str, found: List[Match]) -> Iterator[Match]:
+    """A private value that has a label once is private everywhere in the document."""
+    known = {}
+    for m in found:
+        value = text[m.start:m.end]
+        if m.entity_type not in _REPEATED or not 4 <= len(value) <= 80 or value.lower() in _ordinary():
+            continue
+        # "2024" and "4821" can be a year or a sum too, so only a PIN is that short
+        if any(c.isdigit() for c in value) and (len(value) >= 6 or (m.kind == "labelled_pin" and not re.match(r"(?:19|20)\d\d$", value))) or \
+                (m.entity_type in ("USERNAME", "CREDENTIAL") and len(value) >= 6 and not value.istitle()):
+            known.setdefault(value, m)
+    if not known:
+        return
+    values = sorted(known, key=len, reverse=True)[:300]
+    taken = {(m.start, m.end) for m in found}
+    for m in re.finditer(r"(?<![\w\-])(?<!\d[.,])(?:" + "|".join(map(re.escape, values)) + r")(?![\w\-]|[.,]\d)", text):
+        if m.span() not in taken:
+            first = known[m.group()]
+            yield Match(m.start(), m.end(), first.entity_type, 0.95, first.kind)
+
+
 def find_labelled_ids(text: str) -> List[Match]:
-    return [m for finder in (_beside_labels, _sql, _shapes, _plates_in_prose, _logins_and_paths) for m in finder(text) if m.end > m.start]
+    found = [m for finder in (_beside_labels, _sql, _shapes, _strong_passwords, _plates_in_prose, _logins_and_paths) for m in finder(text) if m.end > m.start]
+    return found + list(_again(text, found))
 
 
 # --- No segment left behind ------------------------------------------------------------------------------
