@@ -12,6 +12,7 @@ Model: https://huggingface.co/smkrv/letopis-pii-mmbert-small-int8-coreml (Apache
 
 import json
 import os
+import re
 import sys
 import threading
 from pathlib import Path
@@ -34,6 +35,62 @@ TYPES = {
 SCORE = 0.85
 
 
+def _places(text, tokens):
+    """Where each token is in the text, as (start, end). tokenizers 1.0 no longer tells.
+
+    A token is the text itself, with "▁" for a space, and "▁" is also put before a word that
+    has no space. Letters the model does not know come as bytes, such as "<0xE2>".
+    Every letter has to match, so a place is right or this fails.
+    """
+    places, at, rest = [], 0, b""       # rest: bytes still to come of the letter at `at`
+    plain = text.replace("▁", " ")
+    for token in tokens:
+        byte = int(token[3:5], 16) if re.fullmatch("<0x[0-9A-F]{2}>", token) else None
+        rest = rest or (text[at:at + 1].encode() if byte is not None else b"")
+        if rest:
+            if rest[0] != byte:
+                break
+            places.append((at, at + 1))
+            rest = rest[1:]
+            at += not rest
+            continue
+        piece = token.replace("▁", " ")
+        if piece[0] == " " and plain[at:at + 1] != " ":
+            piece = piece[1:]
+            if not piece:                       # a "▁" on its own: the same letter as the next token
+                places.append((at, at + 1))
+                continue
+        start = at
+        if not plain.startswith(piece, at):     # "<mask>" takes the spaces before it
+            while plain[at:at + 1].isspace():
+                at += 1
+            if not plain.startswith(piece, at):
+                break
+        at += len(piece)
+        places.append((start, at))
+    if len(places) != len(tokens) or at != len(text):
+        raise RuntimeError("Letopis: the tokens do not fit the text")     # without the text, as this is logged
+    return places
+
+
+def _splitter(tokenizer):
+    """A function from a text to its token ids and their places, with any version of tokenizers."""
+    if hasattr(tokenizer, "compile"):       # 1.0 and later
+        compiled = tokenizer.compile()
+
+        def split(text):
+            ids = compiled.encode(text, add_special_tokens=False, truncation=None, padding=None).ids
+            return ids, _places(text, compiled.decode_tokens(ids))
+    else:
+        tokenizer.no_truncation()
+        tokenizer.no_padding()
+
+        def split(text):
+            encoded = tokenizer.encode(text, add_special_tokens=False)
+            return encoded.ids, encoded.offsets
+    return split
+
+
 class Letopis:
     def __init__(self, folder: Path):
         import CoreML
@@ -44,9 +101,7 @@ class Letopis:
         config = json.loads((folder / "config.json").read_text())
         self.labels = [config["id2label"][str(i)] for i in range(config["num_labels"])]
         self.length, self.o_bias = config["seq_len"], config["o_bias"]
-        self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
-        self.tokenizer.no_truncation()
-        self.tokenizer.no_padding()
+        self._split = _splitter(Tokenizer.from_file(str(folder / "tokenizer.json")))
         self.model, error = CoreML.MLModel.modelWithContentsOfURL_error_(
             NSURL.fileURLWithPath_(str(folder / config["model_file"])), None)
         if self.model is None:
@@ -83,8 +138,7 @@ class Letopis:
 
     def find(self, text):
         """Spans as (start, end, the model's label)."""
-        encoded = self.tokenizer.encode(text, add_special_tokens=False)
-        ids, places = encoded.ids, encoded.offsets
+        ids, places = self._split(text)
         if not ids:
             return []
         room, step = self.length - 2, (self.length - 2) // 2
