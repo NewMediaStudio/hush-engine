@@ -10,6 +10,8 @@ from typing import List, Optional, Tuple
 
 from PIL import Image
 
+from hush_engine.vision_request import perform
+
 try:
     import Vision
     from Cocoa import NSURL
@@ -252,13 +254,12 @@ class VisionOCR:
 
     def _read(self, ci_image, width: int, height: int, level) -> List[TextDetection]:
         """One pass of Apple's text recognition."""
-        request = Vision.VNRecognizeTextRequest.alloc().init()
-        request.setRecognitionLevel_(level)
-        request.setUsesLanguageCorrection_(True)
-        handler = Vision.VNImageRequestHandler.alloc().initWithCIImage_options_(ci_image, None)
-        success, _ = handler.performRequests_error_([request], None)
-        if not success:
-            raise RuntimeError("Text recognition failed on this image")
+        def ask():
+            request = Vision.VNRecognizeTextRequest.alloc().init()
+            request.setRecognitionLevel_(level)
+            request.setUsesLanguageCorrection_(True)
+            return request
+        request = perform(ask, ci_image, "Text recognition failed on this image")
 
         detections = []
         for observation in request.results() or []:

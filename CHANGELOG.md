@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Mac and returns its path; `detect_pii` lists categories, places and counts. Neither returns the private values, and
   macOS blocks the server from the network.
 
+### Fixed
+
+- **Images and PDFs:** when two different Pythons read text in pictures for the first time at the same moment, macOS could refuse
+  every picture until they were restarted. The engine now keeps Apple's prepared text model under a name of its own. The first
+  picture after this update can take about a minute, while macOS prepares the model again.
+- **Images and PDFs:** if macOS refuses to read a picture, the engine asks a second time. If it is refused again, the scan stops
+  with an error as before, and Apple's reason is in the log.
+
 ## [1.13.1] - 2026-12-30
 
 ### Fixed

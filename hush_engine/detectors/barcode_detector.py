@@ -18,6 +18,8 @@ from typing import List, Optional
 
 from PIL import Image
 
+from hush_engine.vision_request import perform
+
 logger = logging.getLogger(__name__)
 
 # Try Vision framework first (macOS native, zero-install)
@@ -152,15 +154,11 @@ class VisionBarcodeDetector:
             img_width = int(ci_width)
             img_height = int(ci_height)
 
-        request = Vision.VNDetectBarcodesRequest.alloc().init()
-        request.setSymbologies_(self._symbologies)
-
-        handler = Vision.VNImageRequestHandler.alloc().initWithCIImage_options_(ci_image, None)
-        success, error = handler.performRequests_error_([request], None)
-
-        if not success:
-            sys.stderr.write(f"[BarcodeDetector] Vision barcode detection failed: {error}\n")
-            raise RuntimeError("Barcodes could not be checked on this image")
+        def ask():
+            request = Vision.VNDetectBarcodesRequest.alloc().init()
+            request.setSymbologies_(self._symbologies)
+            return request
+        request = perform(ask, ci_image, "Barcodes could not be checked on this image")
 
         results = request.results()
         if not results:

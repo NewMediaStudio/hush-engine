@@ -14,6 +14,8 @@ from typing import List, Optional
 
 from PIL import Image
 
+from hush_engine.vision_request import perform
+
 # Try Vision framework first (macOS native, zero-install)
 VISION_AVAILABLE = False
 try:
@@ -99,16 +101,12 @@ class VisionQRDetector:
             img_width = int(ci_width)
             img_height = int(ci_height)
 
-        request = Vision.VNDetectBarcodesRequest.alloc().init()
-        # Filter to QR codes only (barcodes handled by barcode_detector.py)
-        request.setSymbologies_([Vision.VNBarcodeSymbologyQR])
-
-        handler = Vision.VNImageRequestHandler.alloc().initWithCIImage_options_(ci_image, None)
-        success, error = handler.performRequests_error_([request], None)
-
-        if not success:
-            sys.stderr.write(f"[QRDetector] Vision QR detection failed: {error}\n")
-            raise RuntimeError("QR codes could not be checked on this image")
+        def ask():
+            request = Vision.VNDetectBarcodesRequest.alloc().init()
+            # Filter to QR codes only (barcodes handled by barcode_detector.py)
+            request.setSymbologies_([Vision.VNBarcodeSymbologyQR])
+            return request
+        request = perform(ask, ci_image, "QR codes could not be checked on this image")
 
         results = request.results()
         if not results:
