@@ -208,3 +208,13 @@ def test_other_words_commands_and_paths(text, value):
 ])
 def test_pass_is_not_always_a_password(text):
     assert find_labelled_ids(text) == []
+
+
+@pytest.mark.parametrize("piece", ["password aA1!", "login: gholt, ", "pin 4821 ", "cookie a=b; ", "ID: 4821-77 "])
+def test_repeated_labels_do_not_slow_the_search(piece):
+    import time
+
+    from hush_engine.detectors.labelled_ids import find_labelled_ids
+    start = time.process_time()
+    find_labelled_ids((piece * 20000)[:20000])
+    assert time.process_time() - start < 1

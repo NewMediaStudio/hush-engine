@@ -348,9 +348,12 @@ def _secret_at(text: str, at: int, opened: str, sign: str) -> Optional[Tuple[int
         return None
     if re.fullmatch(r"[A-Za-z]{3,}(?:[-_.][A-Za-z]{3,}){2,}", value) and (sign.strip() or value != value.lower()):
         return at, end  # coffee-orange-silver
-    if not quote and mark and digit:  # "V9#d C5#f"
+    if not quote and mark and digit and len(value) <= 12:  # "V9#d C5#f"
         shape = _shape(value)
-        while (m := re.match(r"[ ](\S{3,12})", text[end:end + 14])) and _shape(m[1].rstrip(".,;")) == shape:
+        for _ in range(4):
+            m = re.match(r"[ ](\S{3,12})", text[end:end + 14])
+            if not m or _shape(m[1].rstrip(".,;")) != shape:
+                break
             end += 1 + len(m[1].rstrip(".,;"))
     if digit and (letter or mark or len(value) >= 6 or (sign.strip() and len(value) >= 4)) and not _NOT_A_CODE.fullmatch(inner):
         return at, end
