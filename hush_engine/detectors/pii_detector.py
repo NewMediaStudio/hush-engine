@@ -11,13 +11,13 @@ from typing import Dict, List, Optional, Set
 
 import pandas as pd
 from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
-from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
 from .lower_case import lower_case_names, lower_case_places
 from .name_evidence import complete_names, implausible, known_names, lower_case_words, numbers_and_usernames
 from .names_addresses import find_names_and_addresses, tidy_person_spans
+from .ordinary_text import QuickContextEnhancer, only_ordinary_words, respect_capitals, without_labels
 from .structured import find_structured
 
 # Phone number validation using Google's libphonenumber
@@ -394,7 +394,7 @@ class PIIDetector:
 
         # Context enhancer: boost score by 0.35 when context words found
         # within a 5-token window (e.g., "Patient John Smith" boosts PERSON)
-        context_enhancer = LemmaContextAwareEnhancer(
+        context_enhancer = QuickContextEnhancer(
             context_similarity_factor=0.35,
             min_score_with_context_similarity=0.4,
             context_prefix_count=10,  # Wider window for structured/HTML text
@@ -542,7 +542,8 @@ class PIIDetector:
                     name="canadian_address_full",
                     # More permissive: matches anything that looks like an address leading up to PROV POSTAL
                     # Handles optional comma and multiple spaces
-                    regex=rf"[\w\s\-.'']+,?\s+{provinces}\s+{postal}",
+                    # Starts only where such a run starts, or long pages take seconds
+                    regex=rf"(?<![\w\s\-.''])[\w\s\-.'']+,?\s+{provinces}\s+{postal}",
                     score=0.9,
                 )
             ],
@@ -4088,7 +4089,7 @@ class PIIDetector:
                 # Mixed case + digits + special chars (8-20 chars): z9P@m3Kt#7nY5
                 Pattern(
                     name="complex_password",
-                    regex=r"\b(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*!])[A-Za-z\d@#$%^&*!]{8,20}\b",
+                    regex=r"\b(?=[A-Za-z\d@#$%^&*!]*[a-z])(?=[A-Za-z\d@#$%^&*!]*[A-Z])(?=[A-Za-z\d@#$%^&*!]*\d)(?=[A-Za-z\d]*[@#$%^&*!])[A-Za-z\d@#$%^&*!]{8,20}\b",
                     score=0.75,
                 ),
                 # CamelCase with special chars: PurpleElephant!SkyDolphin
@@ -5375,7 +5376,7 @@ class PIIDetector:
                 # Very generic - requires context to avoid FPs
                 Pattern(
                     name="generic_alphanum_id",
-                    regex=r"\b(?=.*[A-Z])(?=.*\d)[A-Z\d]{8,16}\b",
+                    regex=r"\b(?=\d*[A-Z])(?=[A-Z]*\d)[A-Z\d]{8,16}\b",
                     score=0.40,  # Low - requires context boost
                 ),
                 # Accented name + digits: GÜLLE5612269725, YÂSIN-307067-9-595
@@ -9082,7 +9083,7 @@ class PIIDetector:
         )
 
         entities = []
-        for r in results:
+        for r in respect_capitals(results, text):
             entity_type = r.entity_type
             if entity_type.startswith("US_"):
                 entity_type = entity_type[3:]
@@ -9155,7 +9156,7 @@ class PIIDetector:
 
         # Drop guesses that the rest of the document speaks against
         lower = lower_case_words(text)
-        entities = [e for e in entities if not implausible(e, text, lower)]
+        entities = [e for e in entities if not implausible(e, text, lower) and not only_ordinary_words(e, text)]
 
         # Pass 4.5: Exact formats and labelled values, which need no such filter
         entities.extend(
@@ -9250,6 +9251,8 @@ class PIIDetector:
             if settings.is_enabled(e.entity_type) and e.confidence >= (
                 settings.user_threshold(e.entity_type) or ENTITY_THRESHOLDS.get(e.entity_type, DEFAULT_THRESHOLD))
         ]
+
+        entities = self._deduplicate_entities(without_labels(entities, text))
 
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width
