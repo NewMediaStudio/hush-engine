@@ -193,6 +193,15 @@ def main():
         for c in checks:
             add(*c)
 
+        # The tests above skip this one, as torch is not a development tool
+        env = next(iter(installs.values()))
+        code, text = run([env / "bin/python", "-m", "pip", "install", "-q", f"{wheel}[privacy-filter]"], work, home)
+        if code == 0:
+            code, text = run([env / "bin/python", "-m", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider", "tests/test_tree_model.py"], work / "tests-only", home)
+        (work / "privacy-filter.log").write_text(text)
+        last = (text.strip().splitlines() or ["no result"])[-1].strip("= ")
+        add("Beside torch, for the Privacy Filter", code == 0 and "passed" in last and "skipped" not in last, last[-300:])
+
         if platform.system() == "Darwin":
             (work / "saved").mkdir()
             script = work / "scan.py"

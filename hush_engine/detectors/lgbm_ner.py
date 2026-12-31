@@ -20,23 +20,16 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 logger = logging.getLogger(__name__)
 
-# Eager import for LightGBM (required for model loading)
-# Note: Lazy import was causing segfaults due to import order issues
-_lgbm = None
-_LGBM_AVAILABLE = False
-
+# The reader of the trained models. `python -m evaluation --without lightgbm` blocks it
 try:
-    import lightgbm as lgbm
-    _lgbm = lgbm
+    from .tree_model import load_model
     _LGBM_AVAILABLE = True
-    logger.debug("LightGBM available")
 except ImportError:
     _LGBM_AVAILABLE = False
-    logger.info("LightGBM not installed. Install with: pip install lightgbm")
 
 
 def _check_lgbm():
-    """Check if LightGBM is available."""
+    """Check if the trained models can be read."""
     return _LGBM_AVAILABLE
 
 
@@ -135,7 +128,7 @@ class LightGBMNERClassifier:
 
     @property
     def is_available(self) -> bool:
-        """Check if this classifier is available (model exists and LightGBM installed)."""
+        """Check if this classifier is available (the model exists and can be read)."""
         return _check_lgbm() and self.model_path.exists()
 
     def load(self) -> bool:
@@ -153,7 +146,7 @@ class LightGBMNERClassifier:
             return False
 
         try:
-            self._model = _lgbm.Booster(model_file=str(self.model_path))
+            self._model = load_model(self.model_path)
             logger.info(f"Loaded LightGBM model for {self.entity_type}")
             return True
         except Exception as e:
@@ -183,7 +176,7 @@ class LightGBMNERClassifier:
             return []
 
         try:
-            # Convert to format LightGBM expects
+            # One row for each token
             import numpy as np
 
             from .feature_extractor import FEATURE_NAMES
@@ -452,7 +445,7 @@ def detect_entities_lightweight(text: str) -> List[Dict[str, Any]]:
 
 
 def is_lightweight_available() -> bool:
-    """Check if lightweight NER is available (LightGBM installed + models exist)."""
+    """Check if lightweight NER is available (the models exist and can be read)."""
     if not _check_lgbm():
         return False
 

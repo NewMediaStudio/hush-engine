@@ -56,12 +56,6 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor, as_completed, TimeoutError as FuturesTimeoutError
 from html import escape
 
-# IMPORTANT: Import lightgbm early to avoid segfault with import order issues
-try:
-    import lightgbm
-except ImportError:
-    pass
-
 # Add parent directory to Python path for hush_engine imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 

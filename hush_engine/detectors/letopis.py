@@ -120,6 +120,7 @@ class Letopis:
         return spans
 
 
+FILES = ["config.json", "tokenizer.json", "MMBertPII.mlmodelc/*"]     # what the engine reads
 _model: Optional[Letopis] = None
 _failed = False
 _loading = threading.Lock()
@@ -129,11 +130,13 @@ def _load() -> Optional[Letopis]:
     global _model, _failed
     with _loading:
         if _model is None and not _failed:
+            from hush_engine.offline import local_model, report
             try:
-                from hush_engine.offline import local_model
-                _model = Letopis(Path(local_model(os.environ.get("HUSH_LETOPIS_MODEL") or MODEL_ID, REVISION)))
+                _model = Letopis(Path(local_model(os.environ.get("HUSH_LETOPIS_MODEL") or MODEL_ID, REVISION, FILES)))
+                report("letopis", None)
             except Exception as e:
                 _failed = True
+                report("letopis", str(e))
                 sys.stderr.write(f"[Letopis] Switched on, but not used: {e}\n")
         return _model
 

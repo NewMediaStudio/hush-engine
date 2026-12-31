@@ -386,6 +386,8 @@ python tools/bootstrap_ci.py --dataset tests/data/synthetic_golden.json
 
 ### Training LightGBM classifiers
 
+Training needs `pip install -e ".[dev]"` and `brew install libomp`. The engine reads the trained models without LightGBM.
+
 ```bash
 python tools/train_lgbm_ner.py --entity-type PERSON --samples 5000
 python tools/train_lgbm_ner.py --all --ai4privacy --augment --samples 10000
