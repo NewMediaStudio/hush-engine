@@ -2,6 +2,7 @@
 
     python -m evaluation --split places          tune on these
     python -m evaluation --split places-check    other templates, streets and towns: scores only
+    python -m evaluation --split places-2        other shapes, and its places-2-check
     python -m evaluation --split places-clean    nothing private, much that looks like an address
 
 The first address set (practice.py) has well-formed addresses in short sentences.
@@ -206,6 +207,45 @@ _T: Dict[str, List[str]] = {
         "Next of kin: {PERSON}, {STREET}, {CITY}, {REGION}",
         "Police were called to {STREET} shortly after nine.",
         "Ship-to address: {STREET} / {CITY} / {REGION} / {CODE}",
+    ],
+    # A second batch in other shapes, written after the first was solved
+    "places-2": [
+        '<address street="{STREET}" city="{CITY}" state="{REGION}" zip="{CODE}" verified="true"/>',
+        "**Street:** {STREET}\n**City:** {CITY}\n**Postcode:** {CODE}",
+        "City: {CITY}, State: {REGION}, ZIP: {CODE}",
+        "ts=1718 level=info user=77 city={CITY} zip={CODE} street={STREET} result=ok",
+        "customer = {{'address': '{STREET}', 'city': '{CITY}', 'zip_code': {CODE}, 'vip': False}}",
+        '{{"address": ["{STREET}", "{CITY}", "{REGION} {CODE}"]}}',
+        '{{"formatted": "{STREET}\\n{CITY}, {REGION} {CODE}", "source": "manual"}}',
+        "Name            Street                              City               Zip\n{PERSON}   {STREET}   {CITY}   {CODE}",
+        "address,phone\n{STREET} {CITY} {REGION} {CODE},on file",
+        "<div class=\"adr\"><span class=\"street-address\">{STREET}</span>, <span class=\"locality\">{CITY}</span> <span class=\"postal-code\">{CODE}</span></div>",
+        "The premises at {FULL} are leased as they stand.", "Office:\n{FULL}\nOpening hours by appointment.",
+        "{PERSON}, of {FULL}, being duly sworn, says:", "From: {PERSON}\nSubject: new address\n\nHi, we moved! It's {STREET}, {CITY} now. Old one still works until May.",
+        "Dispatch: unit needed at {STREET}, cross street unknown.", "He gave his address as {STREET}, {CITY}, and signed the form.",
+        "- Site 1: {FULL}\n- Site 2: {FULL}", "1. {PERSON}, {FULL}\n2. {PERSON}, {FULL}", "Pick up: {STREET}, {CITY}. Drop off: {STREET}, {CITY}.",
+        "Insured location: {FULL}   Year built: 1987   Roof: tile", "Your parcel is on its way to {CITY}. It will reach {CODE} tomorrow.",
+        "Home: {STREET}\n      {CITY}, {REGION} {CODE}\nWork: same", "Customer in {CITY} reports no hot water.", "Weather for {CITY}, {REGION}: rain, 12 degrees.",
+        "Country: {COUNTRY}\nPost code: {CODE}\nCity: {CITY}\nStreet and number: {STREET}", "The tenant at {STREET} has not paid since March.",
+    ],
+    "places-2-check": [
+        '<location address1="{STREET}" town="{CITY}" postcode="{CODE}" type="depot"/>',
+        "* *Address*: {STREET}\n* *City*: {CITY}\n* *Zip code*: {CODE}",
+        "Town: {CITY}; Postcode: {CODE}; Address: {STREET}",
+        "event=order_created ship_city={CITY} ship_zip={CODE} ship_address={STREET} total=20",
+        "row = dict(street='{STREET}', city='{CITY}', postal_code='{CODE}', active=True)",
+        '{{"addressLines": ["{STREET}"], "locality": "{CITY}", "postalCode": "{CODE}"}}',
+        '{{"mailing": "{STREET}\\n{CITY} {REGION} {CODE}", "id": 9}}',
+        "Contact        Address                             Town              Postcode\n{PERSON}   {STREET}   {CITY}   {CODE}",
+        "id;home\n17;{STREET}, {CITY}, {REGION} {CODE}",
+        "<li itemprop=\"streetAddress\">{STREET}</li><li itemprop=\"addressLocality\">{CITY}</li><li itemprop=\"postalCode\">{CODE}</li>",
+        "Title to the land at {FULL} passes on completion.", "Head office\n{FULL}\nOpen weekdays",
+        "I, {PERSON}, residing at {FULL}, make this statement freely.", "Hey, can you drop the keys at {STREET}, {CITY}? Thanks a lot!",
+        "Smoke reported at {STREET}, caller on scene.", "She listed {STREET}, {CITY}, as her last address.",
+        "a) {FULL}\nb) {FULL}", "{PERSON} - {FULL}\n{PERSON} - {FULL}", "Origin: {STREET}, {CITY}\nDestination: {STREET}, {CITY}",
+        "Subject property: {FULL}. Lot size 0.25 acre. Zoned residential.", "Your order leaves {CITY} tonight and should arrive in {CODE} on Friday.",
+        "Deliver to:   {STREET}\n              {CITY} {REGION} {CODE}\nSignature: ________", "A resident of {CITY} complained about the noise.", "Flights to {CITY}, {REGION} are delayed.",
+        "Land: {COUNTRY}\nPLZ: {CODE}\nOrt: {CITY}\nStraße: {STREET}", "The leak at {STREET} was fixed on Tuesday.",
     ],
 }
 _CLEAN = [
