@@ -11,6 +11,7 @@ column. In running text a town is found after words such as "born in" and "lives
 import re
 from typing import Dict, Iterator, List, Optional, Tuple
 
+from hush_engine.data.companies_database import get_companies_db
 from hush_engine.data.names_database import get_names_database
 
 from .addresses import _CODE, _COUNTRY, _PLACE, _REGION, _UP, _everyday, _with_capitals
@@ -205,7 +206,10 @@ def _people(text: str) -> Iterator[Match]:
             if (m["clock"] or chat) and words and not re.fullmatch(_ROLE, m["value"], re.IGNORECASE) and _is_person(words) and not _NO_VALUE.match(m["value"]):
                 yield Match(*m.span("value"), "PERSON", 0.85, "speaker")
     for m in _DONE_BY.finditer(text):
-        if _is_person(re.findall(r"[^\W\d_]{2,}", m["value"])) and not _MONTH.match(m["value"]):
+        words = re.findall(r"[^\W\d_]{2,}", m["value"])
+        # "signed by Congress in May": a name no list knows must end the phrase
+        known = any(get_names_database().is_name(w) for w in words) or re.match(r"[ \t]*(?:[,.;)\n]|$)", text[m.end():])
+        if known and _is_person(words) and not _MONTH.match(m["value"]) and not get_companies_db().is_company(m["value"]):
             yield Match(*m.span("value"), "PERSON", 0.85, "done_by")
     for m in _TITLED_CAPITALS.finditer(text):
         if m["sure"] or not _everyday(m["value"]) or get_names_database().is_last_name(m["value"].capitalize()):

@@ -21,7 +21,9 @@ _LABELS = [
     ("secret", "CREDENTIAL",
      r"(?:(?:api|access|secret|auth|authentication|authorization|bearer|refresh|client|webhook|signing|private|encryption|shared|app|"
      r"login|temporary|temp|admin|root|user|account|db|database|wi ?fi|security|service|personal access|session|new|old|current|default) ){1,3}"
-     r"(?:key|token|secret|password|passwd|pwd|pass|passphrase|passcode)(?: hash)?|password|passwd|pwd|passphrase|passcode|token|secret|bearer", False),
+     r"(?:key|token|secret|password|passwd|pwd|pass|passphrase|passcode)(?: hash)?|password|passwd|pwd|passphrase|passcode|token|secret|bearer|"
+     # Short and foreign words for it. "Pass" is also a verb and a ticket, so it must be followed by a sign or "is"
+     r"pw|pass(?=[\"']?\s*(?:[:=,;|<>]|is\b|$))|passwort|kennwort|mot de passe|contrase[ñn]a|senha|wachtwoord|has[łl]o|l[öo]senord", False),
     ("national", "NATIONAL_ID",
      rf"ssn(?: ?/? ?i?tin)?(?: {_NOUN})?|social security(?: {_NOUN})?|(?:national insurance|ni) {_NOUN}|nino|"
      rf"(?:national|personal|citizen|tax)(?: identity| identification| id)?(?: card)? {_NOUN}|identity card(?: {_NOUN})?|identity {_NOUN}|"
@@ -41,7 +43,9 @@ _LABELS = [
      r"(?:customer|cust\.?|client|shopper|buyer|patron|purchaser|subscriber|member|membership|employee|emp\.?|staff(?: member)?|personnel|worker|payroll|badge|contractor|operator|officer|agent|crew|clock|provider|physician|"
      r"(?:account|policy|card) ?holder|account|acct\.?|(?:(?:health|insurance|medical|dental) )?(?:policy|plan|insurance|group|coverage|scheme)(?: (?:policy|plan|member|beneficiary|group|card))?|"
      r"health card|insured|beneficiary|medicare|medicaid|patient|student|pupil|applicant|candidate|participant|subject|user|profile|person|"
-     rf"resident|tenant|guest|visitor|passenger|travell?er|donor|voter|loyalty|rewards|frequent flyer|contact) {_NOUN}|hicn", False),
+     rf"resident|tenant|guest|visitor|passenger|travell?er|donor|voter|loyalty|rewards|frequent flyer|contact) {_NOUN}|hicn|"
+     r"kunden(?: ?nummer| ?nr\.?| id)|kundennr\.?|(?:num[ée]ro|n[°ºo]\.?|code|identifiant) (?:de )?client|(?:n[úu]mero|c[óo]digo|n[°ºo]\.?|id) (?:de |do )?cliente|"
+     r"klant(?:en)? ?nummer|codice cliente|numer klienta|kund ?nummer|crm {_NOUN}".replace("{_NOUN}", _NOUN), False),
     ("card", "CREDIT_CARD",
      rf"(?:(?:credit|debit|payment|bank|prepaid|corporate) )?card(?: {_NOUN})?|visa(?: card)?(?: {_NOUN})?|master ?card|amex|american express|cc(?: {_NOUN})?", True),
     # Without "ID" or "number", only a clear code right beside it counts: "employee E10442"
@@ -102,7 +106,7 @@ _PUBLIC = re.compile(r"(?:RFC|ISO|IEC|IEEE|ANSI|DIN|PEP|CVE|CWE|USC|CFR|ICD|CPT|
 _NOT_A_CODE = re.compile(
     r"(?:19|20)\d\d(?:[-/](?:19|20)?\d\d)?|\d{1,2}[-/.]\d{1,2}[-/.](?:19|20)\d\d|(?:19|20)\d\d[-/.]\d{1,2}[-/.]\d{1,2}(?:T[\d:.]+Z?)?|"
     r"\d{1,2}[-/]\d{1,2}[-/]\d\d|\d{1,2}:\d\d(?::\d\d)?(?:am|pm)?|\d{1,6}\.\d{1,2}|(?-i:\d+(?:st|nd|rd|th|x|k|m|s|ms|px|am|pm|d|h|gb|mb|kb))|"
-    r"v\d{1,3}(?:\.\d+)*|\d{1,3}(?:\.\d{1,3}){2}|u?int\d+|float\d+|varchar\d*|utf-?\d+|base\d\d|sha-?\d+|md5|oauth2?|"
+    r"v\d{1,3}(?:\.\d+)*|(?!\d{3}\.\d{3}\.\d\d)\d{1,3}(?:\.\d{1,3}){2}|u?int\d+|float\d+|varchar\d*|utf-?\d+|base\d\d|sha-?\d+|md5|oauth2?|"
     r"(?-i:[a-z]+-\d{1,2}|\d+-[a-z]+(?:-[a-z]+)*)|x{3,}", re.IGNORECASE)
 
 
@@ -361,6 +365,8 @@ def _beside_labels(text: str) -> Iterator[Match]:
             sure = found and (re.search("[:#=]", m["sign"]) or re.fullmatch(r"\d{4,}", text[slice(*found)]))
             if _clear(label.kind, text, found) or sure:
                 yield Match(*found, label.entity_type, 0.95, "labelled_bare")
+                for more in _further(label, text, found[1]):
+                    yield Match(*more, label.entity_type, 0.95, "labelled_bare")
                 continue
         for link in (_WORDS, _SET_TO, _ANSWER):
             if label.kind == "bare" or (link is _SET_TO and label.kind != "secret"):
@@ -517,8 +523,29 @@ def _shapes(text: str) -> Iterator[Match]:
             yield Match(m.start(), m.end(), "IP_ADDRESS", 0.95, "ipv6")
 
 
+# Logins on a command line and in short notes: curl -u guest:x7Kq, sshpass -p 'x7Kq', "credentials: guest / x7Kq"
+_LOGIN_PAIR = re.compile(
+    r"\b(?:curl|http|wget|smbclient|rclone|ldapsearch)\b[^\n]{0,120}?[ ](?:-u|--user|-a|-U)[ =]?[\"']?[\w.@\-]+[:%](?P<a>[^\s\"']{4,60})|"
+    r"\bsshpass[ ]+-p[ ]?[\"']?(?P<b>[^\s\"']{4,60})|"
+    r"\b(?i:credentials?|log-?in(?: details| data)?|access|account|user)[ ]?(?::|=|are|is)[ ]*[\w.@\-]{2,40}[ ]*/[ ]*(?P<c>[^\s\"',;]{4,60})")
+_ACCOUNT_PATH = re.compile(r"/(?:customers?|clients?|accounts?|users?|members?|patients?|subscribers?|employees?)/(?P<value>[A-Za-z0-9][\w.\-]{3,50})(?=[/?#\s\"']|$)", re.IGNORECASE)
+
+
+def _logins_and_paths(text: str) -> Iterator[Match]:
+    for m in _LOGIN_PAIR.finditer(text):
+        group = m.lastgroup
+        found = _secret_at(text, m.start(group), "", ":")
+        value = text[slice(*found)] if found else ""
+        if any(not c.isalpha() for c in value) or len(value) >= 12:
+            yield Match(*found, "CREDENTIAL", 0.95, "labelled_secret")
+    for m in _ACCOUNT_PATH.finditer(text):
+        value = m["value"].rstrip(".")
+        if sum(c.isdigit() for c in value) >= 3 and not _NOT_A_CODE.fullmatch(value):
+            yield Match(m.start("value"), m.start("value") + len(value), "ID", 0.95, "labelled_path")
+
+
 def find_labelled_ids(text: str) -> List[Match]:
-    return [m for finder in (_beside_labels, _sql, _shapes, _plates_in_prose) for m in finder(text) if m.end > m.start]
+    return [m for finder in (_beside_labels, _sql, _shapes, _plates_in_prose, _logins_and_paths) for m in finder(text) if m.end > m.start]
 
 
 # --- No segment left behind ------------------------------------------------------------------------------
