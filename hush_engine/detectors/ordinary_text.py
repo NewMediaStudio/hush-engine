@@ -74,7 +74,8 @@ _LABEL_WORDS = (r"account|acct|a/c|bank|routing|transit|sort|code|checking|savin
                 r"mobile|cell|fax|call|home|work|office|daytime|evening|contact|ssn|social|security|aged?|date|dob|birth|born|of|"
                 r"card|credit|debit|passport|driver'?s?|licen[cs]e|patient|member|policy|invoice|order|customer|"
                 r"balance|amount|total|salary|email|e-mail|mail|ip|address|id|is|the|my|your|at|on|and")
-_BEFORE = re.compile(rf"(?:(?:{_LABEL_WORDS})\b[.:#=\s\-–]*)+(?=[\w(+$€£*])", re.IGNORECASE)
+# A label ends in a space or a colon. "ID-20417" and "ACCT20417" are one value, so nothing is cut off there
+_BEFORE = re.compile(rf"(?:(?:{_LABEL_WORDS})(?:\s*[:#=][\s:#=]*|\.?\s+(?:[-–—]\s+)?))+(?=[\w(+$€£*])", re.IGNORECASE)
 _AFTER_AGE = re.compile(r"[\s\-]*(?:years?|yrs?)?[\s\-]*(?:of\s+age|old)?\.?$", re.IGNORECASE)
 
 
@@ -172,7 +173,9 @@ def without_labels(entities: List, text: str) -> List:
             start, end = e.start, e.end
             m = _BEFORE.match(text, start, end)
             # Something with a digit or an @ must be left, or the words were the value
-            if m and re.search(r"[\d@]", text[m.end():end]) and not re.search(r"\d", text[start:m.end()]):
+            if m and re.search(r"[\d@]", text[m.end():end]) and not (
+                    # "ACCT 20417" may be a code as it stands
+                    m.group().isupper() and not re.search(r"[:#=]", m.group())):
                 start = m.end()
             if e.entity_type == "AGE":
                 m = _AFTER_AGE.search(text, start, end)
