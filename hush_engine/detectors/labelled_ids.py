@@ -9,26 +9,26 @@ import ipaddress
 import re
 from typing import Iterator, List, NamedTuple, Optional, Tuple
 
-from .structured import Match
+from .structured import _PROSE, Match
 
 # --- Labels ---------------------------------------------------------------------------
 # One space stands for a space, a hyphen, an underscore or nothing: "customer id", customer_id, customerId
 
-_NOUN = r"(?:(?:ref(?:erence)? )?(?:uu?id|id|identifier|number|num|nbr|no\.?|nr\.?|#|code)|ref(?:erence)?)"
+_NOUN = r"(?:(?:ref(?:erence)? |account |identification )?(?:uu?id|id|identifier|number|num|nbr|no\.?|nr\.?|#|code)|ref(?:erence)?|identification)"
 _LICENCE = r"licen[cs]e"
 _LABELS = [
     # kind, entity type, label, whether the value needs a clear code shape
     ("secret", "CREDENTIAL",
      r"(?:(?:api|access|secret|auth|authentication|authorization|bearer|refresh|client|webhook|signing|private|encryption|shared|app|"
      r"login|temporary|temp|admin|root|user|account|db|database|wi ?fi|security|service|personal access|session|new|old|current|default) ){1,3}"
-     r"(?:key|token|secret|password|passwd|pwd|passphrase|passcode)(?: hash)?|password|passwd|pwd|passphrase|passcode|token|secret|bearer", False),
+     r"(?:key|token|secret|password|passwd|pwd|pass|passphrase|passcode)(?: hash)?|password|passwd|pwd|passphrase|passcode|token|secret|bearer", False),
     ("national", "NATIONAL_ID",
      rf"ssn(?: ?/? ?i?tin)?(?: {_NOUN})?|social security(?: {_NOUN})?|(?:national insurance|ni) {_NOUN}|nino|"
      rf"(?:national|personal|citizen|tax)(?: identity| identification| id)?(?: card)? {_NOUN}|identity card(?: {_NOUN})?|identity {_NOUN}|"
      r"cpf|dni|nie|bsn|personnummer|codice fiscale", False),
     ("plate", "VEHICLE",
      rf"(?:{_LICENCE}|number|registration|vehicle|car) (?:plate|tag)(?: {_NOUN})?|plate(?: {_NOUN})?|tag {_NOUN}|"
-     rf"(?:vehicle|car) (?:registration|reg)(?: {_NOUN})?|vrm", True),
+     rf"(?:vehicle|car) (?:registration|reg)(?: {_NOUN})?|reg\.? {_NOUN}|reg|registration(?=\s*[:=])|registered as|vrm", True),
     ("device", "ID",
      rf"(?:(?:device|implant|product|hardware|equipment|unit) )?serial(?: {_NOUN})?|s/n|"
      rf"(?:device|hardware|handset|equipment|implant|sim|advertising|cookie|android|vendor|machine|terminal|sensor|pacemaker|installation|biometric|fingerprint|vehicle(?: identification)?) {_NOUN}|asset tag|"
@@ -45,7 +45,7 @@ _LABELS = [
     ("card", "CREDIT_CARD",
      rf"(?:(?:credit|debit|payment|bank|prepaid|corporate) )?card(?: {_NOUN})?|visa(?: card)?(?: {_NOUN})?|master ?card|amex|american express|cc(?: {_NOUN})?", True),
     # Without "ID" or "number", only a clear code right beside it counts: "employee E10442"
-    ("bare", "ID", r"customer|client|member|subscriber|employee|patient|badge|policy|account|case|claim|device|student|passenger|policy ?holder", True),
+    ("bare", "ID", r"customer|cust\.?|client|member|subscriber|employee|patient|badge|policy|account|case|claim|device|vehicle|student|passenger|policy ?holder", False),
     ("site", "URL", r"(?:personal |company |web )?(?:website|web ?site|homepage|home page|web ?page|web address|site)|(?:personal|facebook|linkedin|profile) (?:page|link|url)|"
      r"profile|blog|portfolio|linkedin|facebook|instagram|twitter|github", True),
     ("unique", "ID",
@@ -79,8 +79,10 @@ _STRAIGHT = re.compile(
     rf"(?P<open>[{_QUOTE}(\[*<]{{0,3}})", re.IGNORECASE)
 # "on file is", ", which is", "you have for me is"
 _WORDS = re.compile(rf",?(?:[ ]+[a-z][a-z'’]*){{0,6}}?[ ]+{_VERB}(?:[ ]*:?[ ]+|:[ ]*\n+[ \t]*)(?P<open>[{_QUOTE}(]{{0,2}})", re.IGNORECASE)
+# "set the password to", "passcode, type", "has been changed to"
+_SET_TO = re.compile(rf",?(?:[ ]+[a-z]+){{0,5}}?[ ]+(?:to|type|enter|use|try)[ ]*:?[ ]+(?P<open>[{_QUOTE}(]{{0,2}})", re.IGNORECASE)
 # "... your member ID?" and the answer on the next line, after the speaker's name
-_ANSWER = re.compile(rf"[^\n?]{{0,40}}\?[^\n]{{0,20}}\n+(?:[^\n:]{{0,30}}:[ \t]*)?(?:[A-Za-z][a-z'’]*[,.]?[ ]+){{0,6}}?(?P<open>[{_QUOTE}]?)(?=\S*\d|[A-Z]{{1,5}} \S*\d)")
+_ANSWER = re.compile(rf"[^\n?]{{0,40}}\?[^\n]{{0,20}}\n+(?:[^\n:]{{0,30}}:[ \t]*)?(?:[A-Za-z][a-z'’]*[,.]?[ ]+){{0,6}}?(?P<open>[{_QUOTE}]?)(?=\S*\d|[A-Z]{{1,5}} \S*\d|\S+[ ]*(?:\n|$))")
 _BEFORE = re.compile(r"(?:[ ]+(?:is|was|as)[ ]+(?:the|my|your|his|her|their|our|a|an)[ ]+(?:\w+[ ]+)?|[ ]+\((?:the |my |your |his |her |their )?)$")
 
 # --- Values -------------------------------------------------------------------------------
@@ -152,7 +154,7 @@ def _plate_at(text: str, at: int) -> Optional[Tuple[int, int]]:
     found = code_at(text, at)
     if found:
         value = re.sub(r"[^A-Za-z0-9]", "", text[slice(*found)])
-        if 4 <= len(value) <= 9 and (any(c.isalpha() for c in value) or len(value) >= 5):
+        if 4 <= len(value) <= 11 and (any(c.isalpha() for c in value) or len(value) >= 5):
             return found
     return None
 
@@ -167,14 +169,55 @@ _NOT_A_PROFILE = re.compile(r"/(?:watch|about|login|signup|help|terms|privacy|po
                             r"compose|i|reels?|stories|shorts|feed|results|playlist|channel|gaming|tag|topic|pages|business|legal|contact|support|blog)$", re.IGNORECASE)
 
 
+# A plate in running text: "a grey van, KL 07 AB 1234, left". The sentence is about a vehicle, and the shape fits
+_VEHICLE = re.compile(
+    r"\b(?:cars?|vehicles?|trucks?|vans?|suv|sedan|motor(?:cycle|bike)|scooter|lorr(?:y|ies)|pick-?up|minivan|coupe|hatchback|trailer|taxi|cab|parked|parking|towed|"
+    r"toll|plates?|number ?plate|registered|toyota|honda|ford|chevrolet|chevy|nissan|hyundai|kia|mazda|subaru|volkswagen|vw|bmw|audi|mercedes|tesla|jeep|dodge|"
+    r"renault|peugeot|fiat|opel|vauxhall|volvo|skoda|seat|citro[eë]n|lexus|porsche|suzuki|mitsubishi)\b", re.IGNORECASE)
+_PLATE_SHAPE = re.compile(r"(?<![\w\-./$€£#])(?=[A-Z0-9 \-]*\d)(?=[A-Z0-9 \-]*[A-Z])[A-Z0-9]{1,10}(?:[ \-][A-Z0-9]{1,5}){0,3}(?![\w%°]|-\w|[./]\w|,\d)")
+_NOT_ON_A_PLATE = {
+    "RAM", "GMC", "BMW", "VW", "KIA", "GT", "GTI", "GTS", "AMG", "TDI", "SUV", "MPG", "HP", "KM", "KG", "MPH", "KPH", "NM", "PSI", "RPM", "CC", "ABS", "AWD", "FWD", "RWD",
+    "EV", "GLC", "GLE", "GLS", "CLS", "CLA", "SLK", "CBR", "YZF", "GSX", "AM", "PM", "EUR", "USD", "CAD", "GBP", "INR", "AUD", "MIN", "MAX", "EURO", "USA", "VIN", "LOT", "BAY",
+    "HWY", "RTE", "EXIT", "FIG", "ISO", "DIN", "RFC", "LBS", "LB", "KW", "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC", "ID", "NO", "SAE",
+    "UTC", "GMT", "EST", "PST", "CET", "ST", "ND", "RD", "TH", "AND", "THE", "OR", "MB", "GB", "KB", "MM", "CM", "FT", "PO", "BOX", "APT", "STE", "UNIT", "ROOM", "PAGE"}
+_ELSEWHERE = re.compile(r"\b(?:flight|exit|highway|route|road|bay|space|level|class|category|type|engine|trim|tyres?|tires?|oil|code|standard|gate|train|bus|platform|"
+                        r"apt|suite|unit|permit|ticket|invoice|claim|policy|badge)[ #:.]{1,3}$", re.IGNORECASE)
+
+
+def _plates_in_prose(text: str) -> Iterator[Match]:
+    for line in re.finditer(r"[^\n]+", text):
+        words = [m.start() for m in _VEHICLE.finditer(line.group())]
+        if not words:
+            continue
+        for m in _PLATE_SHAPE.finditer(text, line.start(), line.end()):
+            start, end = m.span()
+            if not any(-110 < start - line.start() - w < 110 for w in words) or _THING_BEFORE.search(text[max(0, start - 16):start]) \
+                    or _ELSEWHERE.search(text[max(0, start - 16):start]):
+                continue
+            while end > start:  # The longest run of groups that makes a plate
+                value = text[start:end]
+                pieces = re.findall(r"[A-Z]+|\d+", value)
+                size, letters = sum(map(len, pieces)), sum(len(p) for p in pieces if p.isalpha())
+                if 5 <= size <= 10 and size - letters >= 2 and 1 <= letters <= 6 and (letters >= 2 or size >= 6) and 2 <= len(pieces) <= 5 \
+                        and not any((p in _NOT_ON_A_PLATE and not re.match(r"[A-Z]{2}[ \-]?\d\d?[ \-]?[A-Z]{1,3}[ \-]?\d{4}$", value)) or len(p) > 4 for p in pieces if p.isalpha()) \
+                        and not re.match(r"(?:19|20)\d\d[ \-]", value) and not _UNIT_AFTER.match(text, end):
+                    yield Match(start, end, "VEHICLE", 0.9, "plate_in_prose")
+                    break
+                cut = max(value.rfind(" "), value.rfind("-"))
+                end = start + cut if cut > 0 else start
+
+
 # --- Secrets ----------------------------------------------------------------------------------
 
 _PLACEHOLDER = re.compile(
-    r"[$%]?\{|\$\(|\$[A-Z_]+$|<|%\(|\[|(?:os|process|self|this|config|settings|env|environ|args|options|request|req|user|data|params|secrets)[.\[]|"
+    r"\$\{|\{\{|\{\w*\}|\$\(|\$[A-Z_]+$|<|%\(|[\w.(]*\[[\w:. \-]*\]|\(?(?:os|process|self|this|config|settings|env|environ|args|options|request|req|user|data|params|secrets)[.\[]|"
     r"(?:await|new|get|return|function|lambda|none|null|nil|undefined|true|false|str|string|text|varchar.*|bytes|char|number|optional|required|"
     r"missing|invalid|incorrect|expired|wrong|reset|changed|hidden|redacted|n/a|yes|no|empty|unset|unknown|protected|encrypted|hashed|here|below|above|attached|"
     r"set|not|must|should|will|has|and|or|to|for|in|field|input|type|auth|authentication|management|manager|policy|based|expires?|valid)$|"
-    r"[*•.xX_\-]+$|[A-Za-z_][\w.]*\(|your\b|example\b", re.IGNORECASE)
+    r"[*•.xX_\-]+$|[A-Za-z_.]+\(|your\b|example\b", re.IGNORECASE)
+
+
+_RULE_WORDS = {"must", "will", "should", "when", "least", "case", "sensitive", "field", "required", "password", "characters", "enter", "use", "same", "can", "may", "never", "see"}
 
 
 def _secret_at(text: str, at: int, opened: str, sign: str) -> Optional[Tuple[int, int]]:
@@ -206,14 +249,22 @@ def _secret_at(text: str, at: int, opened: str, sign: str) -> Optional[Tuple[int
     assigned = bool(re.search(r"[:=]", sign))
     if "," in sign and not (digit and "=" not in value):
         return None
-    if quote and assigned:
-        return (at, end) if " " not in value or digit or mark or len(value.split()) >= 4 else None
+    words = value.split()
+    phrase = len(words) >= 3 and not (_PROSE | _RULE_WORDS) & {w.lower() for w in words}
+    if quote and (assigned or (sign.strip() and phrase)):
+        return (at, end) if len(words) == 1 or digit or mark or phrase else None
     if " " in value:
         return None
+    if re.fullmatch(r"[A-Za-z]{3,}(?:[-_.][A-Za-z]{3,}){2,}", value) and (sign.strip() or value != value.lower()):
+        return at, end  # coffee-orange-silver
     if digit and (letter or mark or len(value) >= 6) and not _NOT_A_CODE.fullmatch(inner):
         return at, end
     if not assigned:
-        return (at, end) if sign.strip() and mark and len(value) >= 6 else None
+        # "the password is Windowsilver"
+        named = value[0].isupper() and len(value) >= 6 and value.isalpha() and value != value.upper() and text[at - 1:at] in " \"'"
+        return (at, end) if sign.strip() and (mark or named) and len(value) >= 6 else None
+    if not quote and (m := re.match(r"[a-z]{3,}(?: [a-z]{3,}){3,7}(?=[ \t]*(?:[\n.;,)|/]|$))", text[at:at + 120])) and not (_PROSE | _RULE_WORDS) & set(m.group().split()):
+        return at, at + m.end()  # correct horse battery staple
     # A plain word is a password only as all that is assigned
     alone = not text[end:end + 60].split("\n")[0].strip(" \t\r\"'.,;")
     return (at, end) if mark or (alone and len(value) >= 6 and inner.isalpha() and " = " not in sign) else None
@@ -264,7 +315,9 @@ def _clear(kind: str, text: str, found: Optional[Tuple[int, int]]) -> bool:
     digits, letters = sum(c.isdigit() for c in value), sum(c.isalpha() for c in value)
     if _THING_BEFORE.search(text[max(0, found[0] - 16):found[0]]) or re.match(r"[^\W\d_]+ [a-z]", value):
         return False
-    return digits >= 2 and (letters > 0 or (kind != "plate" and digits >= 6)) and (kind != "secret" or len(value) >= 8)
+    if kind == "secret":
+        return digits >= 1 and len(value) >= 7
+    return digits >= 2 and (letters > 0 or (kind != "plate" and digits >= 6))
 
 
 def _further(label: _Label, text: str, at: int) -> Iterator[Tuple[int, int]]:
@@ -305,16 +358,19 @@ def _beside_labels(text: str) -> Iterator[Match]:
             if label.kind == "secret" and text[label.end:label.end + 1] == ".":
                 found = None
         if label.kind == "bare":
-            if _clear(label.kind, text, found) or (found and re.search("[:#=]", m["sign"])):
+            sure = found and (re.search("[:#=]", m["sign"]) or re.fullmatch(r"\d{4,}", text[slice(*found)]))
+            if _clear(label.kind, text, found) or sure:
                 yield Match(*found, label.entity_type, 0.95, "labelled_bare")
-            continue
-        for link in (_WORDS, _ANSWER):
+                continue
+        for link in (_WORDS, _SET_TO, _ANSWER):
+            if label.kind == "bare" or (link is _SET_TO and label.kind != "secret"):
+                continue
             if not found and (m := link.match(text, label.end)):
                 found = _value_at(label.kind, label.strict, text, m.end(), m["open"], "is")
         # "48213-AB is my customer number", "48213-AB (customer number)"
         before_at = max(0, label.start - 40)
         b = _BEFORE.search(text[before_at:label.start])
-        if b:
+        if b and (label.kind != "bare" or "(" in b.group()):
             value_end = before_at + b.start()
             start = max(0, value_end - 60)
             start = max(start, text.rfind("\n", start, value_end) + 1)
@@ -366,7 +422,7 @@ def _whole_label(cell: str) -> Optional[_Label]:
 
 def _cell_value(label: _Label, cell: str) -> bool:
     if label.kind == "secret":
-        return (len(cell) >= 4 and not _PLACEHOLDER.match(cell) and "," not in cell[:-1]
+        return (len(cell) >= 4 and not _PLACEHOLDER.match(cell) and not re.search(r", .*, ", cell)
                 and (" " not in cell or any(c.isdigit() for c in cell)) and (len(cell) >= 6 or not cell.isalpha()))
     if label.kind in ("card", "site"):
         return bool((_CARD_VALUE if label.kind == "card" else _ADDRESS).fullmatch(cell))
@@ -426,6 +482,8 @@ _UUID = re.compile(r"(?<![\w\-])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 _NOT_PRIVATE_UUID = re.compile(r"\b(?:build|commit|version|schema|namespace|package|class|interface|template|image|component)\W{0,3}(?:id)?\W{0,4}$", re.IGNORECASE)
 _MAC = re.compile(r"(?<![\w:\-])[0-9A-F]{2}([:\-])(?:[0-9A-F]{2}\1){4}[0-9A-F]{2}(?![\w:\-])", re.IGNORECASE)
 _CARD_GROUPS = re.compile(r"(?<![\w\-.])(?:[2-6]\d{3}([ \-])\d{4}\1\d{4}\1\d{4}|3[47]\d{2}([ \-])\d{6}\2\d{5})(?![\w\-]|\.\d)")
+# "CUST-48213", "EMP_10442": the prefix is the label
+_PREFIXED = re.compile(r"(?<![\w\-])(?:CUST|CUS|CLIENT|CLNT|CLT|CID|EMP|EMPL|MBR|MEMB|PAT|ACCT|ACC|USR|SUBS)[\-_#]?\d{3,}(?:[\-_][A-Z0-9]+)*(?![\w])")
 _UK_TEMPORARY = re.compile(r"(?<![\w\-])TN[ ]?(?:0[1-9]|[12]\d|3[01])[ ]?(?:0[1-9]|1[0-2])[ ]?\d{2}[ ]?[MF](?!\w)")
 _IPV4 = re.compile(r"(?<![\w.\-])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\w|\.\d|-\d)")
 _NOT_AN_IP = re.compile(r"\b(?:v|ver|version|release|upgrade(?:d)?(?: from| to)?|section|build|firmware|clause|driver)\W{0,3}$", re.IGNORECASE)
@@ -436,7 +494,8 @@ def _shapes(text: str) -> Iterator[Match]:
     for m in _UUID.finditer(text):
         if not _NOT_PRIVATE_UUID.search(text[max(0, m.start() - 24):m.start()]):
             yield Match(m.start(), m.end(), "ID", 0.9, "uuid")
-    for pattern, entity_type, kind in [(_MAC, "ID", "mac_address"), (_CARD_GROUPS, "CREDIT_CARD", "card_groups"), (_UK_TEMPORARY, "NATIONAL_ID", "uk_temporary_number")]:
+    for pattern, entity_type, kind in [(_MAC, "ID", "mac_address"), (_CARD_GROUPS, "CREDIT_CARD", "card_groups"), (_UK_TEMPORARY, "NATIONAL_ID", "uk_temporary_number"),
+                                       (_PREFIXED, "ID", "prefixed_id")]:
         for m in pattern.finditer(text):
             yield Match(m.start(), m.end(), entity_type, 0.95, kind)
     for m in _PROFILE.finditer(text):
@@ -459,7 +518,7 @@ def _shapes(text: str) -> Iterator[Match]:
 
 
 def find_labelled_ids(text: str) -> List[Match]:
-    return [m for finder in (_beside_labels, _sql, _shapes) for m in finder(text) if m.end > m.start]
+    return [m for finder in (_beside_labels, _sql, _shapes, _plates_in_prose) for m in finder(text) if m.end > m.start]
 
 
 # --- No segment left behind ------------------------------------------------------------------------------

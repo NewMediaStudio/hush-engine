@@ -28,6 +28,8 @@ from .documents import (
 from .practice import PRACTICE, generated
 from .practice_ids import SPLITS as ID_SPLITS
 from .practice_ids import practice_ids
+from .practice_ids_2 import SPLITS as ID_SPLITS_2
+from .practice_ids_2 import practice_ids_2
 from .runner import COMPONENTS, evaluate
 from .scoring import LOWER_IS_BETTER, METRICS, DocScore, by_type, paired_change, summarize
 
@@ -36,7 +38,7 @@ KAGGLE = ROOT / "tests/data/pii-detection-removal-from-educational-data/train.js
 GOLDEN = {"golden-synthetic": "synthetic_golden.json", "golden-kaggle": "kaggle_golden_1000.json"}
 
 
-SPLITS = ["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN, *PRACTICE, *ID_SPLITS]
+SPLITS = ["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN, *PRACTICE, *ID_SPLITS, *ID_SPLITS_2]
 
 
 def load(args):
@@ -53,6 +55,8 @@ def load(args):
         docs = generated(args.split, args.per_template)
     elif args.split in ID_SPLITS:
         docs = practice_ids(args.split)
+    elif args.split in ID_SPLITS_2:
+        docs = practice_ids_2(args.split)
     elif args.split in GOLDEN:
         docs = golden(ROOT / "tests/data" / GOLDEN[args.split])
     else:

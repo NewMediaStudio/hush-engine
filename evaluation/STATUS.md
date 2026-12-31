@@ -118,6 +118,8 @@ Not in 1.13.0. Planned as 1.15.0, on branch `claude/engine-1.14`. 1.14.0 is the 
 - Left visible on purpose: order, invoice, product, part and build numbers, commit hashes, standards ("RFC 2822") and software licences. An unlabelled code without a known shape is still visible.
 - Tried and changed: labels without "ID" or "number" ("employee E10442") only count with a clear code right beside them. Tables are read from the text as it was given, because the cleaned text has no tabs.
 
+Second set, `ids-2-check`, written before the rules: plates 53% to 94%, customer numbers 94% to 99%, passwords 75% to 93%, no more false alarms on its clean half. A plate without a label counts only in a line that mentions a vehicle.
+
 ## Outside models
 Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB, Apache 2.0) is an option, off by default: integration switch `letopis`, code in `detectors/letopis.py`, extra `[letopis]`, download with `python -m hush_engine.offline letopis`. The person asked for it as an option on 2026-12-30. It was run with the network blocked. `python -m evaluation.letopis --split test` repeats the table; the model is not in git.
 
