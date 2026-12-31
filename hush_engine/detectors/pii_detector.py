@@ -18,6 +18,7 @@ from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 from .lower_case import lower_case_names, lower_case_places
 from .name_evidence import complete_names, implausible, known_names, lower_case_words, numbers_and_usernames
 from .names_addresses import find_names_and_addresses, tidy_person_spans
+from .labelled_ids import find_labelled_ids, whole_code
 from .structured import find_structured
 
 # Phone number validation using Google's libphonenumber
@@ -9251,6 +9252,12 @@ class PIIDetector:
                 settings.user_threshold(e.entity_type) or ENTITY_THRESHOLDS.get(e.entity_type, DEFAULT_THRESHOLD))
         ]
 
+        # A match on one segment of a hyphenated code hides the whole code
+        for e in entities:
+            if not (e.pattern_name or "").startswith("encoded_"):
+                e.start, e.end = whole_code(text, e.start, e.end, e.entity_type)
+                e.text = text[e.start:e.end]
+
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width
         # character lands on the wrong characters.
@@ -9264,7 +9271,7 @@ class PIIDetector:
 
     @staticmethod
     def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
-        exact = find_structured(text) + find_names_and_addresses(text) + list(numbers_and_usernames(text))
+        exact = find_structured(text) + find_labelled_ids(text) + find_names_and_addresses(text) + list(numbers_and_usernames(text))
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = list(known_names(text, people))
         return exact + known + list(complete_names(text, people + known)) + [
