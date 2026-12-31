@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-Email **studio@newmediastudio.com** with:
+Email **studio@wearenewmedia.com** with:
 
 - A description of the issue
 - Steps to reproduce
@@ -18,17 +18,17 @@ We acknowledge reports within 72 hours and coordinate disclosure from there.
 
 | Version | Supported |
 |---------|-----------|
-| 1.9.x   | Yes       |
-| < 1.9   | No        |
+| 1.13.x  | Yes       |
+| < 1.13  | No        |
 
 Upgrade to the latest minor release for security fixes.
 
 ## Scope
 
-Hush Engine runs locally. The only network calls are:
+Hush Engine runs locally and does not use the network while it scans (`tests/test_no_network.py`). It goes online only when you ask:
 
-- First-run model downloads from HuggingFace and spaCy
-- Optional API calls to Anthropic and Google when you enable those clients in the LLM comparison benchmark
+- `python -m hush_engine.offline <model>` downloads an optional model
+- The LLM comparison benchmark, a development tool, calls Anthropic or Google if you give it a key
 
 In scope:
 - PII detection bypass (the engine fails to detect a value it should)

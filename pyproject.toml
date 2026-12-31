@@ -9,7 +9,7 @@ description = "Local-first PII detection engine using Presidio and Apple Vision 
 readme = "README.md"
 license = {text = "AGPL-3.0-or-later"}
 authors = [
-    {name = "Valentine Makhouleen", email = "valentine@newmediastudio.com"}
+    {name = "Valentine Makhouleen", email = "studio@wearenewmedia.com"}
 ]
 requires-python = ">=3.10"
 keywords = ["pii", "privacy", "detection", "ocr", "presidio", "anonymization", "data-security", "international", "iban", "gdpr", "hipaa"]
