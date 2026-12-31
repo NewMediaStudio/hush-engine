@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SUPPORTED = ["3.10", "3.11", "3.12"]
 # Apple's text recognition fails when many processes use it at once, so these files run one at a time
 ONE_AT_A_TIME = ["test_temp_files", "test_boxes_cover_text", "test_image_pipeline", "test_no_network", "test_photos", "test_presets",
-                 "test_robustness", "test_vision_ocr"]
+                 "test_robustness", "test_vision_ocr", "test_vision_request"]
 # tests/benchmark_accuracy.py: lowest recall and precision, a little under 1.13.0
 BENCHMARK = {"golden set": (["--golden"], "golden_test_set.json", 99.5, 99.0),
              "1,000 essays": (["--samples", "1000", "--datasets", "kaggle_golden_1000.json"], "kaggle_golden_1000.json", 96.0, 93.5)}
