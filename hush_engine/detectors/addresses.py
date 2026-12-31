@@ -39,7 +39,7 @@ _NAME_WORD = rf"(?:\d{{1,3}}(?:st|nd|rd|th|ST|ND|RD|TH)|{_CAP}\.?|of|the|and|de|
 _UNIT = (r"(?:(?i:Apt|Apartment|Suite|Ste|Unit|Floor|Fl|Flat|Room|Rm|Studio|Bldg|Building|Tower|Block|Level|Lot|Trlr|Trailer|Penthouse|PO Box|P\.O\. Box|Box|"
          r"Appt|Piso|Etage|Bâtiment|Hinterhaus)\b\.?[ ]?(?:no\.?[ ]?|\#[ ]?)?[A-Za-z]?\d{1,6}(?:[-/]?[A-Za-z0-9]{1,4})?|"
          r"(?i:Apt|Apartment|Suite|Ste|Unit|Flat|Bldg|Building|Tower|Block|Floor|Room)\b\.?[ ]?\#?[A-Z]{1,2}|\#[ ]?\d{1,5}[A-Za-z]?|"
-         r"\d{1,3}(?:st|nd|rd|th)[ ](?i:Floor)|Penthouse|PENTHOUSE|Basement|BASEMENT|Rear|Upper|Lower|Bsmt)(?![\w])")
+         r"\d{1,3}(?:st|nd|rd|th)[ ](?i:Floor)|\d{1,2}(?:[ºª°]|[oa](?=[ ][A-Z]\b))[ ]?(?:(?i:izq|dcha|dto|esq)\.?|[A-Z])?|Penthouse|PENTHOUSE|Basement|BASEMENT|Rear|Upper|Lower|Bsmt)(?![\w])")
 _ENGLISH = re.compile(rf"(?:{_DIRECTION}[ ])?(?P<name>{_NAME_WORD}(?:[ ]{_NAME_WORD}){{0,4}}?)[ ](?:(?P<usual>(?i:{_USUAL}))|(?P<rare>{_RARE}|{_RARE_CAPITALS}))"
                       rf"(?:[ ](?:{_USUAL}|{_RARE}|{_RARE_CAPITALS}))?"        # "72 Old Mill Heights"
                       rf"(?!\w)\.?(?:[ ]{_DIRECTION}(?!\w))?")
@@ -62,6 +62,15 @@ _MILITARY = re.compile(r"(?<!\w)(?:(?:PSC|Unit|CMR|UNIT)[ ]\d{1,5}(?:,?[ ]Box[ ]
                        + r"(?:[ ]" + _CAP + r")?)(?:,[ ]*|[ ]*\n[ ]*|[ ])(?:APO|FPO|DPO),?[ ](?:AA|AE|AP)[ ]\d{5}(?:-\d{4})?(?!\w)")
 _UNIT_BEFORE = re.compile(rf"(?:(?<!\w){_UNIT}[ ]*(?:,[ ]*\n?|\n|[ ]))+$", re.IGNORECASE)
 
+_ROUTE = re.compile(rf"(?:(?:US|U\.S\.|State|County|Old|North|South|East|West|[NSEW]\.?)[ ]){{0,2}}(?i:Highway|Hwy|Route|Rte|Road|Rd|Interstate|FM|Freeway)[ ]\d{{1,4}}[A-Z]?(?!\w)(?:[ ]{_DIRECTION}(?!\w))?")
+_SPELLED = re.compile(r"(?<![\w\-])(?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|One Hundred|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ONE HUNDRED)[ ]")
+_BOX = re.compile(r"(?<!\w)(?:(?i:P\.?[ ]?O\.?[ ]?Box|Post Office Box|GPO Box|Private Bag|Locked Bag|Postfach|Postbus|Apartado(?: de Correos)?|Casilla(?: Postal)?|BP)|"
+                  r"(?:RR|HC|R\.R\.)[ ]\d{1,3},?[ ](?i:Box))[ ]?(?:\#[ ]?|(?i:no\.?)[ ])?[A-Z]?\d{1,7}(?!\w)")
+# A house with a name takes the place of the number: "Rose Cottage, Mill Lane"
+_HOUSE_NAME = re.compile(rf"(?<![\w\-])(?:(?:The|THE)[ ])?{_CAP}(?:[ ]{_CAP}){{0,3}}?[ ](?i:House|Cottage|Court|Farm|Farmhouse|Lodge|Barn|Rectory|Vicarage|Manor|Hall|Villa|Villas|Mansions?|Chambers|Building|Tower|"
+                         r"Towers|Centre|Center|Business Park|Business Centre|Industrial Estate|Trading Estate|Retail Park|Mill|Grange|Apartments)(?:[ ]*,[ ]*\n?[ \t]*|[ ]*\n[ \t]*)")
+_HOUSE_NUMBER = re.compile(rf"{_NUMBER}[ ]")
+
 # What can follow a street
 _PLACE = (rf"{_CAP}\.?(?:[ \-](?:(?:of|on|upon|de|del|della|la|le|les|sur|the|under|am|an|der|den|en|i|do|da|in|by|next)[ \-]){{0,2}}{_CAP}\.?){{0,5}}"
           r"(?<=[^\W\d_.])")
@@ -75,6 +84,7 @@ _REGION = r"(?:(?:" + "|".join(_REGIONS.split()) + r"|CDMX|WALES|ENGLAND)(?!\w)|
 _GAP = re.compile(r"[ ]*,[ ]*\n?[ \t]*|[ ]*\n[ \t]*|[ ]+[-–][ ]+|[ ]+")
 _PARTS = [(kind, re.compile(pattern)) for kind, pattern in [
     ("unit", _UNIT),
+    ("sure", rf"{_PLACE}[ ]*(?:,[ ]*\n?|\n)[ \t]*{_PLACE}[ ]*(?:,[ ]*\n?|\n)[ \t]*[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}}(?!\w)"),
     ("sure", rf"{_PLACE}[ ]*,?[ ]*\(?{_REGION}\)?\.?,?[ ]*{_CODE}"),
     ("sure", rf"{_REGION}\.?,?[ ]+{_CODE}"),
     ("region", _REGION),
@@ -143,6 +153,9 @@ def _read_on(text: str, at: int) -> "tuple[int, bool]":
     return end, confirmed
 
 
+_IN_TOWN = re.compile(rf",?[ ](?:in|near|outside)[ ](?P<town>{_PLACE})")
+
+
 def _starts(text: str) -> Iterator["tuple[int, int, str]"]:
     for m in _HOUSE.finditer(text):
         street = _ENGLISH.match(text, m.end())
@@ -152,6 +165,17 @@ def _starts(text: str) -> Iterator["tuple[int, int, str]"]:
         if street:
             # Shortest first is wrong here: the town may stand right after a comma, never inside
             yield m.start(), street.end(), "none"
+        if street := _ROUTE.match(text, m.end()):
+            yield m.start(), street.end(), "rare"
+    for m in _SPELLED.finditer(text):
+        if street := _ENGLISH.match(text, m.end()):
+            yield m.start(), street.end(), "rare"
+    for m in _BOX.finditer(text):
+        yield m.start(), m.end(), "usual"
+    for m in _HOUSE_NAME.finditer(text):
+        number = _HOUSE_NUMBER.match(text, m.end())
+        if street := _ENGLISH.match(text, number.end() if number else m.end()):
+            yield m.start(), street.end(), "usual"
     for m in _AFTER.finditer(text):
         yield m.start(), m.end(), "foreign"
     for m in _FRENCH.finditer(text):
@@ -176,7 +200,7 @@ def find_addresses(text: str) -> List[Match]:
         elif kind == "none":
             ok = (confirmed and end > street_end and (unusual or labelled or len(number) > 2)) or (labelled and not year)
         elif kind == "foreign":
-            ok = confirmed or labelled or unusual
+            ok = confirmed or labelled or unusual or _PREPOSITION.search(before)
         else:
             ok = True
         if not ok:
@@ -185,6 +209,10 @@ def find_addresses(text: str) -> List[Match]:
         if flat := _UNIT_BEFORE.search(text[max(0, start - 40):start]):
             start -= len(flat.group())
         found.append(Match(start, end, "LOCATION", 0.9, "whole_address"))
+        # "at 12 Rose Lane in Calton"
+        town = _IN_TOWN.match(text, end)
+        if town and not _MONTH.match(town["town"]) and not _NO_PLACE.match(town["town"]):
+            found.append(Match(*town.span("town"), "LOCATION", 0.85, "town"))
     found += [Match(m.start(), m.end(), "LOCATION", 0.9, "military_address") for m in _MILITARY.finditer(text)]
     return found
 
@@ -220,6 +248,15 @@ def _with_capitals(text: str) -> str:
     return "".join(letters)
 
 
+# Marks between the parts of an address in data: vCard, X12, HL7, HTML, JSON and "Street / Town"
+_DATA_MARK = re.compile(r"~\r?\n?N[1-4]\*|\^+|<br[ ]?/?>\n?|\\r?\\?n|[;*]| [/|·•] ")
+
+
+def _as_commas(text: str) -> str:
+    """The same text, at the same length, with commas for these marks."""
+    return _DATA_MARK.sub(lambda m: "," + " " * (len(m.group()) - 1), text)
+
+
 def whole_addresses(text: str, unwrapped: Optional[str] = None) -> List[Match]:
     letters = [c for c in text if c.isalpha()]
     if len(letters) > 20 and sum(c.islower() for c in letters) < 0.2 * len(letters):
@@ -227,6 +264,10 @@ def whole_addresses(text: str, unwrapped: Optional[str] = None) -> List[Match]:
         text = "".join(c.lower() if len(c.lower()) == 1 else c for c in text)
         return find_addresses(_with_capitals(text))
     found = find_addresses(text)
+    if _DATA_MARK.search(text):
+        found += find_addresses(_as_commas(text))
+    if "\n" in text:     # narrow columns too, where the caller joins only long lines
+        unwrapped = re.sub(r"(?<=[^\n]{30})\n(?=[^\s\-*•])", " ", text)
     if unwrapped is not None and unwrapped != text:
         found += find_addresses(unwrapped)
     if any(c.isdigit() for c in text):
