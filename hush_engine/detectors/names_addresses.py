@@ -88,7 +88,7 @@ def tidy_place_or_firm(text: str, start: int, end: int, kind: str) -> Optional[T
     while words and filler(0):
         words.pop(0)
     # "meridian health group", typed without capitals, is still a firm
-    typed_small = kind == "COMPANY" and len(words) > 1 and _FIRM_WORD.search(text[words[0][0]:words[-1][1]]) and text[slice(*words[0])].islower()
+    typed_small = kind == "COMPANY" and 1 < len(words) < 5 and not any(c.isupper() for c in text[max(0, start - 200):end + 200]) and _FIRM_WORD.search(text[words[0][0]:words[-1][1]])
     while words and not typed_small and filler(-1):
         words.pop()
     if not words:

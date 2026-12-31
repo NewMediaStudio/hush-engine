@@ -20,6 +20,8 @@ def hidden(detector, text, value):
 @pytest.mark.parametrize("text, kind, left", [
     ("matter of concern because investments", "COMPANY", None),
     ("Find innovative solutions", "COMPANY", None),
+    ("invoice for meridian health group", "COMPANY", "meridian health group"),
+    ("Meet us to explain to my group", "COMPANY", None),
     ("station in Peru", "LOCATION", "Peru"),
     ("discharged on March", "LOCATION", None),
     ("invoice for Tremblay Group", "COMPANY", "Tremblay Group"),
