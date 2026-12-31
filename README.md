@@ -16,10 +16,10 @@ Local-first PII detection for images, PDFs, and spreadsheets. Uses Microsoft Pre
 ## Features
 
 **Formats**
-Images (PNG, JPEG, HEIC), PDFs, Excel and CSV. Apple Vision OCR runs at 400 DPI.
+Images (PNG, JPEG, HEIC), PDFs, Excel (.xlsx) and CSV. PDF pages are read at 400 DPI with Apple Vision.
 
 **Detection**
-27 PII types out of the box: names, emails, phone numbers, SSN, credit cards, IBAN, API keys, crypto wallets, passports, medical identifiers, and more. The full table is below.
+About 30 types out of the box: names, emails, phone numbers, SSN, credit cards, IBAN, API keys, crypto wallets, passports, medical identifiers, and more. The full table is below.
 
 **NER stack**
 LightGBM classifiers handle token-level PERSON, LOCATION, ORGANIZATION, DATE_TIME, and ADDRESS at ~10MB total. A 7,500-name curated database across 54 locales provides fallback coverage. Optional heavyweight models (Flair, Transformers/BERT, GLiNER, OpenAI Privacy Filter) slot into the cascade for workloads where recall matters more than throughput.
@@ -31,13 +31,12 @@ LightGBM classifiers handle token-level PERSON, LOCATION, ORGANIZATION, DATE_TIM
 Luhn for credit cards. Verhoeff for Aadhaar. Mod-11 and Mod-97 for other IDs. Context-aware thresholds boost confidence when headers or labels disambiguate.
 
 **Extras**
-Face detection (OpenCV Haar). QR and barcode decoding (Apple Vision). Runtime toggle for each NER backend.
+Face detection (Apple Vision, or OpenCV where it is missing). QR and barcode decoding (Apple Vision). Runtime toggle for each NER backend.
 
 ## Install
 
 ```bash
 pip install hush-engine
-python -m spacy download en_core_web_lg
 brew install poppler  # for PDFs
 ```
 
@@ -46,7 +45,7 @@ Optional extras:
 ```bash
 pip install hush-engine[accurate]         # Flair + Transformers + GLiNER (~2GB)
 pip install hush-engine[medical]          # Disease + drug NER
-pip install hush-engine[address]          # libpostal bindings (99.45% accuracy, requires brew install libpostal)
+pip install hush-engine[address]          # libpostal bindings (requires brew install libpostal)
 pip install hush-engine[names]            # names-dataset (GPL-3.0, opt-in)
 pip install hush-engine[letopis]          # Letopis name model, macOS (~160 MB, Apache-2.0)
 pip install hush-engine[privacy-filter]   # OpenAI Privacy Filter add-on backend (~3GB, Apache-2.0)
@@ -90,11 +89,13 @@ for e in detector.analyze_text("John Doe's email is john@example.com"):
 | | `AGE` | "25 years old", "Age: 45" |
 | | `GENDER`, `NRP` | Demographic references |
 | Financial | `CREDIT_CARD` | Luhn-validated, reconstructs fragmented OCR blocks |
-| | `FINANCIAL` | SWIFT/BIC, IBAN (116 countries), crypto wallets, salaries (`$128k/yr`), labeled balances, masked accounts (`****7823`) |
+| | `FINANCIAL` | SWIFT/BIC, IBAN (116 countries), salaries (`$128k/yr`), labeled balances, masked accounts (`****7823`) |
+| | `CRYPTO` | Wallet addresses |
 | | `AWS_ACCESS_KEY`, `STRIPE_KEY` | Pattern-matched API keys |
 | Government | `NATIONAL_ID` | SSN, passport, driver's license across 35+ countries |
 | Medical | `MEDICAL` | ICD-10, conditions, medications (pattern-based by default) |
 | Technical | `CREDENTIAL` | Passwords, tokens, keys (Shannon entropy) |
+| | `USERNAME` | Labelled user names |
 | | `IP_ADDRESS` | IPv4/IPv6 with version-string disambiguation |
 | | `URL` | via `urlextract` |
 | | `NETWORK` | MAC, IMEI, UUID, cookies, device IDs |
@@ -102,11 +103,13 @@ for e in detector.analyze_text("John Doe's email is john@example.com"):
 | | `COORDINATES` | Lat/long |
 | Visual | `FACE`, `QR_CODE`, `BARCODE` | Apple Vision framework |
 | Organization | `COMPANY`, `ORGANIZATION` | S&P 500 + international database |
+| | `JOB_TITLE` | Only with the optional Job Titles package |
+| Sensitive | `SENSITIVE` | Labelled religion, politics, union, orientation, immigration status |
 | Vehicle | `VEHICLE` | VIN, license plates |
 | Biometric | `BIOMETRIC` | Fingerprint IDs |
 | Generic | `ID` | Employee ID, customer ID, generic identifiers |
 
-See [docs/PII_REFERENCE.md](docs/PII_REFERENCE.md) for regulatory mapping (HIPAA, GDPR, CCPA).
+See [docs/PII_REFERENCE.md](docs/PII_REFERENCE.md) for an example of each type, what is not found, and how the types relate to HIPAA and GDPR.
 
 ## Architecture
 
@@ -119,7 +122,7 @@ See [docs/PII_REFERENCE.md](docs/PII_REFERENCE.md) for regulatory mapping (HIPAA
 | `PDFProcessor` | PDF-to-image with parallel page processing |
 | `TableDetector` | Context-aware detection for spreadsheets and tables |
 | `ImageAnonymizer`, `SpreadsheetAnonymizer` | Redaction output |
-| `FaceDetector` | OpenCV Haar cascade |
+| `FaceDetector` | Apple Vision, or OpenCV where it is missing |
 | `AddressVerifier`, `CompanyVerifier`, `CredentialEntropy`, `HeuristicVerifier` | Precision verifiers |
 | `DetectionConfig` | Runtime thresholds and toggles |
 
@@ -265,7 +268,7 @@ Set the `HUSH_AUDIT=1` environment variable to opt into internal audit logging (
 
 `~/.hush/config.json` and `~/.hush/detection_config.json` stay unchanged. Those are user settings (locale, thresholds, enabled libraries), not telemetry.
 
-Each engine process keeps its temporary files in its own folder in `~/.hush/tmp`. `FileRouter` deletes the folders of processes that are no longer running on startup, deletes its own folder when it quits, and wraps every temp-file caller in `try/finally` unlink, so preview JPEGs don't accumulate between runs.
+Each engine process keeps its temporary files in its own folder in `~/.hush/tmp`. `FileRouter` deletes the folders of processes that are no longer running when it starts, deletes its own folder when it quits, and wraps every temp-file caller in `try/finally` unlink, so preview JPEGs don't accumulate between runs.
 
 ## Performance
 
@@ -361,6 +364,8 @@ python tools/bootstrap_ci.py --dataset tests/data/synthetic_golden.json
 
 ### Training LightGBM classifiers
 
+Training needs `pip install -e ".[dev]"` and `brew install libomp`. The engine reads the trained models without LightGBM.
+
 ```bash
 python tools/train_lgbm_ner.py --entity-type PERSON --samples 5000
 python tools/train_lgbm_ner.py --all --ai4privacy --augment --samples 10000
@@ -379,7 +384,7 @@ python tools/kaggle_pii_adapter.py --input tests/data/kaggle_train.json
 ## Requirements
 
 - macOS 10.15+ (Apple Vision OCR)
-- Python 3.10+
+- Python 3.10 to 3.12
 
 Windows and Linux support is on the roadmap but not yet available.
 
@@ -397,7 +402,7 @@ Hush Engine is dual-licensed.
 
 **Open source:** [AGPL-3.0](LICENSE). Free to use, modify, and distribute under AGPL terms. If you run Hush over a network (for example, inside a SaaS), AGPL § 13 requires you to open-source the service that uses it.
 
-**Commercial:** a paid commercial license is available for proprietary products, closed-source SaaS, or any use where AGPL obligations don't fit. See [COMMERCIAL-LICENSING.md](COMMERCIAL-LICENSING.md) or email **studio@newmediastudio.com**.
+**Commercial:** a paid commercial license is available for proprietary products, closed-source SaaS, or any use where AGPL obligations don't fit. See [COMMERCIAL-LICENSING.md](COMMERCIAL-LICENSING.md) or email **studio@wearenewmedia.com**.
 
 ## Related
 

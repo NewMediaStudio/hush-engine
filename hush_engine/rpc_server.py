@@ -4,7 +4,7 @@ RPC Server for Hush - Runs as subprocess, communicates via JSON-RPC over stdin/s
 
 Protocol:
 - Request: {"id": <int>, "method": <string>, "params": <dict>}
-- Response: {"id": <int>, "result": <any>}
+- Response: {"id": <int>, "result": <any>}. detectPII adds "warnings" if a model that is switched on was not used
 - Error: {"id": <int>, "error": {"code": <int>, "message": <string>}}
 """
 
@@ -51,7 +51,7 @@ def print_to_stderr(*args, **kwargs):
 _original_print = builtins.print
 builtins.print = print_to_stderr
 
-from . import detection_config
+from . import detection_config, offline
 from .analyze_feedback import FeedbackAnalyzer
 from .library_manager import get_library_manager
 from .locale_manager import get_locale_manager
@@ -588,7 +588,10 @@ class RPCServer:
             sys.stderr.write(f"[RPCServer] Request {req_id} completed successfully\n")
             sys.stderr.flush()
 
-            return {"id": req_id, "result": result}
+            response = {"id": req_id, "result": result}
+            if method == 'detectPII' and offline.warnings():
+                response["warnings"] = offline.warnings()
+            return response
 
         except Exception as e:
             # SECURITY: Log errors without exposing sensitive details

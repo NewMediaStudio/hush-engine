@@ -54,19 +54,10 @@ NAME_DATASET_AVAILABLE = False
 _lgbm_ner = None
 LGBM_AVAILABLE = False
 
-# LightGBM ADDRESS model (pre-loaded to avoid OpenMP conflict with spaCy)
-_address_lgbm_model = None
-ADDRESS_LGBM_AVAILABLE = False
-
 
 def _load_lgbm_ner():
-    """Lazy-load LightGBM NER classifier.
-
-    IMPORTANT: This must be called BEFORE spaCy/presidio are loaded to avoid
-    OpenMP library conflicts (libomp vs libiomp5 on macOS).
-    """
+    """Lazy-load the LightGBM NER classifier."""
     global _lgbm_ner, LGBM_AVAILABLE
-    global _address_lgbm_model, ADDRESS_LGBM_AVAILABLE
 
     if _lgbm_ner is not None:
         return
@@ -79,9 +70,6 @@ def _load_lgbm_ner():
             _lgbm_ner.load()
             LGBM_AVAILABLE = True
             print("Loaded LightGBM NER for PERSON detection", file=sys.stderr)
-
-            # Also load ADDRESS model early to avoid spaCy/OpenMP conflict
-            _load_address_lgbm_model()
         else:
             LGBM_AVAILABLE = False
     except ImportError:
@@ -89,49 +77,6 @@ def _load_lgbm_ner():
     except Exception as e:
         print(f"LightGBM NER initialization failed: {e}", file=sys.stderr)
         LGBM_AVAILABLE = False
-
-
-def _load_address_lgbm_model():
-    """Load ADDRESS LightGBM model early to avoid OpenMP conflict.
-
-    This is called from _load_lgbm_ner() to ensure the ADDRESS model is loaded
-    BEFORE spaCy/presidio, which prevents the OpenMP runtime library conflict
-    that causes segfaults on macOS.
-    """
-    global _address_lgbm_model, ADDRESS_LGBM_AVAILABLE
-
-    if _address_lgbm_model is not None:
-        return
-
-    try:
-        from pathlib import Path
-
-        import lightgbm as lgbm
-
-        model_path = Path(__file__).parent.parent / "models" / "lgbm" / "address_classifier.txt"
-        if model_path.exists():
-            _address_lgbm_model = lgbm.Booster(model_file=str(model_path))
-            ADDRESS_LGBM_AVAILABLE = True
-            print("Loaded LightGBM ADDRESS classifier (early load)", file=sys.stderr)
-        else:
-            ADDRESS_LGBM_AVAILABLE = False
-    except Exception as e:
-        print(f"ADDRESS LightGBM model failed to load: {e}", file=sys.stderr)
-        ADDRESS_LGBM_AVAILABLE = False
-
-
-def get_address_lgbm_model():
-    """Get the pre-loaded ADDRESS LightGBM model.
-
-    Returns:
-        The LightGBM Booster model, or None if not available.
-    """
-    return _address_lgbm_model
-
-
-def is_address_lgbm_available() -> bool:
-    """Check if ADDRESS LightGBM model is available."""
-    return ADDRESS_LGBM_AVAILABLE
 
 
 def _load_nltagger_ner():
@@ -189,26 +134,29 @@ def _load_gliner():
     if _gliner_model is not None:
         return
 
+    from hush_engine.offline import local_model, report
     try:
         from gliner import GLiNER
-
-        from hush_engine.offline import local_model
 
         # Use the PII-specific model for best results
         try:
             _gliner_model = GLiNER.from_pretrained(local_model("knowledgator/gliner-pii-large-v1.0"), local_files_only=True)
             sys.stderr.write("[PersonRecognizer] Loaded GLiNER PII model\n")
             GLINER_AVAILABLE = True
+            report("gliner", None)
         except Exception as e:
             # Fall back to base model
             try:
                 _gliner_model = GLiNER.from_pretrained(local_model("urchade/gliner_medium-v2.1"), local_files_only=True)
                 sys.stderr.write("[PersonRecognizer] Loaded GLiNER base model\n")
                 GLINER_AVAILABLE = True
+                report("gliner", None)
             except Exception:
+                report("gliner", str(e))
                 sys.stderr.write(f"[PersonRecognizer] GLiNER model not available: {e}\n")
     except ImportError:
         sys.stderr.write("[PersonRecognizer] GLiNER not installed. Run: pip install gliner\n")
+        report("gliner", "The gliner package is not installed")
 
 
 def _load_flair():
@@ -218,21 +166,23 @@ def _load_flair():
     if _flair_tagger is not None:
         return
 
+    from hush_engine.offline import local_model, report
     try:
         from flair.data import Sentence  # noqa: F401 — availability probe
         from flair.models import SequenceTagger
-
-        from hush_engine.offline import local_model
 
         # Use the fast NER model (good balance of speed and accuracy)
         try:
             _flair_tagger = SequenceTagger.load(f"{local_model('flair/ner-english-fast')}/pytorch_model.bin")
             sys.stderr.write("[PersonRecognizer] Loaded Flair NER model\n")
             FLAIR_AVAILABLE = True
+            report("flair", None)
         except Exception as e:
             sys.stderr.write(f"[PersonRecognizer] Flair model not available: {e}\n")
+            report("flair", str(e))
     except ImportError:
         sys.stderr.write("[PersonRecognizer] Flair not installed. Run: pip install flair\n")
+        report("flair", "The flair package is not installed")
 
 
 def _load_name_dataset():
@@ -266,10 +216,9 @@ def _load_transformers_ner():
     if _transformers_ner is not None:
         return
 
+    from hush_engine.offline import local_model, report
     try:
         from transformers import pipeline
-
-        from hush_engine.offline import local_model
 
         # Use BERT-base NER - good balance of speed and accuracy
         _transformers_ner = pipeline(
@@ -279,11 +228,14 @@ def _load_transformers_ner():
             device=-1  # CPU by default, change to 0 for GPU
         )
         sys.stderr.write("[PersonRecognizer] Loaded Transformers BERT NER\n")
+        report("transformers", None)
         TRANSFORMERS_NER_AVAILABLE = True
     except ImportError:
         sys.stderr.write("[PersonRecognizer] transformers not installed. Run: pip install transformers\n")
+        report("transformers", "The transformers package is not installed")
     except Exception as e:
         sys.stderr.write(f"[PersonRecognizer] Transformers NER error: {e}\n")
+        report("transformers", str(e))
 
 
 # ============================================================================

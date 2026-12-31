@@ -25,9 +25,11 @@ Wraps the Apache-2.0 token-classification model released 2026-04-22
 
 Opt-in: requires `pip install hush-engine[privacy-filter]` and toggling
 `DetectionConfig.set_enabled_integration("openai_privacy_filter", True)`.
-Silent import failure keeps the engine usable without the extra installed.
+Without the extra or the model the engine still works, and `offline.warnings()`
+says that this model was not used.
 """
 
+import os
 import sys
 from typing import List, Optional, Tuple
 
@@ -65,8 +67,16 @@ OPENAI_LABEL_TO_HUSH = {
 
 # Module-level singleton + availability flag (same pattern used by
 # _load_flair / _load_transformers_ner in person_recognizer.py).
+SWITCH = "openai_privacy_filter"      # its name in the settings
 _privacy_filter_pipeline = None
 PRIVACY_FILTER_AVAILABLE = False
+
+
+def needed_files() -> List[str]:
+    """The files the chosen backend reads. The repository holds several versions of the weights."""
+    if os.environ.get("HUSH_PRIVACY_FILTER_BACKEND", "torch").lower() == "onnx":
+        return ["*.json", os.environ.get("HUSH_PRIVACY_FILTER_ONNX_FILE", _DEFAULT_ONNX_FILE) + "*"]     # with .onnx_data
+    return ["*.json", "model.safetensors"]
 
 
 def _load_privacy_filter(model_id: Optional[str] = None) -> None:
@@ -86,7 +96,6 @@ def _load_privacy_filter(model_id: Optional[str] = None) -> None:
     if _privacy_filter_pipeline is not None:
         return
 
-    import os
     resolved_model = (
         model_id
         or os.environ.get("HUSH_PRIVACY_FILTER_MODEL")
@@ -105,6 +114,7 @@ def _load_privacy_filter(model_id: Optional[str] = None) -> None:
 
     backend = os.environ.get("HUSH_PRIVACY_FILTER_BACKEND", "torch").lower()
 
+    from hush_engine.offline import local_model, report
     try:
         from transformers import pipeline
     except ImportError:
@@ -112,11 +122,11 @@ def _load_privacy_filter(model_id: Optional[str] = None) -> None:
             "[PrivacyFilter] transformers not installed. "
             "Run: pip install hush-engine[privacy-filter] (or [privacy-filter-onnx])\n"
         )
+        report(SWITCH, "The transformers package is not installed")
         return
 
     try:
-        from hush_engine.offline import local_model
-        model_path = local_model(resolved_model, revision)
+        model_path = local_model(resolved_model, revision, needed_files())
         if backend == "onnx":
             try:
                 from optimum.onnxruntime import ORTModelForTokenClassification
@@ -126,6 +136,7 @@ def _load_privacy_filter(model_id: Optional[str] = None) -> None:
                     "[PrivacyFilter] optimum[onnxruntime] not installed. "
                     "Run: pip install hush-engine[privacy-filter-onnx]\n"
                 )
+                report(SWITCH, "The optimum[onnxruntime] package is not installed")
                 return
             onnx_file = os.environ.get(
                 "HUSH_PRIVACY_FILTER_ONNX_FILE", _DEFAULT_ONNX_FILE
@@ -150,12 +161,14 @@ def _load_privacy_filter(model_id: Optional[str] = None) -> None:
                 device=-1,  # CPU; transformers auto-upgrades to MPS/CUDA if available elsewhere
             )
         PRIVACY_FILTER_AVAILABLE = True
+        report(SWITCH, None)
         rev_tag = f", rev={revision[:7]}" if revision else ""
         sys.stderr.write(
             f"[PrivacyFilter] Loaded {resolved_model} (backend={backend}{rev_tag})\n"
         )
     except Exception as e:
         sys.stderr.write(f"[PrivacyFilter] Load failed ({resolved_model}): {e}\n")
+        report(SWITCH, str(e))
 
 
 def is_privacy_filter_available() -> bool:
@@ -190,8 +203,9 @@ def detect_with_privacy_filter(
     try:
         entities = _privacy_filter_pipeline(text)
     except Exception as e:
-        sys.stderr.write(f"[PrivacyFilter] inference error: {e}\n")
-        return results
+        # Not an empty list, which would look as if nothing was there. "from None", because
+        # the server logs the traceback and the original message may quote the text
+        raise RuntimeError(f"The Privacy Filter failed on this text ({type(e).__name__})") from None
 
     for start, end, score, label in _whole_spans(text, entities):
         if not target_labels or label in target_labels:
@@ -210,7 +224,9 @@ def _whole_spans(text: str, tokens: List[dict]) -> List[Tuple[int, int, float, s
     spans, last = [], None
     for token in tokens:
         tag, _, label = token["entity"].partition("-")
-        if tag in "IE" and last is not None and spans[-1][3] == label and token["index"] == last + 1:
+        if tag not in ("B", "I", "E", "S"):
+            tag, label = "I", token["entity"]       # a model of one's own may have plain labels
+        if tag in ("I", "E") and last is not None and spans[-1][3] == label and token["index"] == last + 1:
             spans[-1][1] = token["end"]
             spans[-1][2].append(float(token["score"]))
         else:
