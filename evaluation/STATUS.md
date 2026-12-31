@@ -114,7 +114,7 @@ Not in 1.13.0. Planned as 1.15.0, on branch `claude/engine-1.14`. 1.14.0 is the 
 | National numbers | 39% | 98% |
 
 - Both halves were written by the person who wrote the rules, so real documents will score lower. The first, easier version of the check half scored 99-100% and was replaced with a harder one.
-- Ordinary letters covered needlessly: +0.6 points on `ids-check` and `ids-clean-check`, +0.3 on `test`, none on essays. False alarms per document did not change on the clean halves.
+- Ordinary letters covered needlessly: +0.6 points on `ids-check` and `ids-clean-check`, +0.3 on `test`, under 0.05 on essays (one more false alarm in 150). False alarms per document did not change on the clean halves.
 - Left visible on purpose: order, invoice, product, part and build numbers, commit hashes, standards ("RFC 2822") and software licences. An unlabelled code without a known shape is still visible.
 - Tried and changed: labels without "ID" or "number" ("employee E10442") only count with a clear code right beside them. Tables are read from the text as it was given, because the cleaned text has no tabs.
 
