@@ -219,7 +219,7 @@ _RARE = {
 }
 
 
-def practice(split: str, per_template: int = 12) -> List[Document]:
+def generated(split: str, per_template: int = 12) -> List[Document]:
     kind, half = (split[:-6], "check") if split.endswith("-check") else (split, "tune")
     if kind == "address-mix":
         return _mixed(half, 40 * per_template)
@@ -244,7 +244,7 @@ def practice(split: str, per_template: int = 12) -> List[Document]:
                     value, label = getattr(make, m[1])(), m[1]
                 spans.append((len(text), len(text) + len(value), label))
                 text += value
-            docs.append(Document(f"{split}-{t}-{i}", text + template[at:], spans, f"{split}-{t}", [kind]))
+            docs.append(Document(f"{'check-' * (half == 'check')}{kind}-{t}-{i}", text + template[at:], spans, f"{split}-{t}", [kind]))
     return docs
 
 
@@ -299,7 +299,7 @@ def _mixed(half: str, count: int) -> List[Document]:
         before, after = name(_MIX[half]["before"]), name(_MIX[half]["after"])
         change = {"lower": str.lower, "upper": lambda t: "".join(c.upper() if len(c.upper()) == 1 else c for c in t)}.get(style, str)
         before, value, after = change(before), change(value), change(after)
-        docs.append(Document(f"mix-{half}-{i}", before + value + after, [(len(before), len(before) + len(value), style.upper())], f"mix-{half}-{i}", ["mix"]))
+        docs.append(Document(f"{'check-' * (half == 'check')}mix-{i}", before + value + after, [(len(before), len(before) + len(value), style.upper())], f"mix-{half}-{i}", ["mix"]))
     return docs
 
 
