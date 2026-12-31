@@ -13,22 +13,15 @@ Start here. This file is on `claude/engine-1.13.1`. Delete it when 1.13.1 is rel
 ## Versions
 | Version | Where | State |
 |---|---|---|
-| 1.13.0 | tag `v1.13.0`, commit 0dfe7a2 | On GitHub. **PyPI still has 1.12.0**: the upload waits in GitHub's queue |
-| 1.13.1 | `claude/engine-1.13.1` | Fixes written, full QA not run, no pull request |
+| 1.13.0 | tag `v1.13.0`, commit 0dfe7a2 | Released on GitHub and PyPI. Installed from PyPI and checked |
+| 1.13.1 | `claude/engine-1.13.1` | Pull request into `main`. The QA results are in `qa/1.13.1.md`. Waits for the owner's yes |
 | 1.14.0 | `claude/mcp-file-redaction`, pull request #9, issue #6 | The MCP server |
 | 1.15.0 | `claude/engine-1.14` (the branch keeps its name), issue #5 | Text without capitals, names completed. No pull request |
 
 1.12.1 was never tagged or published.
 
-## 1. Finish 1.13.0
-GitHub's runners were stuck when it was released, so the owner chose to release on the QA run on a Mac. When they move:
-
-    gh run view 52849828463     # Publish to PyPI
-    gh run view 52849779337     # Tests on main
-
-- If the tests fail, open an issue and tell the owner. They have not run on any commit of 1.13.0.
-- If the upload expired or failed: `gh workflow run publish.yml --ref v1.13.0`.
-- When PyPI has 1.13.0, install it in a new environment and scan one file. Then tell the Hushbee, mobile and MCP work.
+## 1. 1.13.0 is finished
+The tests on main and the upload to PyPI passed. Still to do: tell the Hushbee, mobile and MCP work.
 
 ## 2. Finish 1.13.1
 Done, with tests:
@@ -39,9 +32,7 @@ Done, with tests:
 Checked: the related tests (53 pass, Python 3.14), the real filter on a few texts, and huggingface_hub 2.9.0 with an incomplete copy.
 
 Not done:
-- The full test suite and the release QA. While Hushbee's own final QA needs the same Mac, keep runs light.
-- Set the date in `CHANGELOG.md`; the QA fails without it.
-- #16: on Python 3.14 the filter can hang on its first text. `OMP_NUM_THREADS=1` avoids it. Not seen in Hushbee (Python 3.10). A test that reaches the real model can hang the same way, so do not set `HF_HUB_CACHE` when running the tests.
+- #16: on a plain pip install, with LightGBM on Homebrew's OpenMP, the filter hangs on its first text. Seen on Python 3.10, 3.12 and 3.14. `OMP_NUM_THREADS=1` avoids it. Loading torch before LightGBM does not help: LightGBM then crashes. A test that reaches the real model can hang the same way, so do not set `HF_HUB_CACHE` when running the tests.
 - Hushbee's `engine_host.py` replaces `offline.local_model` with a function of two arguments. The engine now passes three, so remove that replacement, and the one for `detect_with_privacy_filter`, when Hushbee moves to 1.13.1.
 
 ## 3. Then

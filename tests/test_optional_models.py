@@ -1,6 +1,7 @@
 """An optional model that is switched on must be used, or the caller must hear that it was not."""
 
 import sys
+import traceback
 import types
 
 import pytest
@@ -71,9 +72,11 @@ def test_a_failure_during_a_scan_is_an_error(monkeypatch):
         raise ValueError(text)
     monkeypatch.setattr(pf, "PRIVACY_FILTER_AVAILABLE", True)
     monkeypatch.setattr(pf, "_privacy_filter_pipeline", broken)
+    name = " ".join(["Maria", "Garcia"])        # in two parts, as a traceback quotes this file
     with pytest.raises(RuntimeError) as failure:
-        pf.detect_with_privacy_filter("Maria Garcia")
-    assert "Maria" not in str(failure.value)
+        pf.detect_with_privacy_filter(name)
+    # The server logs the whole traceback, so the text may not be in there either
+    assert name not in "".join(traceback.format_exception(failure.value))
 
 
 def test_the_server_passes_warnings_on(monkeypatch, switched_on):

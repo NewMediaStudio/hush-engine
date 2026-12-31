@@ -203,8 +203,9 @@ def detect_with_privacy_filter(
     try:
         entities = _privacy_filter_pipeline(text)
     except Exception as e:
-        # Not an empty list, which would look as if nothing was there
-        raise RuntimeError(f"The Privacy Filter failed on this text ({type(e).__name__})") from e
+        # Not an empty list, which would look as if nothing was there. "from None", because
+        # the server logs the traceback and the original message may quote the text
+        raise RuntimeError(f"The Privacy Filter failed on this text ({type(e).__name__})") from None
 
     for start, end, score, label in _whole_spans(text, entities):
         if not target_labels or label in target_labels:
@@ -223,7 +224,9 @@ def _whole_spans(text: str, tokens: List[dict]) -> List[Tuple[int, int, float, s
     spans, last = [], None
     for token in tokens:
         tag, _, label = token["entity"].partition("-")
-        if tag in "IE" and last is not None and spans[-1][3] == label and token["index"] == last + 1:
+        if tag not in ("B", "I", "E", "S"):
+            tag, label = "I", token["entity"]       # a model of one's own may have plain labels
+        if tag in ("I", "E") and last is not None and spans[-1][3] == label and token["index"] == last + 1:
             spans[-1][1] = token["end"]
             spans[-1][2].append(float(token["score"]))
         else:

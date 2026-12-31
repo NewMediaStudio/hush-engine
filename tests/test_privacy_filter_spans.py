@@ -23,6 +23,8 @@ CASES = [
     ("siobhan called", tokens((1, "S-private_person", 4, 7)), ["siobhan"]),
     # Tokens with a gap between them do not belong together
     ("anna met otto", tokens((0, "B-private_person", 0, 4), (2, "E-private_person", 8, 13)), ["anna", "otto"]),
+    # A model of one's own, with labels that have no B- or E-
+    ("call maria gonzalez", tokens((1, "private_person", 4, 10), (2, "private_person", 10, 15), (3, "private_person", 15, 19)), ["maria gonzalez"]),
     ("nothing here", [], []),
 ]
 
@@ -34,4 +36,5 @@ def test_whole_values(monkeypatch, text, found, expected):
     monkeypatch.setattr(pf, "_privacy_filter_pipeline", lambda t: found)
     hits = pf.detect_with_privacy_filter(text)
     assert [h[0] for h in hits] == expected
+    assert all(h[4] in ("private_person", "account_number") for h in hits)
     assert all(text[a:b] == word for word, a, b, _, _ in hits)

@@ -194,6 +194,8 @@ cfg.set_enabled_integration("openai_privacy_filter", True)
 cfg.set_enabled_integration("openai_privacy_filter_authoritative", False)
 ```
 
+If the first scan never ends, start Python with `OMP_NUM_THREADS=1`. LightGBM and torch each bring their own OpenMP, and the two can block each other ([#16](https://github.com/NewMediaStudio/hush-engine/issues/16)).
+
 Two gating modes:
 
 - **candidate** (default when enabled): Privacy Filter votes in the ensemble alongside LightGBM, spaCy, Flair, Transformers. The cascade's early-exit threshold still applies, so it runs only when lighter engines haven't produced a high-confidence hit.
