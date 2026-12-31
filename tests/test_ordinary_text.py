@@ -26,6 +26,7 @@ def covered(detector, text):
     "The course covers Analysis & Design and nothing else.",
     "Set upload_limit and window_width in the file.",
     "The mark-up is easy to read.",
+    "The desk is open from 9:00 to 17:30 and on some days 10:15 - 12:45.",
 ])
 def test_ordinary_words_stay_readable(detector, text):
     assert "#" not in covered(detector, PROSE + text)
@@ -35,6 +36,8 @@ def test_ordinary_words_stay_readable(detector, text):
     ("The invoice came from Bank of America Corp last week.", "Bank of America Corp"),
     ("The invoice came from Halvorsen Logistics last week.", "Halvorsen Logistics"),
     ("The invoice came from Northwind Traders Ltd last week.", "Northwind Traders Ltd"),
+    ("Seen on 2024-05-04 from 9:00 to 10:30.", "2024-05-04"),
+    ("Born at 14:35", "14:35"),
     ("Comment by qwertzov", "qwertzov"),
     ("They live at 14 Mill Lane, Newcastle upon Tyne.", "Newcastle upon Tyne"),
 ])

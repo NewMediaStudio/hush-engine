@@ -79,11 +79,21 @@ _AFTER_AGE = re.compile(r"[\s\-]*(?:years?|yrs?)?[\s\-]*(?:of\s+age|old)?\.?$", 
 
 
 _LEGAL_FORM = re.compile(r"\b(?:Ltd|Limited|Inc|Incorporated|Corp|Corporation|LLC|LLP|GmbH|S\.?A|PLC|AG|N\.?V|B\.?V|KGaA)\b\.?", re.IGNORECASE)
+_HOUR = r"(?:[01]?\d|2[0-3])[:.][0-5]\d(?:\s*[ap]\.?m\b\.?)?"
+_HOURS = re.compile(rf"(?<![\d:.\-/]){_HOUR}\s*(?:to|until|till|and|[-–—])\s*{_HOUR}(?![\d:])", re.IGNORECASE)
+_DATE_ON_LINE = re.compile(r"\d[/.\-]\d{1,2}[/.\-]\d|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\d (?:jan|feb|mar|apr|"
+                           r"may|jun|jul|aug|sep|oct|nov|dec)|\b(?:born|birth)\b", re.IGNORECASE)
+_NEXT_SENTENCE = re.compile(r"[^\W\d_]+\.\s+[A-Z][a-z]+")
 _ACCOUNT_LABEL = re.compile(r"user|login|handle|account|profile|@|assign|\bby[: ]|\bid\b", re.IGNORECASE)
 
 
 def only_ordinary_words(entity, text: str) -> bool:
-    """"Analysis & Design" is no company and "timeout_seconds" no username."""
+    """"Analysis & Design" is no company, "timeout_seconds" no username, "9:00 to 17:30" no date."""
+    if entity.entity_type == "DATE_TIME" and re.fullmatch(_HOUR, entity.text.strip(), re.IGNORECASE):
+        start = text.rfind("\n", 0, entity.start) + 1
+        line = text[start:(text.find("\n", entity.end) + 1 or len(text) + 1) - 1]
+        return not _DATE_ON_LINE.search(line) and any(
+            m.start() <= entity.start - start < m.end() for m in _HOURS.finditer(line))
     if (entity.recognition_metadata or {}).get("recognizer_name") in ("StructuredDetector", "LabeledPIIDetector"):
         return False
     from .name_evidence import _ordinary_words, get_names_database
@@ -91,6 +101,8 @@ def only_ordinary_words(entity, text: str) -> bool:
     parts = [w.lower() for w in re.findall(r"[^\W\d_]+", value) if len(w) > 2]
     if not parts or re.search(r"\d", value):
         return False
+    if entity.entity_type == "URL" and _NEXT_SENTENCE.fullmatch(value):        # "on the shelf. To see"
+        return True
     known = [w in _ordinary_words() for w in parts]
     if entity.entity_type == "COMPANY":
         return all(known) and not _LEGAL_FORM.search(value)
