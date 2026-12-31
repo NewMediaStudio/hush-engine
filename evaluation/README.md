@@ -18,6 +18,7 @@ The run uses a clean HOME, so your own Hush settings neither affect it nor chang
 | `kaggle` | 150 real essays with labelled names. Needs `tests/data/pii-detection-removal-from-educational-data/train.json` (Kaggle PII 2024, not in this repository). |
 | `kaggle-clean` | 100 essays with nothing private, for false alarms. Same file. |
 | `filters` | Medical and job title documents for the optional filters. |
+| `ids`, `ids-clean` | Labelled numbers, codes and secrets, and documents with numbers that are not private. Tune on these. `ids-check` and `ids-clean-check` use other labels, shapes and settings: scores only. |
 | `golden-synthetic`, `golden-kaggle` | The older golden files, for comparison with earlier numbers. |
 
 `--no-nltagger` shows how the engine does without Apple's name tagger.

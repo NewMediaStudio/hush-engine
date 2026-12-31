@@ -16,6 +16,7 @@ from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
 from .addresses import whole_addresses
+from .labelled_ids import find_columns, find_labelled_ids, whole_code
 from .lower_case import lower_case_names, lower_case_places
 from .name_evidence import (
     complete_names,
@@ -9176,7 +9177,7 @@ class PIIDetector:
             PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end,
                       confidence=m.score, pattern_name=m.kind,
                       recognition_metadata={"recognizer_name": "StructuredDetector"})
-            for m in self._certain_matches(text, entities)
+            for m in self._certain_matches(text, entities) + self._column_matches(original_text, offsets)
         )
 
         if get_config().get_enabled_integrations().get("letopis"):
@@ -9265,6 +9266,12 @@ class PIIDetector:
                 settings.user_threshold(e.entity_type) or ENTITY_THRESHOLDS.get(e.entity_type, DEFAULT_THRESHOLD))
         ]
 
+        # A match on one segment of a hyphenated code hides the whole code
+        for e in entities:
+            if not (e.pattern_name or "").startswith("encoded_"):
+                e.start, e.end = whole_code(text, e.start, e.end, e.entity_type)
+                e.text = text[e.start:e.end]
+
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width
         # character lands on the wrong characters.
@@ -9277,8 +9284,17 @@ class PIIDetector:
         return entities
 
     @staticmethod
+    def _column_matches(original_text: str, offsets) -> List:
+        # Tabs and rows of spaces are gone from the normalized text, and they hold a table together
+        found = find_columns(original_text)
+        if offsets is None:
+            return found
+        spans = [(m, *offsets.to_normalized(m.start, m.end)) for m in found]
+        return [m._replace(start=a, end=b) for m, a, b in spans if b > a]
+
+    @staticmethod
     def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
-        exact = find_structured(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + list(numbers_and_usernames(text))
+        exact = find_structured(text) + find_labelled_ids(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + list(numbers_and_usernames(text))
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
         return exact + known + list(complete_names(text, people + known)) + [
