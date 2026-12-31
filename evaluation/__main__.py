@@ -32,6 +32,8 @@ from .practice_ids_2 import SPLITS as ID_SPLITS_2
 from .practice_ids_2 import practice_ids_2
 from .practice_ids_3 import SPLITS as ID_SPLITS_3
 from .practice_ids_3 import practice_ids_3
+from .practice_ids_4 import SPLITS as ID_SPLITS_4
+from .practice_ids_4 import practice_ids_4
 from .practice_places import PLACES, places
 from .practice_surnames import SURNAMES, surnames
 from .practice_world import WORLD, world
@@ -43,7 +45,7 @@ KAGGLE = ROOT / "tests/data/pii-detection-removal-from-educational-data/train.js
 GOLDEN = {"golden-synthetic": "synthetic_golden.json", "golden-kaggle": "kaggle_golden_1000.json"}
 
 
-SPLITS = ["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN, *PRACTICE, *ID_SPLITS, *ID_SPLITS_2, *ID_SPLITS_3, *PLACES, *SURNAMES, *WORLD]
+SPLITS = ["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN, *PRACTICE, *ID_SPLITS, *ID_SPLITS_2, *ID_SPLITS_3, *ID_SPLITS_4, *PLACES, *SURNAMES, *WORLD]
 
 
 def load(args):
@@ -66,6 +68,8 @@ def load(args):
         docs = places(args.split, args.per_template)
     elif args.split in ID_SPLITS:
         docs = practice_ids(args.split)
+    elif args.split in ID_SPLITS_4:
+        docs = practice_ids_4(args.split)
     elif args.split in ID_SPLITS_3:
         docs = practice_ids_3(args.split)
     elif args.split in ID_SPLITS_2:

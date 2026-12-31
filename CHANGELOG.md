@@ -22,6 +22,8 @@ false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%
 - **Whole dates and times:** the weekday, seconds and time zone around a date or time, "the 15th day of", and 20240915 where a date is expected.
 - **Names standing alone:** a first or last name in JSON, XML, a form, a table column or SQL, after "assigned to" or "changed by", as the speaker in a chat, after a title in capitals, and logins such as `user=dstone`.
 - **Passwords and customer numbers:** labels such as "pass", "pw", "Passwort" and "Kundennummer", logins in `curl` and `sshpass` commands, numbers in paths such as `/customers/4471-20/orders`, and every number in "customers X and Y".
+- **Session cookies, card codes, PINs, bank codes (SWIFT and routing numbers), coordinates and random keys** are hidden by their label or shape. User names, phone numbers and birth dates are also found by their label, with labels in German, French, Spanish, Italian, Portuguese and Dutch.
+- **Repeats:** a number, password or user name that has a label once is hidden everywhere else in the document.
 - Names are found by their place in the text ("Prepared by", a signature, a list of people), also if no list knows them.
 - **Labelled numbers and codes:** customer, employee, member, licence, certificate, device, reference and national numbers, licence plates, cards, API keys and passwords are hidden because of the label beside them, in sentences, forms, JSON, XML, logs, code, SQL and the columns of a table. Labels count in any spelling: "Customer ID", `customer_id`, `customerId`.
 - Licence plates in a sentence about a vehicle (US, Canadian, UK, EU, Indian and Australian formats), and passwords made of several words.

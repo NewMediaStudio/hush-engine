@@ -38,6 +38,37 @@ def hidden(text):
     ("I set the password to Silver&Coffee32 for now.", "Silver&Coffee32"),
     ("Password: correct horse battery staple", "correct horse battery staple"),
     ("The password is tK0(ft)2W today", "tK0(ft)2W"),
+    ("The customer (QXKRTL) agreed.", "QXKRTL"),
+    ("CVV: 482", "482"),
+    ("# Admin credentials\ngholt:t4M!q@z8Kc#2", "t4M!q@z8Kc#2"),
+    ("The Buyer is in charge of keeping the password MoonHarbour#Slow secret", "MoonHarbour#Slow"),
+    ("Your code (PIN) for opening the customer portal is 482193.", "482193"),
+    ("The CVV code 482 was typed in.", "482"),
+    ("I want to reset my PIN to 482193.", "482193"),
+    ("The SWIFT code QBLKUS3NXXX is for transfers.", "QBLKUS3NXXX"),
+    ("Routing number  | 482193706  |", "482193706"),
+    ("Set-Cookie: sid=q8Zk2; Path=/; Secure", "sid=q8Zk2; Path=/; Secure"),
+    ("The cookie visitor=k2l9x was found.", "visitor=k2l9x"),
+    ("Meet at 48.2191 N, 12.9034 E tomorrow", "48.2191 N, 12.9034 E"),
+    ("The key read_dev_7Kq2Zt9XbV4mLr8P works.", "read_dev_7Kq2Zt9XbV4mLr8P"),
+    ("Number 482-193-706 51 is hers", "482-193-706 51"),
+    ("Account 48-219X. User ID: 48-219X", "48-219X"),
+    ("Hash | Author | Lines\nx | gholtby | 3", "gholtby"),
+    ("Customer IDs\n1. 4821\n2. QXKRTL\n3. 77/21-X", ["4821", "QXKRTL", "77/21-X"]),
+    ("Neither client number 4821 nor 9917 is right.", ["4821", "9917"]),
+    ("You asked for the case number. It is 48210.", "48210"),
+    ("48210 was entered in the field for the case number.", "48210"),
+    ("Q-4821\n^ client ID, do not lose", "Q-4821"),
+    ("Kundennummer: 48210", "48210"),
+    ("numéro de dossier 77/AB/12", "77/AB/12"),
+    ("The username is rivergarden today.", "rivergarden"),
+    ("nom d'utilisateur: rivergarden", "rivergarden"),
+    ("Tel. 030/4821993", "030/4821993"),
+    ("born 9.5.77", "9.5.77"),
+    ("fecha de nacimiento: 19790412", "19790412"),
+    ('{"type": "staff ID", "value": "4821"}', "4821"),
+    ("customer_id_4821_scan.pdf", "4821"),
+    ("The passphrase is a#9A b#7C today", "a#9A b#7C"),
     ("License plate: 7ABC123", "7ABC123"),
     ("Certificate no. LIC-QC-992817", "LIC-QC-992817"),
     ("Serial number C02XG2JHKL88", "C02XG2JHKL88"),
@@ -91,6 +122,13 @@ def test_hides_the_whole_column(text):
     "Customer 2 of 5 answered. Customers 18 and over may join. We have 3000 customers.",
     "The password is required. The password is case-sensitive. Password: must be at least long",
     "if token and value[0] in names: token = res[-1]",
+    "Staff numbers fell to 4821 in 2025. A username can have 30 letters. The handle broke.",
+    "Reference range: 150-450. | Password | Failed | 2. **Password rotation:** The Client is told. - **Approval:** none",
+    "The login page lists C#12, Foo&Bar1 and R&D2Team as project names.",
+    "Cookies help us. PIN length is 6 digits. A swift reply. Pin 7 is ground. SWIFT is a network.",
+    "Accept all cookies to continue. The PIN is sent by mail. x = a == b; path = c",
+    "It handles preprocessing. The login page loads. AUDIO_FILE_ENCODING_FLOAT = 6",
+    "She was born in a small town. The phone costs $799.",
     "std::vector<int> a; ratio 10:42:31",
     "commit 9fceb02d0ae598e95dc970b74767f19372d61af8",
 ])
@@ -170,3 +208,13 @@ def test_other_words_commands_and_paths(text, value):
 ])
 def test_pass_is_not_always_a_password(text):
     assert find_labelled_ids(text) == []
+
+
+@pytest.mark.parametrize("piece", ["password aA1!", "login: gholt, ", "pin 4821 ", "cookie a=b; ", "ID: 4821-77 "])
+def test_repeated_labels_do_not_slow_the_search(piece):
+    import time
+
+    from hush_engine.detectors.labelled_ids import find_labelled_ids
+    start = time.process_time()
+    find_labelled_ids((piece * 20000)[:20000])
+    assert time.process_time() - start < 1
