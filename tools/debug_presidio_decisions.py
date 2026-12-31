@@ -41,12 +41,6 @@ from typing import Any, Dict, List, Optional
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# WORKAROUND: Import lightgbm first to avoid segfault on macOS
-try:
-    import lightgbm  # noqa: F401
-except ImportError:
-    pass
-
 from presidio_analyzer import AnalyzerEngine
 from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 from presidio_analyzer.nlp_engine import NlpEngineProvider

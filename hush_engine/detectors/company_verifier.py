@@ -16,16 +16,12 @@ from typing import Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
-# Try to import LightGBM
-_lgbm = None
-_LGBM_AVAILABLE = False
-
+# The reader of the trained models. `python -m evaluation --without lightgbm` blocks it
 try:
-    import lightgbm as lgbm
-    _lgbm = lgbm
+    from .tree_model import load_model
     _LGBM_AVAILABLE = True
 except ImportError:
-    logger.debug("LightGBM not installed for company verification")
+    _LGBM_AVAILABLE = False
 
 # Try to import numpy
 try:
@@ -234,7 +230,7 @@ class CompanyVerifier:
             return False
 
         try:
-            self._model = _lgbm.Booster(model_file=str(self.model_path))
+            self._model = load_model(self.model_path)
             self._loaded = True
             logger.info("Loaded ORGANIZATION classifier for company verification")
             return True

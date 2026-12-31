@@ -27,12 +27,6 @@ from datetime import datetime
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent))
 
-# Import lightgbm early to avoid segfault
-try:
-    import lightgbm  # noqa: F401
-except ImportError:
-    pass
-
 # Progress bar support
 try:
     from tqdm import tqdm
