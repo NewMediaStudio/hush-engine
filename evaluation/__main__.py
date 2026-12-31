@@ -13,7 +13,21 @@ from pathlib import Path
 
 from hush_engine.detection_config import VERSION
 
-from .documents import STRESS, filters, fingerprint, golden, held_back, kaggle, kaggle_clean, practice, stressed, synthetic
+from .documents import (
+    STRESS,
+    filters,
+    fingerprint,
+    golden,
+    held_back,
+    kaggle,
+    kaggle_clean,
+    practice,
+    stressed,
+    synthetic,
+)
+from .practice import PRACTICE, generated
+from .practice_ids import SPLITS as ID_SPLITS
+from .practice_ids import practice_ids
 from .runner import COMPONENTS, evaluate
 from .scoring import LOWER_IS_BETTER, METRICS, DocScore, by_type, paired_change, summarize
 
@@ -22,7 +36,7 @@ KAGGLE = ROOT / "tests/data/pii-detection-removal-from-educational-data/train.js
 GOLDEN = {"golden-synthetic": "synthetic_golden.json", "golden-kaggle": "kaggle_golden_1000.json"}
 
 
-SPLITS = ["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN]
+SPLITS = ["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN, *PRACTICE, *ID_SPLITS]
 
 
 def load(args):
@@ -35,6 +49,10 @@ def load(args):
         docs = kaggle_clean(KAGGLE, min(args.limit, 100))
     elif args.split == "filters":
         docs = filters()
+    elif args.split in PRACTICE:
+        docs = generated(args.split, args.per_template)
+    elif args.split in ID_SPLITS:
+        docs = practice_ids(args.split)
     elif args.split in GOLDEN:
         docs = golden(ROOT / "tests/data" / GOLDEN[args.split])
     else:
@@ -58,8 +76,8 @@ def main():
     ap.add_argument("--stress", choices=sorted(STRESS), help="change how every document is written")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
-    if args.misses and args.split == "test":
-        ap.error("test failures stay hidden so nobody tunes on them; use --split dev")
+    if args.misses and (args.split == "test" or args.split.endswith("-check")):
+        ap.error(f"{args.split} failures stay hidden so nobody tunes on them; use --split dev or the first half")
 
     docs = load(args)
     scores, speed = evaluate(docs, args.workers, args.verbose, args.without, args.models)

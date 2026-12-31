@@ -7,16 +7,25 @@ Supports locale-aware detection for international documents.
 import re
 import threading
 from dataclasses import dataclass, replace
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Sequence, Set
 
 import pandas as pd
 from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
+from .addresses import whole_addresses
+from .labelled_ids import find_columns, find_labelled_ids, whole_code
 from .lower_case import lower_case_names, lower_case_places
-from .name_evidence import complete_names, implausible, known_names, lower_case_words, numbers_and_usernames
-from .names_addresses import find_names_and_addresses, tidy_person_spans
+from .name_evidence import (
+    complete_names,
+    implausible,
+    known_names,
+    lower_case_words,
+    names_by_position,
+    numbers_and_usernames,
+)
+from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
 from .ordinary_text import QuickContextEnhancer, only_ordinary_words, respect_capitals, without_labels
 from .structured import find_structured
 
@@ -6508,7 +6517,7 @@ class PIIDetector:
 
         return False
 
-    def _filter_false_positives(self, entities: List[PIIEntity], text: str) -> List[PIIEntity]:
+    def _filter_false_positives(self, entities: List[PIIEntity], text: str, around: Sequence[PIIEntity] = ()) -> List[PIIEntity]:
         """
         Filter out common false positive patterns.
 
@@ -6527,9 +6536,9 @@ class PIIDetector:
         filtered = []
 
         # Pre-compute ADDRESS, COMPANY, and LOCATION spans for cross-entity PERSON filtering
-        address_spans = [(e.start, e.end) for e in entities if e.entity_type == "ADDRESS"]
-        company_spans = [(e.start, e.end) for e in entities if e.entity_type == "COMPANY"]
-        location_spans = [(e.start, e.end, e.confidence) for e in entities if e.entity_type == "LOCATION"]
+        address_spans = [(e.start, e.end) for e in around if e.entity_type == "ADDRESS"]
+        company_spans = [(e.start, e.end) for e in around if e.entity_type == "COMPANY"]
+        location_spans = [(e.start, e.end, e.confidence) for e in around if e.entity_type == "LOCATION"]
 
         for entity in entities:
             entity_text = entity.text.strip()
@@ -9140,6 +9149,10 @@ class PIIDetector:
         # Pass 3.5: Cut name detections down to the name before judging them
         tidied = []
         for e in entities:
+            if e.entity_type in ("COMPANY", "LOCATION") and (e.recognition_metadata or {}).get("recognizer_name") != "LabeledPIIDetector":
+                if span := tidy_place_or_firm(text, e.start, e.end, e.entity_type):
+                    tidied.append(replace(e, text=text[slice(*span)], start=span[0], end=span[1]))
+                continue
             if e.entity_type != "PERSON":
                 tidied.append(e)
                 continue
@@ -9148,7 +9161,9 @@ class PIIDetector:
         entities = tidied
 
         # Pass 4: Filter out common false positives
-        entities = self._filter_false_positives(entities, text)
+        # A name inside a company or address is dropped, but only if that company or address is itself believed
+        others = self._filter_false_positives([e for e in entities if e.entity_type != "PERSON"], text)
+        entities = others + self._filter_false_positives([e for e in entities if e.entity_type == "PERSON"], text, around=others)
 
         # "checked row", "their way": a street needs a number or a capital letter
         entities = [e for e in entities if e.entity_type != "LOCATION" or not e.text.isascii()
@@ -9163,7 +9178,7 @@ class PIIDetector:
             PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end,
                       confidence=m.score, pattern_name=m.kind,
                       recognition_metadata={"recognizer_name": "StructuredDetector"})
-            for m in self._certain_matches(text, entities)
+            for m in self._certain_matches(text, entities) + self._column_matches(original_text, offsets)
         )
 
         if get_config().get_enabled_integrations().get("letopis"):
@@ -9253,6 +9268,11 @@ class PIIDetector:
         ]
 
         entities = self._deduplicate_entities(without_labels(entities, text))
+        # A match on one segment of a hyphenated code hides the whole code
+        for e in entities:
+            if not (e.pattern_name or "").startswith("encoded_"):
+                e.start, e.end = whole_code(text, e.start, e.end, e.entity_type)
+                e.text = text[e.start:e.end]
 
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width
@@ -9266,10 +9286,19 @@ class PIIDetector:
         return entities
 
     @staticmethod
+    def _column_matches(original_text: str, offsets) -> List:
+        # Tabs and rows of spaces are gone from the normalized text, and they hold a table together
+        found = find_columns(original_text)
+        if offsets is None:
+            return found
+        spans = [(m, *offsets.to_normalized(m.start, m.end)) for m in found]
+        return [m._replace(start=a, end=b) for m, a, b in spans if b > a]
+
+    @staticmethod
     def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
-        exact = find_structured(text) + find_names_and_addresses(text) + list(numbers_and_usernames(text))
+        exact = find_structured(text) + find_labelled_ids(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + list(numbers_and_usernames(text))
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
-        known = list(known_names(text, people))
+        known = [*known_names(text, people), *names_by_position(text)]
         return exact + known + list(complete_names(text, people + known)) + [
             *lower_case_names(text), *lower_case_places(text)]
 

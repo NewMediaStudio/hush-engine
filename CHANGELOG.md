@@ -12,6 +12,8 @@ from 81.5%. Real essays in lower case: 11%, from 95%.
 
 ### Added
 
+- **Labelled numbers and codes:** customer, employee, member, licence, certificate, device, reference and national numbers, licence plates, cards, API keys and passwords are hidden because of the label beside them, in sentences, forms, JSON, XML, logs, code, SQL and the columns of a table. Labels count in any spelling: "Customer ID", `customer_id`, `customerId`.
+- Cards named as such or written in groups are hidden even if the card check fails. UK temporary national insurance numbers, MAC addresses, UUIDs, all IPv6 forms and profile pages on social networks are found without a label.
 - Names, addresses, firms and government IDs typed without capitals, in English text. No extra model needed.
 - Names found in part are completed, titles after them included ("Peggy Stone, DDS"). Names in email headers.
 - `python -m evaluation.insights` explains a test run in about 40 lines: which step lost each value, which detector raised each false alarm, and trends in the benchmark archive. Values appear only as shapes.
@@ -28,6 +30,7 @@ from 81.5%. Real essays in lower case: 11%, from 95%.
 - **False alarms:** company patterns ignored their own capitals, so "went to the group" was hidden as a company. The same for places ("moved to Leeds" now hides only "Leeds"). Company names inside a sentence, which got lost in such a match, are now found.
 - **False alarms:** field names in JSON, logs and settings (`"contact_phone":`, `order_total=`) are no longer hidden as usernames.
 - **False alarms:** opening hours ("9:00 to 17:30"), snake_case names of settings, hyphenated words, and "Analysis & Design" stay readable.
+- **Hyphenated codes** are hidden to their last segment. Before, "CUST-48213-AB" could keep "CUST" or "AB".
 - **Contact address:** the security, licensing and conduct pages and the package named addresses at a domain that is not ours. The right one is studio@wearenewmedia.com.
 - **Documents:** `docs/PII_REFERENCE.md` is rewritten from what the engine finds today, and a test checks each of its examples.
 

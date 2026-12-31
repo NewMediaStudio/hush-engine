@@ -98,7 +98,7 @@ Not in 1.13.0. Planned as 1.15.0, on branch `claude/engine-1.14`. 1.14.0 is the 
 - **Name model, tried and not adopted.** Trained on Faker names plus 10,000 to 30,000 real sentences without personal details (`--plain-text`). The best one (`--samples 6000 --plain-sentences 30000`) had 6% fewer false alarms on the 1,000 essays, but 3.4% of them leaked instead of 2.9%, and `benchmark_accuracy.py` found 1,262 of 1,365 names instead of 1,323. A lower threshold (0.4) did not help. The current model may have seen these essays, see the open question above. A next attempt needs positive examples with names the list does not know.
 
 ## False alarms, needless covering and speed (1.15)
-Causes come from `python -m evaluation.insights`. Practice documents: `evaluation/practice/ordinary.jsonl`, 30 to tune on and 30 as a check.
+Causes come from `python -m evaluation.insights`. Practice documents: `evaluation/practice_docs/ordinary.jsonl`, 30 to tune on and 30 as a check.
 
 | | False alarms per document | Ordinary text covered |
 |---|---|---|
@@ -114,6 +114,27 @@ Causes come from `python -m evaluation.insights`. Practice documents: `evaluatio
 - Tried and dropped: distrust single words that only the statistical model takes for a name. It uncovered a rare first name.
 - What is left is mostly by design: times, dates and amounts in logs and reports. A single time of day is still hidden.
 - Field names that contain a first name (`grace_period:`) or only abbreviations (`acct_nbr:`, no quotes) are still hidden.
+
+## Labelled numbers, codes and secrets (1.15.0)
+`detectors/labelled_ids.py`: a label in any spelling, then the whole value beside it, in a table column, in an SQL insert, or as the nearest clear code in the same paragraph. `whole_code` widens a match on one segment to the whole code. Practice documents: `evaluation/practice_ids.py`.
+
+| Fully hidden on `ids-check` | 1.15.0 before | Now |
+|---|---|---|
+| Customer IDs | 24% | 98% |
+| Licence plates | 22% | 97% |
+| Licences and certificates | 13% | 98% |
+| Devices | 31% | 98% |
+| Reference and other unique IDs | 15% | 92% |
+| API keys and passwords | 38% | 97% |
+| Employee IDs | 24% | 99% |
+| Health plan numbers | 34% | 99% |
+| Cards | 82% | 100% |
+| National numbers | 39% | 98% |
+
+- Both halves were written by the person who wrote the rules, so real documents will score lower. The first, easier version of the check half scored 99-100% and was replaced with a harder one.
+- Ordinary letters covered needlessly: +0.6 points on `ids-check` and `ids-clean-check`, +0.3 on `test`, under 0.05 on essays (one more false alarm in 150). False alarms per document did not change on the clean halves.
+- Left visible on purpose: order, invoice, product, part and build numbers, commit hashes, standards ("RFC 2822") and software licences. An unlabelled code without a known shape is still visible.
+- Tried and changed: labels without "ID" or "number" ("employee E10442") only count with a clear code right beside them. Tables are read from the text as it was given, because the cleaned text has no tabs.
 
 ## Outside models
 Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB, Apache 2.0) is an option, off by default: integration switch `letopis`, code in `detectors/letopis.py`, extra `[letopis]`, download with `python -m hush_engine.offline letopis`. The person asked for it as an option on 2026-12-30. It was run with the network blocked. `python -m evaluation.letopis --split test` repeats the table; the model is not in git.
