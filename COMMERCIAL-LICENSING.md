@@ -39,7 +39,7 @@ We do not sell commercial licenses to companies that build surveillance products
 
 ## How to get a license
 
-Email **studio@newmediastudio.com** with:
+Email **studio@wearenewmedia.com** with:
 
 - Your company name and size
 - How you intend to use Hush Engine (product description, deployment model)

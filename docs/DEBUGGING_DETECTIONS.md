@@ -209,11 +209,11 @@ For larger-scale exclusions:
 
 ```python
 # In hush_engine/data/negative_gazetteer.py
-NEGATIVE_PATTERNS = {
-    "PERSON": [
+ENTITY_NEGATIVE_GAZETTEERS: Dict[str, Set[str]] = {
+    "PERSON": {
         "customer", "patient", "client",
         # Add more terms
-    ],
+    },
 }
 ```
 
@@ -223,8 +223,8 @@ Thresholds are configured per entity type in `analyze_text()`:
 
 ```python
 ENTITY_THRESHOLDS = {
-    'PERSON': 0.90,
-    'COMPANY': 0.75,
+    'PERSON': 0.50,
+    'COMPANY': 0.60,
     # Adjust as needed
 }
 ```
@@ -277,6 +277,5 @@ python3 tools/debug_presidio_decisions.py --file samples.txt --json > results.js
 
 ## Related Documentation
 
-- [PII Reference](PII_REFERENCE.md) - Supported entity types and patterns
-- [Precision Improvements](PRECISION_IMPROVEMENTS.md) - How filtering works
-- [CLAUDE.md](../CLAUDE.md) - Development instructions
+- [What the engine finds](PII_REFERENCE.md)
+- [Measuring leaks and false alarms](../evaluation/README.md). Run `python -m evaluation.gate` after any change to a filter
