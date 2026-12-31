@@ -11,9 +11,11 @@ import re
 from bisect import bisect_right
 from dataclasses import replace
 from functools import lru_cache
-from typing import List
+from typing import Iterator, List
 
 from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
+
+from .structured import Match
 
 _FLAGS = re.DOTALL | re.MULTILINE
 _CAPITALISED = re.compile(r"\b[A-Z][a-z]{2,}")
@@ -21,6 +23,18 @@ _LOWER = re.compile(r"\b[a-z]{3,}")
 # "Bank of America Corp": the pattern alone would find only "America Corp"
 _LEADING = re.compile(r"(?:\b[A-Z][\w&'.\-]*,?\s+(?:(?:of|and|the|for|de|du|la|&)\s+){1,2})+$")
 _IN_A_PLACE = re.compile(r"([^\W\d_]+)(\s+(?:under|upon|on|in|by|le|la|de|en|cum|next|super)\s+(?:the\s+)?)(?=[^\W\d_])", re.IGNORECASE)
+
+
+# "NT hash: 31d6cf...", "password hash = $2b$12$...". The checksum of a file or a commit has another label
+_PASSWORD_HASH = re.compile(
+    r"\b(?:nt|lm|ntlm(?:v2)?|net-?ntlm|password|passwd|pwd|user|credential|cached|domain|kerberos|cracked)[ _\-]*hash(?:es|ed)?(?: value)?\b"
+    r"[*\"'`]*[ \t]*(?:[:=|]|[-=]>|is|are)?[\s*\"'`|]{0,8}"
+    r"(?P<value>[0-9a-f]{32,128}(?::[0-9a-f]{32})?|\$[0-9a-z]{1,8}\$[\w./$+=,\-]{16,180})(?![0-9a-z])", re.IGNORECASE)
+
+
+def password_hashes(text: str) -> Iterator[Match]:
+    for m in _PASSWORD_HASH.finditer(text):
+        yield Match(m.start("value"), m.end("value"), "CREDENTIAL", 0.95, "password_hash")
 
 
 def written_with_capitals(text: str) -> bool:
@@ -50,13 +64,16 @@ def respect_capitals(results: List, text: str) -> List:
             # "moved to Leeds", "Meeting in Leeds": only the place is a place
             m = _IN_A_PLACE.match(value)
             if m and (not m[1][0].isupper() or m[1].lower() in _ordinary_words()):
-                if value[m.end():].lower() in _ordinary_words():
+                if all(w in _ordinary_words() for w in re.findall(r"[^\W\d_]+", value[m.end():].lower())):
                     continue
                 # "Comment by jdoe": a username, which on its own would not pass as a place
                 if value[m.end()].isupper() or m[2].split()[0].lower() != "by":
                     r = copy.copy(r)
                     r.start += m.end()
             kept.append(r)
+        elif name == "labeled_address_caps" and not re.search(r"\d", value) and all(
+                len(w) < 4 or w in _ordinary_words() for w in re.findall(r"[^\W\d_]+", value.lower())):
+            continue        # "Shipping Details", "Address Management"
         elif r.entity_type == "COMPANY":
             for m in _exact(regex).finditer(text, r.start, r.end):
                 before = _LEADING.search(text[r.start:m.start()])
@@ -69,13 +86,13 @@ def respect_capitals(results: List, text: str) -> List:
 
 
 _LABELLED = {"BANK_NUMBER", "NATIONAL_ID", "PHONE_NUMBER", "SSN", "AGE", "FINANCIAL", "ID", "CREDIT_CARD", "PASSPORT",
-             "DRIVERS_LICENSE", "DATE_TIME", "MEDICAL_RECORD", "IP_ADDRESS", "EMAIL_ADDRESS"}
+             "DRIVERS_LICENSE", "DATE_TIME", "MEDICAL_RECORD", "IP_ADDRESS", "EMAIL_ADDRESS", "MEDICAL", "CREDENTIAL", "LOCATION"}
 _LABEL_WORDS = (r"account|acct|a/c|bank|routing|transit|sort|code|checking|savings|deposit|number|num|no|nbr|phone|telephone|tel|"
                 r"mobile|cell|fax|call|home|work|office|daytime|evening|contact|ssn|social|security|aged?|date|dob|birth|born|of|"
                 r"card|credit|debit|passport|driver'?s?|licen[cs]e|patient|member|policy|invoice|order|customer|"
-                r"balance|amount|total|salary|email|e-mail|mail|ip|address|id|is|the|my|your|at|on|and")
+                r"balance|amount|total|salary|password|passcode|pin|zip|postal|postcode|blood|type|swift|bic|expiry|expiration|expires|email|e-mail|mail|ip|address|id|is|the|my|your|at|on|and")
 # A label ends in a space or a colon. "ID-20417" and "ACCT20417" are one value, so nothing is cut off there
-_BEFORE = re.compile(rf"(?:(?:{_LABEL_WORDS})(?:\s*[:#=][\s:#=]*|\.?\s+(?:[-–—]\s+)?))+(?=[\w(+$€£*])", re.IGNORECASE)
+_BEFORE = re.compile(rf"(?:(?:{_LABEL_WORDS})(?:\s*[:#=][\s:#=*]*|\.?\s+(?:[-–—]\s+)?))+(?=[\w(+$€£*])", re.IGNORECASE)
 _AFTER_AGE = re.compile(r"[\s\-]*(?:years?|yrs?)?[\s\-]*(?:of\s+age|old)?\.?$", re.IGNORECASE)
 
 
@@ -88,6 +105,30 @@ _NEXT_SENTENCE = re.compile(r"[^\W\d_]+\.\s+[A-Z][a-z]+")
 _ACCOUNT_LABEL = re.compile(r"user|login|handle|account|profile|@|assign|\bby[: ]|\bid\b", re.IGNORECASE)
 
 
+# First names that are ordinary words as well
+_NAME_AND_WORD = frozenset("""
+    april art august autumn bill buck chance chase chip clay cliff crystal dale dawn dean drew earnest faith frank gene glen grace
+    grant guy harmony hazel hope hunter iris ivy jack jade jasmine jean joy june lance lane long mark mason max may melody merit miles
+    misty noble norm olive page pat patience pearl penny pierce price ray reed rich rob robin rose ruby rusty sandy skip sky sterling
+    stone storm summer sunny trace tray victor wade ward web will win worth
+""".split())
+# Family names that stand as labels in tables, forms and price lists
+_SURNAME_AND_WORD = frozenset("""
+    banks bond book brand card case cash church cook cost cross day dose field foster green gross guard hall hazard key law link lock
+    long major notice parks part parts pay plan pool post power price rate rush sales score sharp shift short site small speed staff
+    steel street tax terms tool towers unit wage wages water weeks white wood work yard
+""".split())
+_LABEL_BEFORE = re.compile(r"(?:^|[|\n#*\[(•\-]|\d\.)[ \t]*\*{0,2}$")
+_LABEL_AFTER = re.compile(r"\*{0,2}[ \t]*(?:[|:\n*\])]|$)")
+_NAME_FIELD = re.compile(r"(?:(?:first|last|given|family|full|middle|maiden)[ _]?names?|surname|dear|mr|mrs|ms|dr|prof|"
+                         r"(?:holder|patient|client|customer|employee|student|applicant|guest|member|tenant|spouse|parent)(?:'s)?[ _]names?|"
+                         r"(?:^|\n)\W*name)\W{0,8}$", re.IGNORECASE)
+_BLANK = re.compile(r"(?:not|to be|none|n/a|same|see|please|insert|your|enter)\b", re.IGNORECASE)
+_SECRET = (r"(?:pass(?:word|wd|code|phrase|key)?|pwd|pin|secret|token|hash(?: value)?|credentials?|bearer|md5|sha-?\d+|ntlm|salt|digest|"
+           r"(?:api|access|secret|private|wi-?fi|session|encryption|kerberos) ?key|(?:backup|recovery|access) code)s?")
+_SECRET_BEFORE = re.compile(rf"(?:\b|_){_SECRET}\b[*\"'`]*\s*(?:[:=|]|[-=]>|\bis\b|\bto\b|(?=[\"'`])|[\t\n ]$)[\s*\"'`>|]*$", re.IGNORECASE)
+_SECRET_ON_LINE = re.compile(rf"(?:\b|_)(?:{_SECRET}|login)\b[^\n]*$", re.IGNORECASE)
+_SECRET_LABEL = re.compile(rf"(?:[a-z\-]+ )?{_SECRET}(?: hash)?\s*[:=][\s*]*(?=\S)", re.IGNORECASE)
 _ASSIGNED = re.compile(r"[\"']?\s*[:=](?![:/])")
 _LABEL_RIGHT_BEFORE = re.compile(r"(?:user|login|handle|account|profile|author|assign|owner|nick|alias)\w*[\"']?\s*[:=]\s*[\"']?@?$|@$", re.IGNORECASE)
 
@@ -106,17 +147,63 @@ def _is_field_name(entity, text: str) -> bool:
     while end < len(text) and re.match(r"[\w.\-]", text[end]):
         end += 1
     value, after = text[start:end], _ASSIGNED.match(text, end)
-    if not after or not re.fullmatch(r"\w+(?:[_.\-]\w+)+", value) or _LABEL_RIGHT_BEFORE.search(text[max(0, start - 30):start]):
+    # "root:blue_lamp:0" is a record, not a field
+    if not after or text[start - 1:start] == ":" or not re.fullmatch(r"\w+(?:[_.\-]\w+)+", value) or _LABEL_RIGHT_BEFORE.search(text[max(0, start - 30):start]):
         return False
     parts = [w.lower() for w in re.findall(r"[^\W\d_]+", value)]
     names, ordinary = get_names_database(), _ordinary_words()
     known = any(len(w) > 2 and w in ordinary for w in parts)
-    # Price, Max and Grant are names too. Beside an ordinary word only a first name counts: "unit_price"
-    is_name = names.is_first_name if known else names.is_name
-    if any(len(w) > 2 and w not in ordinary and is_name(w.capitalize()) for w in parts):
-        return False
     quoted = text[start - 1:start] in ('"', "'") and text[end:end + 1] == text[start - 1:start]
+    # Beside an ordinary word only a first name counts, and not one that is a word itself: "unit_price", "grant_type"
+    is_name = names.is_first_name if known else names.is_name
+    if any(len(w) > 2 and w not in ordinary and is_name(w.capitalize()) and not (known and w in _NAME_AND_WORD) for w in parts):
+        return False
     return quoted or "=" in after.group() or known
+
+
+def not_a_name(entity, text: str) -> bool:
+    """Headings and table labels taken for people: "**Balance Sheet**", "Name | Relationship"."""
+    if entity.entity_type != "PERSON":
+        return False
+    # "Password: Green Table" is worth hiding, whatever it was taken for
+    if _SECRET_BEFORE.search(text[max(0, entity.start - 40):entity.start]) and not _BLANK.match(entity.text.strip()):
+        return False
+    from .name_evidence import _ordinary_words, get_names_database
+    names, ordinary = get_names_database(), _ordinary_words()
+    value = entity.text.strip()
+    # A detection may run into the next table cell. The first one decides
+    parts = [w for w in re.findall(r"[^\W\d_]+", re.split(r"[\t|\n]", value)[0]) if len(w) > 2]
+    if not parts:
+        return False
+    before = text[max(0, entity.start - 30):entity.start]
+    named = [names.is_name(w.capitalize()) for w in parts]
+    known = [w.lower() in ordinary for w in parts]
+    # "Zaria Wall": an unknown first word may be a rare name
+    if known[0] and not any(named):
+        if _BLANK.match(value):
+            return True
+        # "First name: Precious". In a table "| Last name | Relationship |" are both labels
+        if _NAME_FIELD.search(before) and "|" not in before and (len(parts) == 1 or not all(known)):
+            return False
+        # In the middle of a sentence it may be a firm: "published by Harbor Entertainment"
+        return len(parts) == 1 or not (re.search(r"[a-z,]\*{0,2} \*{0,2}$", before)
+                                       or re.match(r"\*{0,2} (?:is|was|has|will|offers|provides|shall|and its)\b", text[entity.end:entity.end + 14]))
+    if entity.pattern_name == "labeled_bold_name" and not names.is_first_name(parts[0].capitalize()):
+        # Bold text is a heading more often than a person. "**Grant Research**", "**Price**:"
+        return any(known) or len(parts) == 1 or bool(re.match(r"\s*\*\*\s*:|:", text[entity.end:entity.end + 5]))
+    source = str((entity.recognition_metadata or {}).get("detection_source", ""))
+    if (len(parts) == 1 and source in ("lgbm", "names_db", "nltagger") and not _NAME_FIELD.search(before)
+            and not names.is_first_name(parts[0].capitalize()) and (not named[0] or parts[0].lower() in _SURNAME_AND_WORD)):
+        # One detector's guess at a word that stands alone as a label: "| Price |", "**Repairs**"
+        after = _LABEL_AFTER.match(text, entity.end)
+        # Alone on its line it may be a signature
+        return bool(after) and bool(_LABEL_BEFORE.search(before) or parts[0].lower() in _SURNAME_AND_WORD) and bool(
+            re.search(r"[^\s]", after.group()) or re.search(r"[|#*\[(•\-.][ \t]*$", before))
+    if entity.pattern_name == "repeated_name" and value.isupper() and len(value) <= 4:
+        # "SEO": an acronym in ordinary text, unless its neighbours are in capitals too
+        around = re.findall(r"[^\W\d_]{2,}", before)[-1:] + re.findall(r"[^\W\d_]{2,}", text[entity.end:entity.end + 20])[:1]
+        return not any(w.isupper() for w in around)
+    return False
 
 
 def only_ordinary_words(entity, text: str) -> bool:
@@ -128,8 +215,13 @@ def only_ordinary_words(entity, text: str) -> bool:
             m.start() <= entity.start - start < m.end() for m in _HOURS.finditer(line))
     if (entity.recognition_metadata or {}).get("recognizer_name") in ("StructuredDetector", "LabeledPIIDetector"):
         return False
+    before = text[max(0, entity.start - 60):entity.start]
+    if _SECRET_BEFORE.search(before):
+        return False
     if entity.entity_type == "USERNAME" and _is_field_name(entity, text):
         return True
+    if entity.entity_type == "USERNAME" and _SECRET_ON_LINE.search(before):
+        return False
     from .name_evidence import _ordinary_words, get_names_database
     value = entity.text.strip()
     parts = [w.lower() for w in re.findall(r"[^\W\d_]+", value) if len(w) > 2]
@@ -138,13 +230,28 @@ def only_ordinary_words(entity, text: str) -> bool:
     if entity.entity_type == "URL" and _NEXT_SENTENCE.fullmatch(value):        # "on the shelf. To see"
         return True
     known = [w in _ordinary_words() for w in parts]
+    if entity.entity_type == "COMPANY" and re.fullmatch(r"[^\W\d_]+-[^\W\d_]+", value):        # "Post-Production"
+        return any(known) and not any(get_names_database().is_name(w.capitalize()) for w in parts)
     if entity.entity_type == "COMPANY":
-        return all(known) and not _LEGAL_FORM.search(value)
+        # "published by Silver Screen Entertainment" is a firm, "Analysis & Design" is not
+        return all(known) and not _LEGAL_FORM.search(value) and ("&" in value or not re.search(
+            r"\b(?:by|from|at|with|between|for|to)(?: the)? \*{0,2}$", text[max(0, entity.start - 25):entity.start]))
     if entity.entity_type == "USERNAME" and re.search(r"\w[_\-]\w", value):
         # One ordinary word is enough, unless a name stands beside it: "mary_design"
         names = get_names_database()
+        before = text[max(0, entity.start - 25):entity.start]
+        # "state-of-the-art", "37-year-old": in the middle of a compound, or without a label right before it
+        if "-" in value and value.islower() and any(known) and (re.search(r"[\w]-$", before) or (
+                all(known) and not re.search(r"(?:[:=]|\bby|\bto|@)\W*$|\b(?:user(?:name)?|login|handle)\W+$", before, re.IGNORECASE))):
+            return True
+        # "long-standing", "Cross-Functional": a compound in a sentence. Usernames have a first name in them, or a label
+        if (re.fullmatch(r"[^\W\d_]+(?:-[^\W\d_]+)+", value) and re.search(r"[a-z,] $", before) and not _ACCOUNT_LABEL.search(before)
+                and not any(names.is_first_name(w.capitalize()) and w not in _NAME_AND_WORD for w in parts)):
+            return True
         return (any(known) and (all(known) or not any(names.is_name(w.capitalize()) for w in parts))
-                and not _ACCOUNT_LABEL.search(text[max(0, entity.start - 25):entity.start]))
+                and not _ACCOUNT_LABEL.search(before))
+    if entity.entity_type == "USERNAME" and value.isalpha() and value.istitle():        # "Account Setup"
+        return all(known) and not re.search(r"[:=@]\W*$", text[max(0, entity.start - 6):entity.start])
     return False
 
 
@@ -172,12 +279,17 @@ def without_labels(entities: List, text: str) -> List:
         # A value read from beside its label, or from a table, has its true ends: "customer ID: ACCT#20417"
         if e.entity_type in _LABELLED and not (e.pattern_name or "").startswith(("encoded_", "labelled_", "column_")):
             start, end = e.start, e.end
-            m = _BEFORE.match(text, start, end)
+            # A passphrase may begin with any word, so only its own label is cut off
+            m = (_SECRET_LABEL if e.entity_type == "CREDENTIAL" else _BEFORE).match(text, start, end)
             # Something with a digit or an @ must be left, or the words were the value
-            if m and re.search(r"[\d@]", text[m.end():end]) and not (
+            colon = m and re.search(r"[:=][\s*]*$", m.group())
+            if m and (colon and end - m.end() > 1 or re.search(r"[\d@]", text[m.end():end])) and not (
                     # "ACCT 20417" may be a code as it stands
                     m.group().isupper() and not re.search(r"[:#=]", m.group())):
                 start = m.end()
+            if e.entity_type == "BANK_NUMBER":        # "account number 4481920375 with us"
+                m = re.search(r"(?<=\d)(?:\s+[a-z]+)+$", text[start:end])
+                end = start + m.start() if m else end
             if e.entity_type == "AGE":
                 m = _AFTER_AGE.search(text, start, end)
                 if m and re.search(r"\d", text[start:m.start()]):

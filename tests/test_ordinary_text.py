@@ -3,7 +3,7 @@
 import pytest
 
 from hush_engine.detectors import PIIDetector
-from hush_engine.detectors.ordinary_text import QuickContextEnhancer, without_labels, written_with_capitals
+from hush_engine.detectors.ordinary_text import QuickContextEnhancer, password_hashes, without_labels, written_with_capitals
 from hush_engine.detectors.pii_detector import PIIEntity
 from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 
@@ -128,3 +128,71 @@ def test_only_the_label_is_cut_off():
 def test_a_label_word_inside_a_labelled_value_is_part_of_it(detector, text, value):
     at = text.index(value)
     assert not any(c.isalnum() for c in covered(detector, text)[at:at + len(value)])
+
+
+@pytest.mark.parametrize("text", [
+    "**Balance Sheet**\n\n| Total Assets | Notes |\n|---|---|\n| 12 | none |",
+    "## Plan\n\n**Target Audience**: families\n\n**Keyword Research**\nFor this we use a tool.",
+    "| Beneficiary Name | Relationship |\n|---|---|\n",
+    "Course Name: Advanced Mathematics\nRoom: upstairs",
+    "Applicant Name: Not Applicable",
+    "| Quantity | Unit Price |\n| 4 | see list |",
+])
+def test_headings_and_labels_are_not_people(detector, text):
+    assert [e.text for e in detector.analyze_text(text) if e.entity_type == "PERSON"] == []
+
+
+@pytest.mark.parametrize("text, value", [
+    ("The report was written by **Miriam Castellan** last week.", "Miriam Castellan"),
+    ("**Grace Winter**\nSenior partner", "Grace Winter"),
+    ("**Cardholder Name**: Henrik Solberg\nExpires soon", "Henrik Solberg"),
+    ("| Name | Role |\n|---|---|\n| Miriam Price | lead |", "Miriam Price"),
+    ("First Name: Precious\nLast Name: Okafor", "Precious"),
+    ("Thank you,\nMark Foster", "Mark Foster"),
+    ("Please ask Nurse Foster about it.", "Foster"),
+])
+def test_people_stay_covered(detector, text, value):
+    out = covered(detector, text)
+    at = text.index(value)
+    assert not any(c.isalnum() for c in out[at:at + len(value)])
+
+
+@pytest.mark.parametrize("text", [
+    "She is a 37-year-old teacher with a long-standing interest in state-of-the-art tools.",
+    '{"grant_type": "none", "mark_read": true, "grace_period": 3}',
+    "**Account Setup**\nChoose a plan.",
+])
+def test_compounds_and_field_names_are_not_usernames(detector, text):
+    assert [e.text for e in detector.analyze_text(text) if e.entity_type == "USERNAME"] == []
+
+
+def test_words_after_an_account_number_stay_readable():
+    text = "account number 4481920375 with us"
+    trimmed, = without_labels([PIIEntity("BANK_NUMBER", text, 0, len(text), 0.9)], text)
+    assert trimmed.text == "4481920375"
+
+
+@pytest.mark.parametrize("before, value", [
+    ("Password: ", "winter-garden-chair"),
+    ("**Password**: ", "GreenTable"),
+    ("The wifi password is ", "Grace-Harbor"),
+    ("root:", "max_power"),
+    ("NT hash: ", "9f1c3a5be07d42689f1c3a5be07d4268"),
+    ("**LM Hash:**\n", "0fca347d71804efa72ffbc989107b96a"),
+    ("| Password hash | ", "$2b$12$kQ8vJx2mN5tR7wZ1cF4gHu"),
+])
+def test_secrets_stay_covered(detector, before, value):
+    text = f"Host FS-02, seen at night.\n{before}{value}\nPort 22 was open."
+    out = covered(detector, text)
+    at = text.index(value)
+    assert not any(c.isalnum() for c in out[at:at + len(value)])
+
+
+def test_a_file_checksum_is_not_a_password_hash():
+    assert not list(password_hashes("File hash: 9f1c3a5be07d42689f1c3a5be07d4268"))
+
+
+def test_a_passphrase_keeps_its_first_words():
+    text = "Password: my home is on 42 Elm"
+    trimmed, = without_labels([PIIEntity("CREDENTIAL", text, 0, len(text), 0.9)], text)
+    assert trimmed.text == "my home is on 42 Elm"
