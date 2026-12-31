@@ -17,6 +17,8 @@ false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%
 - **Places by context:** "located in", "the city of", a town before its state, region, country or postcode, tables of two columns, and address blocks with one part per line.
 - **Streets with the number last:** "Street 45", "Road, Bldg 7", "Ulitsa", "cesta", Finnish and Korean streets, villas and plots.
 - **Names by context:** a name is hidden everywhere if the document has the matching email address, and after "my last name is", in "I, ..., born", greetings and signatures.
+- **Every part of an address:** flats in brackets, on their own line or with rarer words ("Space 22", "3rd Floor", "PMB 212"), and the country at the end, also in its own language.
+- **Last names alone:** hidden in logs, records, chats and file names when the full name is elsewhere in any form ("STONE, PETER", "P. Stone", pstone@, a file name). Both sides of "Stone v. Garcia".
 - **Whole dates and times:** the weekday, seconds and time zone around a date or time, "the 15th day of", and 20240915 where a date is expected.
 - **Names standing alone:** a first or last name in JSON, XML, a form, a table column or SQL, after "assigned to" or "changed by", as the speaker in a chat, after a title in capitals, and logins such as `user=dstone`.
 - **Passwords and customer numbers:** labels such as "pass", "pw", "Passwort" and "Kundennummer", logins in `curl` and `sshpass` commands, numbers in paths such as `/customers/4471-20/orders`, and every number in "customers X and Y".

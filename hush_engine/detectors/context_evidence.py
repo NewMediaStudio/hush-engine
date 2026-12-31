@@ -14,7 +14,7 @@ from hush_engine.data.companies_database import get_companies_db
 from hush_engine.data.countries_database import get_countries_database
 from hush_engine.data.names_database import get_names_database
 
-from .addresses import _REGION, _UP, _everyday
+from .addresses import _CODE, _REGION, _UP, _everyday
 from .names_addresses import _MONTH, _NOT_NAMES, _ROLES, _TEAM
 from .structured import Match
 
@@ -49,7 +49,7 @@ def _is_country(value: str) -> bool:
 
 def _is_place(value: str) -> bool:
     return not (_NO_PLACE.match(value) or _MONTH.match(value.split()[0]) or _is_country(value) or all(_everyday(w) for w in re.findall(r"[^\W\d_]+", value))
-                or get_companies_db().is_company(value))
+                or get_companies_db().is_company(value) or bool(re.search(r"\b(?:ID|SSN|DOB|PIN|No)\b", value)))
 
 
 def places(text: str) -> Iterator[Match]:
@@ -57,7 +57,8 @@ def places(text: str) -> Iterator[Match]:
         for m in pattern.finditer(text):
             a, b = m.span("value")
             if _is_place(text[a:b]):
-                yield Match(a, b, "LOCATION", 0.85, "place_in_context")
+                # "the state of Yelmar" can be the subject of the whole text, "located in Yelmar" is an address
+                yield Match(a, b, "LOCATION", 0.85, "place_in_context" if pattern is _SPOT else "place_of")
     for m in _CHAIN.finditer(text):
         if not _is_country(m["country"]):
             continue
@@ -99,6 +100,124 @@ def places(text: str) -> Iterator[Match]:
             yield Match(*m.span("region"), "LOCATION", 0.85, "address_block")
 
 
+# --- The rest of an address ------------------------------------------------------------
+
+_STREETS = {"whole_address", "full_address", "street_address", "po_box", "military_address", "field_street", "address_block"}
+_JOIN = re.compile(r"[ \t]*(?:[,;|/·•(\[]|[-–—](?=[ ]))?\)?[ \t]*,?[ \t]*(?:\r?\n[ \t]*){0,2}[(\[]?|\)[ ]*,?[ ]*(?:\n[ \t]*)?")
+_TOWN_LINE = re.compile(rf"{_PLACE},?[ ]{_REGION}(?:[ ,]+(?:{_CODE}))?(?![\w])")
+_IN = re.compile(r",?[ ]in[ ](?:the[ ])?")
+_ONE_MORE = re.compile(rf"{_PLACE}(?=[ ]*(?:[.,;)\n]|$))")
+_UNIT_WORD = (r"(?:apt|apartment|appt|suite|ste|unit|floor|fl|flat|room|rm|studio|bldg|building|tower|block|level|lot|trlr|trailer|penthouse|ph|space|spc|pmb|slip|hangar|hngr|door|entrance|"
+              r"dept|department|annex|wing|office|ofc|bay|stall|stair|staircase|shop|villa|house|cabin|gate|pier|stop|side|mailbox|box|piso|puerta|wohnung|étage|etage|escalera|interior|int)")
+_UNIT = rf"(?:(?i:(?:upper|lower|front|rear|north|south|east|west)[ ])?(?i:{_UNIT_WORD})\b\.?[ ]?(?i:(?:no|nr|number)\b\.?[ ]?|\#[ ]?)?(?:[A-Za-z]{{0,2}}-?\d{{1,5}}(?:[ ]?[\-/][ ]?[A-Za-z0-9]{{1,5}}|[A-Za-z]{{1,2}})?|[A-Z]{{1,2}}(?:-\d{{1,4}})?|(?i:one|two|three|four|five|six|seven|eight|nine|ten))" \
+        rf"|(?:(?i:{_UNIT_WORD})\b\.?[ ])?\d{{1,3}}(?i:st|nd|rd|th)[ ](?i:floor|fl|flr|storey|level)\b\.?|\#[ ]?[A-Za-z]?\d{{1,5}}(?:-?[A-Za-z0-9]{{1,4}})?|\d{{1,3}}/F|G/F" \
+        rf"|(?i:upper|lower|front|rear|basement|ground|top|main)(?:[ ](?i:unit|floor|apartment|flat|house|level))?|(?i:penthouse|basement|bsmt))"
+_UNIT_AFTER = re.compile(rf"{_UNIT}(?=[ \t]*(?:[,;|)\]\n]|\.(?:\s|$)|$|[-–—][ ])|[ ][{_UP}\d])")
+_UNIT_AHEAD = re.compile(rf"(?:^|(?<=[\n,:;|(\[])|(?<=\b(?:at|to|in|is)))[ \t]*(?P<value>{_UNIT})[ \t]*(?:[,|)\]]|[-–—](?=[ ]))?[ \t]*\n?[ \t]*$")
+_COUNTRY = re.compile(rf"(?:(?i:the|republic of|state of|kingdom of|federal republic of)[ ])?(?:(?:U\.[ ]?S\.(?:[ ]?A\.)?|U\.K\.|{_NAME})(?:[ ](?:and|of|the|d['’]{_NAME}|{_NAME})){{0,4}})(?![\w@])")
+_PLACE_LINE = re.compile(rf"{_PLACE}(?=[ ]*(?:,[ ]*|\n[ \t]*){{1,2}}(?P<next>{_PLACE}|\d{{4,6}}\b))")
+
+
+# Names the list of countries does not have, or not in this spelling
+_MORE_COUNTRIES = {
+    "côte d'ivoire", "cote d'ivoire", "côte d’ivoire", "trinidad and tobago", "deutschland", "españa", "méxico", "brasil", "schweiz", "suisse", "svizzera", "österreich", "hong kong", "puerto rico",
+    "bosnia and herzegovina", "korea", "italia", "polska", "sverige", "norge", "danmark", "suomi", "nederland", "belgië", "belgique", "türkiye", "antigua and barbuda", "saint kitts and nevis",
+    "saint vincent and the grenadines", "são tomé and príncipe", "isle of man", "jersey", "guernsey", "great britain", "northern ireland", "england", "scotland", "wales", "u.k.", "u.s.", "u. s. a.",
+    "united states of america", "macau", "greenland", "bermuda", "gibraltar", "north macedonia", "eswatini", "timor-leste", "cabo verde", "state of palestine", "palestine", "kosovo", "vatican city",
+}
+_FLAT_NUMBER = re.compile(r"(?:[ ]?(?:no\.?|\#))?[ ](?:[A-Za-z]?\d{1,5}(?:-?[A-Za-z0-9]{1,4})?|[A-Z]|\d{1,2}(?:st|nd|rd|th)[ ](?i:floor|fl))(?![\w])")
+
+
+def _country_at(text: str, at: int) -> int:
+    """Where the country that starts here ends, else -1. Longest name first: "Trinidad and Tobago"."""
+    m = _COUNTRY.match(text, at)
+    if not m:
+        return -1
+    words = m.group().split(" ")
+    for n in range(len(words), 0, -1):
+        name = " ".join(words[:n])
+        bare = re.sub(r"^(?i:the|republic of|state of|kingdom of|federal republic of) ", "", name)
+        if _is_country(name) or _is_country(bare) or bare.lower() in _MORE_COUNTRIES or name.lower() in _MORE_COUNTRIES:
+            return at + len(name)
+    return -1
+
+
+def rest_of_addresses(text: str, found: Iterable[Match]) -> Iterator[Match]:
+    """Flat, country and town around a street that was found: "(3rd Floor)", "Space 22" on its own line, ", Czechia"."""
+    spans = sorted({(m.start, m.end, m.kind in _STREETS) for m in found if m.entity_type == "LOCATION"})
+    # For each place in the text that is covered, how far
+    after = {}
+    for a, b, _ in spans:
+        for i in range(a, min(b, a + 200)):
+            after[i] = max(b, after.get(i, 0))
+    for start, end, street in spans:
+        if not street or not any(c.isdigit() for c in text[start:end]):
+            continue
+        at = end
+        # A country cut short: "Trinidad" of "Trinidad and Tobago"
+        for word in list(re.finditer(r"[^\W\d_][^\s,]*", text[max(start, end - 30):end]))[-2:]:
+            begin = max(start, end - 30) + word.start()
+            if (country := _country_at(text, begin)) > at:
+                yield Match(begin, country, "LOCATION", 0.85, "address_country")
+                at = country
+        for _ in range(8):
+            gap = _JOIN.match(text, at)
+            to = gap.end()
+            # "27 Fox Close Dept" and "440"
+            if (number := _FLAT_NUMBER.match(text, at)) and re.search(rf"[ ](?i:{_UNIT_WORD})\.?$", text[max(0, at - 14):at]):
+                yield Match(at, number.end(), "LOCATION", 0.85, "address_unit")
+                at = number.end()
+                continue
+            if to == at:
+                break
+            # A country needs a comma, a line break or another mark before it
+            marked = gap.group().strip(" ") != ""
+            country = _country_at(text, to)
+            if to in after and after[to] >= country:
+                at = after[to]
+            elif marked and country < 0 and (town := _TOWN_LINE.match(text, to)):
+                yield Match(to, town.end(), "LOCATION", 0.85, "address_town")
+                at = town.end()
+            elif (within := _IN.match(text, at)) and within.end() in after:
+                at = after[within.end()]
+            elif unit := _UNIT_AFTER.match(text, to):
+                yield Match(to, unit.end(), "LOCATION", 0.85, "address_unit")
+                at = unit.end()
+            elif country > 0 and not re.match(r"[ ][a-z]|[ ]?:", text[country:country + 2]) and (
+                    marked or (text[at - 1].isdigit() or text[at - 3:at - 2] == " ") and re.match(r"[ \t]*(?:[,.;)|\n]|$|[-–—][ ])", text[country:country + 4])):
+                yield Match(to, country, "LOCATION", 0.85, "address_country")
+                at = country
+            elif marked and (town := _PLACE_LINE.match(text, to)) and (town["next"][0].isdigit() or _is_country(town["next"]) or town.start("next") in after) and _is_place(town.group()):
+                yield Match(to, town.end(), "LOCATION", 0.85, "address_town")
+                at = town.end()
+            # A region no list has, after the town: "Yelmar, Upper Dorne."
+            elif gap.group() == ", " and "," in text[start:at] and (more := _ONE_MORE.match(text, to)) and len(more.group().split()) < 4 and not any(
+                    _everyday(w) for w in re.findall(r"[^\W\d_]+", more.group())) and _is_place(more.group()):
+                yield Match(to, more.end(), "LOCATION", 0.8, "address_town")
+                at = more.end()
+            else:
+                break
+        begin = max(0, start - 45)
+        if unit := _UNIT_AHEAD.search(text[begin:start]):
+            yield Match(begin + unit.start("value"), begin + unit.end("value"), "LOCATION", 0.85, "address_unit")
+
+
+def places_again(text: str, found: Iterable[Match]) -> Iterator[Match]:
+    """A town or region from an address, wherever else the document names it."""
+    seen = set()
+    for m in found:
+        if m.entity_type == "LOCATION" and m.kind in _PLACES:
+            value = text[m.start:m.end].strip(" ,.")
+            if len(value) > 3 and value[0].isupper() and not any(c.isdigit() for c in value) and _is_place(value) and not any(_everyday(w) for w in value.split()[:1]):
+                seen.add(value)
+    if seen:
+        for m in re.finditer(r"(?<![\w@./\-])(?:" + "|".join(sorted(map(re.escape, seen), key=len, reverse=True)[:60]) + r")(?![\w@\-]|\.\w)", text):
+            yield Match(*m.span(), "LOCATION", 0.8, "place_again")
+
+
+_PLACES = {"place_in_context", "place_before_country", "place_before_state", "address_block", "address_town", "field_city", "field_region"}
+
+
 # --- Names ------------------------------------------------------------------------------
 
 _EMAIL = re.compile(r"(?<![\w.+\-])(?P<user>[A-Za-z][\w.+\-]{1,40})@[A-Za-z0-9][\w\-]*(?:\.[\w\-]+)+")
@@ -114,6 +233,13 @@ _PRESENTS = re.compile(rf"^[ \t\-*•|]*(?i:presenter|host|speaker|moderator|ins
                        rf"organi[sz]er|physician|doctor|nurse|recipient|sender|consignee|lessee|lessor|notary|affiant|policyholder)[ ]?\*{{0,2}}[:|]\*{{0,2}}[ \t]*(?P<value>{_FULL})[ \t*|]*$", re.MULTILINE)
 
 
+_OWNS = re.compile(rf"(?<![\w@./\-])(?P<value>{_NAME}(?:[ ]{_NAME})?)['’]s[ ](?:date of birth|birth ?date|e-?mail|phone|home address|address is|national id|social security|medical record|account number|password|username|user name|"
+                   r"employee id|customer id|passport|blood type|first name|last name|gender|religio\w+|occupation|salary|diagnosis|patient|insurance|bank|credit card|pin)\b")
+_REACH = re.compile(rf"\b(?i:contact|reach out to|get in touch with|overseen by|led by|speak (?:to|with)|report to|the (?:patient|tenant|applicant|defendant|plaintiff|claimant|employee|customer|client|student|buyer|seller|host|author|"
+                    rf"complainant|victim|driver|donor|borrower),)[ ](?P<value>{_FULL})(?=,|[ ](?:at|via|by|on)[ ](?:[\w.+\-]+@|[+(\d]|the (?:phone|email|number)|e-?mail|phone))")
+_VERSUS = re.compile(rf"(?<![\w@./\-])(?P<a>{_NAME}(?:[ ]{_NAME}){{0,2}})[ ](?:v|vs)\.?[ ](?P<b>{_NAME}(?:[ ]{_NAME}){{0,2}})(?![\w@])")
+
+
 def _bare(word: str) -> str:
     """"Núñez-O’Dea" as an address would have it: "nunezodea"."""
     return "".join(c for c in unicodedata.normalize("NFKD", word.lower()) if c.isascii() and c.isalpha())
@@ -121,7 +247,7 @@ def _bare(word: str) -> str:
 
 def _not_a_person(value: str) -> bool:
     words = re.findall(r"[^\W\d_]{2,}", value)
-    return (not words or bool(_NOT_NAMES.search(value) or _TEAM.search(value)) or any(w.lower() in _ROLES for w in words) or bool(_MONTH.match(words[0]))
+    return (not words or value.isupper() and len(value) < 4 or bool(_NOT_NAMES.search(value) or _TEAM.search(value)) or any(w.lower() in _ROLES for w in words) or bool(_MONTH.match(words[0]))
             or all(_everyday(w) and not get_names_database().is_name(w) for w in words))
 
 
@@ -152,12 +278,30 @@ def from_emails(text: str) -> Iterator[Match]:
             yield Match(*m.span(), "PERSON", 0.85, "name_of_email")
 
 
+def _other_party(text: str) -> Iterator[Match]:
+    """"Fox v. Doe": two last names, unlike "Yelmar Bank v. State" and "Team v. Team"."""
+    for m in _VERSUS.finditer(text):
+        sides = [m["a"], m["b"]]
+        if any(_not_a_person(v) or get_companies_db().is_company(v) or _is_country(v) or re.search(r"(?i)\b(?:state|people|city|united|inc|commission|board)\b", v) for v in sides):
+            continue
+        if any(get_names_database().is_name(v.split()[-1]) for v in sides):
+            yield Match(*m.span("a"), "PERSON", 0.8, "party_to_a_case")
+            yield Match(*m.span("b"), "PERSON", 0.8, "party_to_a_case")
+
+
 def names(text: str) -> Iterator[Match]:
     yield from from_emails(text)
-    for pattern in (_SAID, _MY_NAME, _I_AM, _BORN, _GREETING, _SIGNED, _PRESENTS):
+    yield from _other_party(text)
+    again = set()
+    for pattern in (_SAID, _MY_NAME, _I_AM, _BORN, _GREETING, _SIGNED, _PRESENTS, _OWNS, _REACH):
         for m in pattern.finditer(text):
             if not _not_a_person(m["value"]) and not get_companies_db().is_company(m["value"]):
                 yield Match(*m.span("value"), "PERSON", 0.85, "name_in_context")
+                again.update(w for w in re.findall(_NAME, m["value"]) if len(w) > 3 and not _everyday(w))
+    if again:
+        for m in _CAPITAL.finditer(text):
+            if re.sub(r"['’]s$", "", m.group()) in again:
+                yield Match(m.start(), m.start() + len(re.sub(r"['’]s$", "", m.group())), "PERSON", 0.8, "name_in_context")
 
 
 # --- Dates and times ---------------------------------------------------------------------

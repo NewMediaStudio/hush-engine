@@ -225,3 +225,5 @@ Rules for places, streets, names and times were written after reading misses in 
 - Largest gains on the checked quarter: states, streets, towns and postcodes. No type fell. All practice checks and clean sets are unchanged; 300 unlabelled essays give 2 more matches, both names of places.
 - Still open: towns with nothing around them but "in", regions named alone, a first name that is not on a list and stands alone, and "v. Doe".
 - Dates and times: only the rest of a date or time found in part. A time on its own stays readable in many places on purpose.
+
+Round two: every part of an address (`rest_of_addresses`) and last names alone (`detectors/same_person.py`). On our own invented layouts, addresses hidden to the last part went from 47% to 96%, and lone last names from 54% to 86%. A last name that is also a word needs a known first name beside it in the full name; after a first name that is a word too ("Grace Stone") it can stay readable.
