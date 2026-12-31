@@ -158,9 +158,13 @@ def _plate_at(text: str, at: int) -> Optional[Tuple[int, int]]:
 
 
 _ADDRESS = re.compile(r"(?:https?://|www\.)[^\s\"'<>|,;)\]]+[^\s\"'<>|,;)\].?!:]", re.IGNORECASE)
-_PROFILE = re.compile(r"(?:https?://)?(?:www\.|[a-z]{2}\.)?(?:linkedin\.com/in|facebook\.com|instagram\.com|twitter\.com|x\.com|github\.com|t\.me|tiktok\.com|"
+# A page right under the site's name. Company pages, groups, posts and repositories have a longer path. An
+# organisation on GitHub or Facebook has the same kind of address as a person, and is hidden with them.
+_PROFILE = re.compile(r"(?<![\w.\-/@])(?:https?://)?(?:www\.|[a-z]{2}\.)?(?:linkedin\.com/in|facebook\.com|instagram\.com|twitter\.com|x\.com|github\.com|t\.me|tiktok\.com|"
                       r"medium\.com|youtube\.com|venmo\.com|threads\.net)/@?[\w.\-]{3,40}(?=$|[^\w/.\-]|/?(?:\s|$)|\.(?:\s|$))", re.IGNORECASE)
-_NOT_A_PROFILE = re.compile(r"/(?:watch|about|login|signup|help|terms|privacy|policies|settings|explore|features|pricing|search|home|jobs|company|groups?|events?|share|intent|hashtag)$", re.IGNORECASE)
+_NOT_A_PROFILE = re.compile(r"/(?:watch|about|login|signup|help|terms|privacy|policies|settings|explore|features|pricing|search|home|jobs|company|groups?|events?|share|intent|hashtag|"
+                            r"marketplace|trending|topics|sponsors|collections|orgs|enterprise|security|apps|codespaces|new|notifications|messages|"
+                            r"compose|i|reels?|stories|shorts|feed|results|playlist|channel|gaming|tag|topic|pages|business|legal|contact|support|blog)$", re.IGNORECASE)
 
 
 # --- Secrets ----------------------------------------------------------------------------------

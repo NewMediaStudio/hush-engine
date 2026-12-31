@@ -114,3 +114,29 @@ def test_long_text_without_labels_is_fast():
         began = time.process_time()
         find_labelled_ids(text) + find_columns(text)
         assert time.process_time() - began < 5
+
+
+@pytest.mark.parametrize("text,link", [
+    ("See linkedin.com/in/dana-whitlock/ for more.", "linkedin.com/in/dana-whitlock"),
+    ("- Dana Whitlock, https://github.com/dwhitlock42, maintainer", "https://github.com/dwhitlock42"),
+    ("[@dwhitlock42](https://github.com/dwhitlock42)", "https://github.com/dwhitlock42"),
+    ("Follow me at https://x.com/dana_whitlock today.", "https://x.com/dana_whitlock"),
+    ("My page is www.facebook.com/dana.whitlock.9 now.", "www.facebook.com/dana.whitlock.9"),
+])
+def test_profile_pages_of_people(text, link):
+    assert link in [text[m.start:m.end] for m in find_labelled_ids(text)]
+
+
+@pytest.mark.parametrize("text", [
+    "Our firm is at https://www.linkedin.com/company/northwind-traders today.",
+    "Study at linkedin.com/school/state-college today.",
+    "Clone https://github.com/numpy/numpy.git to start.",
+    "Report bugs at https://github.com/numpy/numpy/issues/12 please.",
+    "All projects are under github.com/orgs/kubernetes here.",
+    "Join https://www.facebook.com/groups/gardeners today.",
+    "github.com/trending shows what is new",
+    "facebook.com/marketplace has a table",
+    "Plans are on dropbox.com/business and netflix.com/browse.",
+])
+def test_links_to_organisations_and_repositories_are_not_profiles(text):
+    assert find_labelled_ids(text) == []
