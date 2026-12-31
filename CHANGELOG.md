@@ -13,6 +13,7 @@ from 81.5%. Real essays in lower case: 11%, from 95%.
 ### Added
 
 - **Labelled numbers and codes:** customer, employee, member, licence, certificate, device, reference and national numbers, licence plates, cards, API keys and passwords are hidden because of the label beside them, in sentences, forms, JSON, XML, logs, code, SQL and the columns of a table. Labels count in any spelling: "Customer ID", `customer_id`, `customerId`.
+- Licence plates in a sentence about a vehicle (US, Canadian, UK, EU, Indian and Australian formats), and passwords made of several words.
 - Cards named as such or written in groups are hidden even if the card check fails. UK temporary national insurance numbers, MAC addresses, UUIDs, all IPv6 forms and profile pages on social networks are found without a label.
 - Names, addresses, firms and government IDs typed without capitals, in English text. No extra model needed.
 - Names found in part are completed, titles after them included ("Peggy Stone, DDS"). Names in email headers.

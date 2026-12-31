@@ -90,6 +90,7 @@ def test_hides_the_whole_column(text):
     "The Ford F-150, the RAM 1500 and the BMW X5 were parked on level B2 at 10:30 AM.",
     "Customer 2 of 5 answered. Customers 18 and over may join. We have 3000 customers.",
     "The password is required. The password is case-sensitive. Password: must be at least long",
+    "if token and value[0] in names: token = res[-1]",
     "std::vector<int> a; ratio 10:42:31",
     "commit 9fceb02d0ae598e95dc970b74767f19372d61af8",
 ])

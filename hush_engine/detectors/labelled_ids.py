@@ -206,7 +206,7 @@ def _plates_in_prose(text: str) -> Iterator[Match]:
 # --- Secrets ----------------------------------------------------------------------------------
 
 _PLACEHOLDER = re.compile(
-    r"\$\{|\{\{|\{\w*\}|\$\(|\$[A-Z_]+$|<|%\(|\[[A-Za-z _\-]*\]|(?:os|process|self|this|config|settings|env|environ|args|options|request|req|user|data|params|secrets)[.\[]|"
+    r"\$\{|\{\{|\{\w*\}|\$\(|\$[A-Z_]+$|<|%\(|[\w.(]*\[[\w:. \-]*\]|\(?(?:os|process|self|this|config|settings|env|environ|args|options|request|req|user|data|params|secrets)[.\[]|"
     r"(?:await|new|get|return|function|lambda|none|null|nil|undefined|true|false|str|string|text|varchar.*|bytes|char|number|optional|required|"
     r"missing|invalid|incorrect|expired|wrong|reset|changed|hidden|redacted|n/a|yes|no|empty|unset|unknown|protected|encrypted|hashed|here|below|above|attached|"
     r"set|not|must|should|will|has|and|or|to|for|in|field|input|type|auth|authentication|management|manager|policy|based|expires?|valid)$|"
