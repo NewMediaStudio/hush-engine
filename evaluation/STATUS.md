@@ -112,6 +112,7 @@ Causes come from `python -m evaluation.insights`. Practice documents: `evaluatio
 - Median processor time: 333 to 149 ms for 3,000 characters, 1.9 to 0.6 s for 10,000.
 - Largest cause: Presidio matches patterns without regard to case, so patterns that ask for capitals took ordinary words.
 - Tried and dropped: distrust single words that only the statistical model takes for a name. It uncovered a rare first name.
+- Labels are cut off a value only at a space or a colon. The first version also cut at a hyphen and uncovered "ID-" and "ACCT-" in front of numbers. `practice_docs/accounts.jsonl` guards against that.
 - What is left is mostly by design: times, dates and amounts in logs and reports. A single time of day is still hidden.
 - Field names that contain a first name (`grace_period:`) or only abbreviations (`acct_nbr:`, no quotes) are still hidden.
 

@@ -3,7 +3,8 @@
 import pytest
 
 from hush_engine.detectors import PIIDetector
-from hush_engine.detectors.ordinary_text import QuickContextEnhancer, written_with_capitals
+from hush_engine.detectors.ordinary_text import QuickContextEnhancer, without_labels, written_with_capitals
+from hush_engine.detectors.pii_detector import PIIEntity
 from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 
 PROSE = "The members talked about the plan for a while and then they all went home. "
@@ -96,3 +97,24 @@ def test_field_names_are_not_usernames(detector, text):
 ])
 def test_usernames_beside_a_colon_stay_hidden(detector, text, value):
     assert value in [e.text for e in detector.analyze_text(text) if e.entity_type == "USERNAME"]
+
+
+@pytest.mark.parametrize("text, value", [
+    ("Customer ID: ID-20417", "ID-20417"),
+    ("Your account ACCT-204175 is open", "ACCT-204175"),
+    ("Account number: ACCT20417538", "ACCT20417538"),
+    ("The code ORDER-20417 is on the slip", "ORDER-20417"),
+    ("ACCT 20417538", "ACCT 20417538"),
+    ("Account number: 4481-920-375", "4481-920-375"),
+    ("Acct #20417538", "20417538"),
+])
+def test_a_prefix_is_part_of_the_value(text, value):
+    entity = PIIEntity("NATIONAL_ID", text, 0, len(text), 0.9)
+    trimmed, = without_labels([entity], text)
+    assert value in trimmed.text
+
+
+def test_only_the_label_is_cut_off():
+    text = "Account number: 4481920375"
+    trimmed, = without_labels([PIIEntity("BANK_NUMBER", text, 0, len(text), 0.9)], text)
+    assert trimmed.text == "4481920375"
