@@ -33,7 +33,7 @@ _RARE = (r"(?:Annex|Arcade|Bayou|Beach|Bend|Bluffs?|Bottom|Branch|Bridge|Brooks?
          r"Overpass|Parks?|Parkways|Pass|Passage|Paths?|Pikes?|Pines?|Plains?|Plazas?|Points?|Ports?|Prairie|Radial|Ramp|Ranch|Rapids?|Rest|Ridges?|River|Roads|"
          r"Route|Rue|Run|Shoals?|Shores?|Skyway|Springs?|Spurs?|Squares|Station|Stravenue|Stream|Streets|Summit|Trace|Tracks?|Trafficway|Trailer|Tunnel|"
          r"Underpass|Unions?|Valleys?|Viaduct|Views?|Villages?|Ville|Vista|Via|Walks?|Wall|Ways|Wells?|Rise|Side|Parade|Bank|Drove|End|Yard|Wharf|Croft|Chase|"
-         r"Circuit|Promenade|Broadway|Embankment|Approach|View|Hill|Park)")
+         r"Circuit|Promenade|Broadway|Embankment|Approach|View|Hill|Park|Marg|Nagar|Salai|Chowk)")
 _RARE_CAPITALS = _RARE.upper()
 _NAME_WORD = rf"(?:\d{{1,3}}(?:st|nd|rd|th|ST|ND|RD|TH)|{_CAP}\.?|of|the|and|de|la|du|des|del|y)"
 _UNIT = (r"(?:(?i:Apt|Apartment|Suite|Ste|Unit|Floor|Fl|Flat|Room|Rm|Studio|Bldg|Building|Tower|Block|Level|Lot|Trlr|Trailer|Penthouse|PO Box|P\.O\. Box|Box|"
@@ -190,7 +190,7 @@ def find_addresses(text: str) -> List[Match]:
         number, _, name = street.partition(" ")
         before = text[max(0, start - 45):start]
         labelled = bool(_WORDS_BEFORE.search(before))
-        names = [w for w in re.findall(r"[^\W\d_]{2,}", name)]
+        names = [w for w in re.findall(r"[^\W\d_]{2,}", street if kind == "foreign" else name)]
         unusual = any(not _everyday(w) for w in (names[:-1] if kind == "rare" else names))
         year = bool(re.fullmatch(r"(?:19|20)\d\d", number))
         if _MONTH.match(name.strip()):
@@ -249,7 +249,7 @@ def _with_capitals(text: str) -> str:
 
 
 # Marks between the parts of an address in data: vCard, X12, HL7, HTML, JSON and "Street / Town"
-_DATA_MARK = re.compile(r"~\r?\n?N[1-4]\*|(?<!\w)N[1-4]\*|\^+|<br[ ]?/?>\n?|\\r?\\?n|[;*]| [/|·•] ")
+_DATA_MARK = re.compile(r"~\r?\n?N[1-4]\*|(?<!\w)N[1-4]\*|\^+|<br[ ]?/?>\n?|\\r?\\?n|[\"'],\s*[\"']|[;*]| [/|·•] ")
 
 
 def _as_commas(text: str) -> str:

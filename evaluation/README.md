@@ -41,6 +41,10 @@ short, a filter removed it (with the line in `pii_detector.py`), or its confiden
 ranked by how many documents stop leaking when that one cause is fixed. Values appear only as shapes, such as
 `Aaaa 99`. Documents from `test` and check halves count in the totals only.
 
+`--split places` and `places-2` hold addresses in parts, in data, over lines and from other countries; `places-clean` holds text that only
+looks like them. As with every practice set, look only at the scores of the `-check` half. The templates of `test` are in
+`held_back_templates.py`: do not open it while you work on detection.
+
 Your own practice documents work here and in `python -m evaluation --docs`. One JSON object per line, with private
 values marked, and whole templates in either half:
 

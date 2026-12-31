@@ -84,10 +84,11 @@ def _fits(kind: str, value: str, beside: bool) -> bool:
 # --- Label beside value ------------------------------------------------------------------------
 
 _KEY = r"[^\W\d_][\w.\-/]{0,40}"
-_QUOTED = re.compile(rf"([\"'])(?P<key>{_KEY}(?: [\w/]+){{0,4}})\1[ \t]*(?::|=>?)[ \t]*(?:(?P<q>[\"'])(?P<value>(?:(?!(?P=q))[^\n\\]|\\.){{1,120}})(?P=q)|(?P<bare>\d{{4,6}})(?![\w.]))")
+_QUOTED = re.compile(rf"([\"'])(?P<key>{_KEY}(?: [\w/]+){{0,4}})\1[ \t]*(?::|=>?)[ \t]*(?:(?P<q>[\"'])(?P<value>(?:(?!(?P=q))[^\n\\]|\\.){{1,120}})(?P=q)|(?P<bare>\d{{4,6}}(?:[ ][A-Z]{{2}})?)(?![\w.]))")
 _TAG = re.compile(r"<(?P<key>[A-Za-z][\w:.\-]{1,40})(?:[ ][^<>\n]{0,200})?>[ \t]*(?P<value>[^<>\n]{2,120}?)[ \t]*</(?P=key)>")
+_MARKED = re.compile(r"<\w+[^<>\n]*?\b(?:class|itemprop|property|id|name|data-\w+)=([\"'])(?P<key>[A-Za-z][\w:\- ]{1,40})\1[^<>\n]*>[ \t]*(?P<value>[^<>\n]{2,120}?)[ \t]*</")
 _LINE = re.compile(rf"^[ \t\-*•>\"'|]*(?P<key>{_KEY}(?:[ ][\w/()\-]+){{0,6}})[ \t]*\*{{0,2}}(?::|=)\*{{0,2}}[ \t]*(?P<q>[\"']?)(?P<value>[^\n]{{2,120}}?)(?P=q)[ \t]*[,;]?[ \t]*$", re.MULTILINE)
-_INLINE = re.compile(rf"(?<![\w@])(?P<key>(?:[A-Za-z]+[ _\-.]){{0,2}}(?i:{_VOCABULARY}))[ ]?[:=][ ]?[\"']?(?P<value>[^\n\"'|;:=]{{2,90}}?)[\"']?(?=[ ]{{2,}}|[|;\n&\"']|,?[ ]+(?:[A-Za-z]+[ _\-]?){{1,3}}[:=]|[,.]?[ ]*$|\.[ ])", re.MULTILINE)
+_INLINE = re.compile(rf"(?<![\w@])(?P<key>(?:[A-Za-z]+[ _\-.]){{0,2}}(?i:{_VOCABULARY}))[ ]?[:=][ ]?[\"']?(?P<value>[^\n\"'|;:=]{{2,90}}?)[\"']?(?=[ ]{{2,}}|[|;\n&\"']|,[ ]+(?:[A-Za-z]+[ _\-]?){{1,3}}[:=]|[ ]+[\w.\-]+=|[ ]+(?i:{_VOCABULARY}|country|phone|name|e-?mail)[ ]?:|[,.]?[ ]*$|\.[ ])", re.MULTILINE)
 _QUERY = re.compile(r"[?&](?P<key>[A-Za-z][\w.\-]{1,30})=(?P<value>[^&\s\"'<>#]{2,90})")
 _WIDE = re.compile(rf"^[ ]*(?P<key>{_KEY}(?:[ ][\w/()\-]+){{0,6}}?)[ ]?(?:\t+[ ]*|[ ]{{2,}})(?P<value>[^\t\n]{{2,120}}?)[ \t]*$", re.MULTILINE)
 _ABOVE = re.compile(rf"^[ \t]*(?P<key>{_KEY}(?:[ ][\w/()\-]+){{0,6}})[ ]?[:*]?[ \t]*\n[ \t]*(?P<value>[^\n]{{2,120}}?)[ \t]*$", re.MULTILINE)
@@ -109,7 +110,7 @@ def _trimmed(text: str, start: int, end: int) -> int:
 
 
 def _fields(text: str) -> Iterator[_Field]:
-    for pattern in (_QUOTED, _TAG, _LINE, _INLINE, _QUERY, _ABOVE, _ANSWERED):
+    for pattern in (_QUOTED, _TAG, _MARKED, _LINE, _INLINE, _QUERY, _ABOVE, _ANSWERED):
         for m in pattern.finditer(text):
             kind = kind_of(m["key"].rpartition(":")[2] if pattern is _TAG else m["key"])
             if not kind:
@@ -136,7 +137,7 @@ def _plain(value: str) -> str:
 # --- Towns in running text -----------------------------------------------------------------------
 
 _HOME = re.compile(r"\b(?i:born(?: and raised)?|raised|grew up|grow up|brought up|liv(?:e|es|ed|ing)(?: alone| together)?|resid(?:e|es|ed|ing)|residents?|based|settled|hometown|native|relocat(?:e|ed|ing)|mov(?:e|ed|ing)(?: back)?|"
-                   r"apartment|flat|house|home)[ ](?i:in|from|to|of|near|outside)[ ](?:(?i:downtown|central|north|south|east|west|nearby)[ ])?(?P<value>" + _PLACE + ")")
+                   r"apartment|flat|house|home|customers?|clients?|office|warehouse|factory|on (?:its|their|his|her|the) way|flights?|flying|flew|trip|travel(?:l?ing|l?ed|s)?)[ ](?i:in|from|to|of|near|outside)[ ](?:(?i:downtown|central|north|south|east|west|nearby)[ ])?(?P<value>" + _PLACE + ")")
 _WITH_REGION = re.compile(rf"\b(?:in|from|to|near|at|of|outside|for|around|via)[ ](?P<value>{_PLACE},[ ](?:{_REGION}|{_COUNTRY}))(?![\w])")
 
 
