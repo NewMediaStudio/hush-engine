@@ -14,6 +14,7 @@ from pathlib import Path
 from hush_engine.detection_config import VERSION
 
 from .documents import STRESS, filters, fingerprint, golden, kaggle, kaggle_clean, stressed, synthetic
+from .practice import PRACTICE, practice
 from .runner import COMPONENTS, evaluate
 from .scoring import LOWER_IS_BETTER, METRICS, DocScore, by_type, paired_change, summarize
 
@@ -24,7 +25,7 @@ GOLDEN = {"golden-synthetic": "synthetic_golden.json", "golden-kaggle": "kaggle_
 
 def main():
     ap = argparse.ArgumentParser(prog="python -m evaluation", description=__doc__.splitlines()[0])
-    ap.add_argument("--split", choices=["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN], default="dev")
+    ap.add_argument("--split", choices=["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN, *PRACTICE], default="dev")
     ap.add_argument("--per-template", type=int, default=12)
     ap.add_argument("--limit", type=int, default=150, help="documents to sample from kaggle")
     ap.add_argument("--workers", type=int, default=min(6, max(1, (os.cpu_count() or 2) // 2)))
@@ -37,8 +38,8 @@ def main():
     ap.add_argument("--stress", choices=sorted(STRESS), help="change how every document is written")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
-    if args.misses and args.split == "test":
-        ap.error("test failures stay hidden so nobody tunes on them; use --split dev")
+    if args.misses and (args.split == "test" or args.split.endswith("-check")):
+        ap.error(f"{args.split} failures stay hidden so nobody tunes on them; use --split dev or the first half")
 
     if args.split == "kaggle":
         docs = kaggle(KAGGLE, args.limit)
@@ -46,6 +47,8 @@ def main():
         docs = kaggle_clean(KAGGLE, min(args.limit, 100))
     elif args.split == "filters":
         docs = filters()
+    elif args.split in PRACTICE:
+        docs = practice(args.split, args.per_template)
     elif args.split in GOLDEN:
         docs = golden(ROOT / "tests/data" / GOLDEN[args.split])
     else:
