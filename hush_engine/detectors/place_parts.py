@@ -10,7 +10,7 @@ running text a town is found after words such as "born in" and "lives in".
 import re
 from typing import Dict, Iterator, List, Optional, Tuple
 
-from .addresses import _CODE, _COUNTRY, _PLACE, _REGION
+from .addresses import _CODE, _COUNTRY, _PLACE, _REGION, _with_capitals
 from .labelled_ids import _INSERT, _ROW, _cells
 from .names_addresses import _MONTH
 from .structured import Match
@@ -30,7 +30,7 @@ _VOCABULARY = "|".join(sorted((w.replace(" ", r"[ _/\-]+") for words in _LABELS.
 _OTHER_ADDRESS = re.compile(r"\b(?:ip|i p|ipv\d|email|e mail|mail|mac|web|memory|wallet|url|eth|btc|bitcoin|bus|base|start|end|return value|network|server|host|hardware|register|source|destination|"
                             r"remote|local|bind|listen|contract|command|time|in|on|off|under|per|solid|steady|current|order|payment|account|application|machine|job|task|sync|session)$", re.IGNORECASE)
 _NO_VALUE = re.compile(r"(?i:(?:n/?a|none|null|nil|undefined|unknown|required|optional|string|str|text|varchar|char|int|integer|number|bool\w*|true|false|yes|no|other|any|all|select|enter|choose|please|"
-                       r"your|same|see|not|the|this|that|name|type|value|example|invalid|missing|pending|active|inactive|open|closed|new|self|empty|default|tbd|redacted|is|and|or|field|city|state|"
+                       r"your|same|see|not|the|this|that|name|type|value|example|invalid|missing|pending|active|inactive|open|closed|new(?!\ )|self|empty|default|tbd|redacted|is|and|or|field|city|state|"
                        r"street|zip|postcode|address|country)\b(?!['’]|(?-i:[ ][A-Z])))|[$%{<\[(*#=]|0x|https?:|www\.")
 _NOT_A_TOWN = re.compile(r"(?i:(?:the|a|an|my|his|her|their|our|your|this|that|these|it|god|heaven|hell|spring|summer|autumn|winter|fear|peace|"
                          r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)")
@@ -51,12 +51,15 @@ def kind_of(key: str) -> Optional[str]:
             if kind == "street":
                 label = re.search(rf"(?:^| )(?:{_LABELS['street']})$", joined)
                 ahead = joined[:label.start()] if label else ""
-                if _OTHER_ADDRESS.search(ahead) or joined in ("line", "road") or (joined.endswith("line") and "address" not in joined and "street" not in joined and "addr" not in joined and joined != "line"):
+                if joined == "line":
+                    return "street" if re.search(r"line_?\d$", key, re.IGNORECASE) else None
+                if _OTHER_ADDRESS.search(ahead) or joined == "road" or (joined.endswith("line") and "address" not in joined and "street" not in joined and "addr" not in joined):
                     return None
             elif kind == "region" and _OTHER_ADDRESS.search(joined.rpartition(" ")[0]):
                 return None
             return kind
-    return "street" if joined == "line" and re.search(r"\d$", key) else None
+    glued = re.fullmatch(r"(?:address|home|work|shipping|ship|billing|bill|mailing|mail|customer|delivery)(\w{3,})", joined)
+    return kind_of(glued[1]) if glued else None       # "HOMECITY", "addresslocality"
 
 
 def _fits(kind: str, value: str, beside: bool) -> bool:
@@ -69,7 +72,7 @@ def _fits(kind: str, value: str, beside: bool) -> bool:
         return beside and bool(_REGION_VALUE.fullmatch(value) or (value.istitle() and re.fullmatch(_TOWN, value) and len(value.split()) <= 3 and len(value) > 3))
     if kind == "city":
         capital = value[0].isupper() or value[0] in "'’"
-        return bool(re.fullmatch(_TOWN, value)) and len(value.split()) <= 6 and (capital or beside) and not re.search(r"[.!?,] [a-z]|\.$|\w\(", value)
+        return bool(re.fullmatch(_TOWN, value)) and len(value.split()) <= 6 and (capital or beside) and not re.search(r"(?<!\b[SsFfMm]t)[.!?,] [a-z]|\.$|\w\(", value)
     digit, words = any(c.isdigit() for c in value), re.findall(r"[^\W\d_]{2,}", value)
     if not words or re.search(r"[@{}\\]|://|\d{1,3}\.\d{1,3}\.\d", value):
         return False
@@ -133,11 +136,16 @@ def _plain(value: str) -> str:
 # --- Towns in running text -----------------------------------------------------------------------
 
 _HOME = re.compile(r"\b(?i:born(?: and raised)?|raised|grew up|grow up|brought up|liv(?:e|es|ed|ing)(?: alone| together)?|resid(?:e|es|ed|ing)|residents?|based|settled|hometown|native|relocat(?:e|ed|ing)|mov(?:e|ed|ing)(?: back)?|"
-                   r"apartment|flat|house|home)[ ](?:in|from|to|of|near|outside)[ ](?:(?:downtown|central|north|south|east|west|nearby)[ ])?(?P<value>" + _PLACE + ")")
+                   r"apartment|flat|house|home)[ ](?i:in|from|to|of|near|outside)[ ](?:(?i:downtown|central|north|south|east|west|nearby)[ ])?(?P<value>" + _PLACE + ")")
 _WITH_REGION = re.compile(rf"\b(?:in|from|to|near|at|of|outside|for|around|via)[ ](?P<value>{_PLACE},[ ](?:{_REGION}|{_COUNTRY}))(?![\w])")
 
 
 def _towns(text: str) -> Iterator[Match]:
+    letters = [c for c in text if c.isalpha()]
+    small = sum(c.islower() for c in letters)
+    if len(letters) > 20 and not 0.2 * len(letters) < small < len(letters):
+        # All capitals or none: give them back to the words that no dictionary knows
+        text = _with_capitals("".join(c.lower() if len(c.lower()) == 1 else c for c in text))
     for pattern in (_HOME, _WITH_REGION):
         for m in pattern.finditer(text):
             value = m["value"]

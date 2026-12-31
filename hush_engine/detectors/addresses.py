@@ -249,7 +249,7 @@ def _with_capitals(text: str) -> str:
 
 
 # Marks between the parts of an address in data: vCard, X12, HL7, HTML, JSON and "Street / Town"
-_DATA_MARK = re.compile(r"~\r?\n?N[1-4]\*|\^+|<br[ ]?/?>\n?|\\r?\\?n|[;*]| [/|·•] ")
+_DATA_MARK = re.compile(r"~\r?\n?N[1-4]\*|(?<!\w)N[1-4]\*|\^+|<br[ ]?/?>\n?|\\r?\\?n|[;*]| [/|·•] ")
 
 
 def _as_commas(text: str) -> str:
@@ -262,7 +262,8 @@ def whole_addresses(text: str, unwrapped: Optional[str] = None) -> List[Match]:
     if len(letters) > 20 and sum(c.islower() for c in letters) < 0.2 * len(letters):
         # In capitals every word looks like a name, so work out which ones are
         text = "".join(c.lower() if len(c.lower()) == 1 else c for c in text)
-        return find_addresses(_with_capitals(text))
+        text = _with_capitals(text)
+        return find_addresses(text) + (find_addresses(_as_commas(text)) if _DATA_MARK.search(text) else [])
     found = find_addresses(text)
     if _DATA_MARK.search(text):
         found += find_addresses(_as_commas(text))

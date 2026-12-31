@@ -97,6 +97,25 @@ Not in 1.13.0. Planned as 1.15.0, on branch `claude/engine-1.14`. 1.14.0 is the 
 - False alarms on essays in lower case rose from 2.38 to 3.03 each. As written they did not change (5.09, 5.10) at that point. `benchmark_accuracy.py`: essays 95.7 (97.1 / 94.3), golden 99.8.
 - **Name model, tried and not adopted.** Trained on Faker names plus 10,000 to 30,000 real sentences without personal details (`--plain-text`). The best one (`--samples 6000 --plain-sentences 30000`) had 6% fewer false alarms on the 1,000 essays, but 3.4% of them leaked instead of 2.9%, and `benchmark_accuracy.py` found 1,262 of 1,365 names instead of 1,323. A lower threshold (0.4) did not help. The current model may have seen these essays, see the open question above. A next attempt needs positive examples with names the list does not know.
 
+## False alarms, needless covering and speed (1.15)
+Causes come from `python -m evaluation.insights`. Practice documents: `evaluation/practice_docs/ordinary.jsonl`, 30 to tune on and 30 as a check.
+
+| | False alarms per document | Ordinary text covered |
+|---|---|---|
+| dev | 0.44 to 0.41 | 10.9% to 6.3% |
+| test | 0.15 to 0.15 | 6.7% to 4.1% |
+| golden-synthetic | 0.00 to 0.00 | 6.2% to 3.2% |
+| practice | 1.33 to 1.03 | 4.6% to 3.3% |
+| kaggle essays | 5.03 to 3.90 | 2.1% to 1.1% |
+| essays without private details | 2.45 to 1.63 | 1.2% to 0.5% |
+
+- Median processor time: 333 to 149 ms for 3,000 characters, 1.9 to 0.6 s for 10,000.
+- Largest cause: Presidio matches patterns without regard to case, so patterns that ask for capitals took ordinary words.
+- Tried and dropped: distrust single words that only the statistical model takes for a name. It uncovered a rare first name.
+- Labels are cut off a value only at a space or a colon. The first version also cut at a hyphen and uncovered "ID-" and "ACCT-" in front of numbers. `practice_docs/accounts.jsonl` guards against that.
+- What is left is mostly by design: times, dates and amounts in logs and reports. A single time of day is still hidden.
+- Field names that contain a first name (`grace_period:`) or only abbreviations (`acct_nbr:`, no quotes) are still hidden.
+
 ## Labelled numbers, codes and secrets (1.15.0)
 `detectors/labelled_ids.py`: a label in any spelling, then the whole value beside it, in a table column, in an SQL insert, or as the nearest clear code in the same paragraph. `whole_code` widens a match on one segment to the whole code. Practice documents: `evaluation/practice_ids.py`.
 
