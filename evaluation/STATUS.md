@@ -139,6 +139,35 @@ Causes come from `python -m evaluation.insights`. Practice documents: `evaluatio
 
 Second set, `ids-2-check`, written before the rules: plates 53% to 94%, customer numbers 94% to 99%, passwords 75% to 93%, no more false alarms on its clean half. A plate without a label counts only in a line that mentions a vehicle.
 
+## Addresses, and the 1.15.0 round as a whole
+Documents with a leak, and false alarms per document. `test` was run once, at the end.
+
+| | 1.13.1 | 1.15.0 at the start of the round | Now |
+|---|---|---|---|
+| test (never tuned on) | 9.2%, 0.15 | 6.0%, 0.15 | 2.1%, 0.15 |
+| dev | 0.6%, 0.44 | 0.0%, 0.44 | 0.0%, 0.43 |
+| kaggle (150 real essays) | 2.7%, 5.01 | 2.7%, 5.03 | 2.0%, 3.98 |
+| kaggle in lower case | 94.0%, 2.21 | 8.7%, 2.90 | 8.7%, 2.14 |
+
+Fully hidden on `places-check`, whose templates, streets and towns are other ones than in the half that was tuned on:
+
+| | 1.13.1 | Before `place_parts.py` | Now |
+|---|---|---|---|
+| Whole address | 58% | 81% | 98% |
+| Street | 60% | 80% | 99% |
+| Town | 38% | 51% | 96% |
+| Region | 40% | 49% | 96% |
+| Postcode | 41% | 45% | 96% |
+
+- `detectors/addresses.py`: whole addresses. A usual street word is enough; a rare one, or none, needs a second sign (a flat, a town with a postcode, a label).
+- `detectors/place_parts.py`: parts alone in a field. The label says what the value is, the shape must fit, and neighbouring fields support each other: "state" counts only near another address field.
+- The author of the rules also wrote both halves, so these numbers are kinder than strangers' documents. `places-2-check`, written after the first set was solved, had 93% of its values hidden before tuning on its other half and 99% after.
+- A labelled value keeps label words inside it: "customer ID: ACCT#20417" is hidden whole.
+- Processor time per essay: 0.25 s, from 0.34 to 0.37 s in 1.13.1.
+
+Left: names no list knows (13% of `rare-names-check` documents leak), a town after a sentence that does not speak of living or travelling ("your order leaves ..."),
+a postcode in a sentence without its label, and towns and streets without a house number typed in small letters.
+
 ## Outside models
 Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB, Apache 2.0) is an option, off by default: integration switch `letopis`, code in `detectors/letopis.py`, extra `[letopis]`, download with `python -m hush_engine.offline letopis`. The person asked for it as an option on 2026-12-30. It was run with the network blocked. `python -m evaluation.letopis --split test` repeats the table; the model is not in git.
 
