@@ -273,7 +273,7 @@ def _further(label: _Label, text: str, at: int) -> Iterator[Tuple[int, int]]:
         at = found[1]
 
 
-def _far(label: _Label, text: str, until: int) -> Optional[Tuple[int, int]]:
+def _far(label: _Label, text: str, since: int, until: int) -> Optional[Tuple[int, int]]:
     """The first clear code after a label in the same paragraph, or else the last one before it."""
     after = text[label.end:min(until, label.end + 110)]
     blank = re.search(r"(?<!:)\n[ \t]*\n", after)
@@ -281,7 +281,8 @@ def _far(label: _Label, text: str, until: int) -> Optional[Tuple[int, int]]:
         found = _value_at(label.kind, True, text, label.end + m.start(), "", "is")
         if _clear(label.kind, text, found):
             return found
-    start = max(text.rfind("\n", 0, label.start) + 1, label.start - 70)
+    start = max(since, label.start - 70)
+    start = max(start, text.rfind("\n", start, label.start) + 1)
     last = None
     for m in re.finditer(rf"(?<![^\s(\[{_QUOTE}])[^\s(\[{_QUOTE}]", text[start:label.start]):
         found = _value_at(label.kind, True, text, start + m.start(), "", "is")
@@ -311,7 +312,8 @@ def _beside_labels(text: str) -> Iterator[Match]:
         b = _BEFORE.search(text[before_at:label.start])
         if b:
             value_end = before_at + b.start()
-            start = max(text.rfind("\n", 0, value_end) + 1, value_end - 60)
+            start = max(0, value_end - 60)
+            start = max(start, text.rfind("\n", start, value_end) + 1)
             for p in list(re.finditer(r"[^\s\"'“”`(),;]+", text[start:value_end]))[-6:]:
                 got = _value_at(label.kind, label.strict, text, start + p.start(), "", "is")
                 if got and got[1] <= value_end and not text[got[1]:value_end].strip("\"'”`.)!?"):
@@ -319,7 +321,7 @@ def _beside_labels(text: str) -> Iterator[Match]:
                     found = found or got
                     break
         if not found and label.kind in _FAR:
-            found = _far(label, text, labels[i + 1].start if i + 1 < len(labels) else len(text))
+            found = _far(label, text, labels[i - 1].end if i else 0, labels[i + 1].start if i + 1 < len(labels) else len(text))
         if found:
             yield Match(*found, label.entity_type, 0.98, f"labelled_{label.kind}")
             for more in _further(label, text, found[1]):

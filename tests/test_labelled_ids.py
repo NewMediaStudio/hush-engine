@@ -111,6 +111,6 @@ def test_a_word_next_to_an_account_number_is_not_widened():
 def test_long_text_without_labels_is_fast():
     import time
     for text in ["a1-" * 20000, "A 1 " * 20000, "id " * 20000, "password " * 10000, "1:" * 20000]:
-        began = time.perf_counter()
+        began = time.process_time()
         find_labelled_ids(text) + find_columns(text)
-        assert time.perf_counter() - began < 5
+        assert time.process_time() - began < 5

@@ -12,12 +12,15 @@ from 81.5%. Real essays in lower case: 11%, from 95%.
 
 ### Added
 
+- **Labelled numbers and codes:** customer, employee, member, licence, certificate, device, reference and national numbers, licence plates, cards, API keys and passwords are hidden because of the label beside them, in sentences, forms, JSON, XML, logs, code, SQL and the columns of a table. Labels count in any spelling: "Customer ID", `customer_id`, `customerId`.
+- Cards named as such or written in groups are hidden even if the card check fails. UK temporary national insurance numbers, MAC addresses, UUIDs, all IPv6 forms and profile pages on social networks are found without a label.
 - Names, addresses, firms and government IDs typed without capitals, in English text. No extra model needed.
 - Names found in part are completed, titles after them included ("Peggy Stone, DDS"). Names in email headers.
 - `tools/train_lgbm_ner.py --plain-text` trains on real sentences without personal details.
 
 ### Fixed
 
+- **Hyphenated codes** are hidden to their last segment. Before, "CUST-48213-AB" could keep "CUST" or "AB".
 - **Contact address:** the security, licensing and conduct pages and the package named addresses at a domain that is not ours. The right one is studio@wearenewmedia.com.
 - **Documents:** `docs/PII_REFERENCE.md` is rewritten from what the engine finds today, and a test checks each of its examples.
 
