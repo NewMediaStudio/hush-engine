@@ -3,7 +3,7 @@
 import pytest
 
 from hush_engine.detectors import PIIDetector
-from hush_engine.detectors.ordinary_text import QuickContextEnhancer, without_labels, written_with_capitals
+from hush_engine.detectors.ordinary_text import QuickContextEnhancer, password_hashes, without_labels, written_with_capitals
 from hush_engine.detectors.pii_detector import PIIEntity
 from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 
@@ -170,3 +170,29 @@ def test_words_after_an_account_number_stay_readable():
     text = "account number 4481920375 with us"
     trimmed, = without_labels([PIIEntity("BANK_NUMBER", text, 0, len(text), 0.9)], text)
     assert trimmed.text == "4481920375"
+
+
+@pytest.mark.parametrize("before, value", [
+    ("Password: ", "winter-garden-chair"),
+    ("**Password**: ", "GreenTable"),
+    ("The wifi password is ", "Grace-Harbor"),
+    ("root:", "max_power"),
+    ("NT hash: ", "9f1c3a5be07d42689f1c3a5be07d4268"),
+    ("**LM Hash:**\n", "0fca347d71804efa72ffbc989107b96a"),
+    ("| Password hash | ", "$2b$12$kQ8vJx2mN5tR7wZ1cF4gHu"),
+])
+def test_secrets_stay_covered(detector, before, value):
+    text = f"Host FS-02, seen at night.\n{before}{value}\nPort 22 was open."
+    out = covered(detector, text)
+    at = text.index(value)
+    assert not any(c.isalnum() for c in out[at:at + len(value)])
+
+
+def test_a_file_checksum_is_not_a_password_hash():
+    assert not list(password_hashes("File hash: 9f1c3a5be07d42689f1c3a5be07d4268"))
+
+
+def test_a_passphrase_keeps_its_first_words():
+    text = "Password: my home is on 42 Elm"
+    trimmed, = without_labels([PIIEntity("CREDENTIAL", text, 0, len(text), 0.9)], text)
+    assert trimmed.text == "my home is on 42 Elm"

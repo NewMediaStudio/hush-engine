@@ -11,9 +11,11 @@ import re
 from bisect import bisect_right
 from dataclasses import replace
 from functools import lru_cache
-from typing import List
+from typing import Iterator, List
 
 from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
+
+from .structured import Match
 
 _FLAGS = re.DOTALL | re.MULTILINE
 _CAPITALISED = re.compile(r"\b[A-Z][a-z]{2,}")
@@ -21,6 +23,18 @@ _LOWER = re.compile(r"\b[a-z]{3,}")
 # "Bank of America Corp": the pattern alone would find only "America Corp"
 _LEADING = re.compile(r"(?:\b[A-Z][\w&'.\-]*,?\s+(?:(?:of|and|the|for|de|du|la|&)\s+){1,2})+$")
 _IN_A_PLACE = re.compile(r"([^\W\d_]+)(\s+(?:under|upon|on|in|by|le|la|de|en|cum|next|super)\s+(?:the\s+)?)(?=[^\W\d_])", re.IGNORECASE)
+
+
+# "NT hash: 31d6cf...", "password hash = $2b$12$...". The checksum of a file or a commit has another label
+_PASSWORD_HASH = re.compile(
+    r"\b(?:nt|lm|ntlm(?:v2)?|net-?ntlm|password|passwd|pwd|user|credential|cached|domain|kerberos|cracked)[ _\-]*hash(?:es|ed)?(?: value)?\b"
+    r"[*\"'`]*[ \t]*(?:[:=|]|[-=]>|is|are)?[\s*\"'`|]{0,8}"
+    r"(?P<value>[0-9a-f]{32,128}(?::[0-9a-f]{32})?|\$[0-9a-z]{1,8}\$[\w./$+=,\-]{16,180})(?![0-9a-z])", re.IGNORECASE)
+
+
+def password_hashes(text: str) -> Iterator[Match]:
+    for m in _PASSWORD_HASH.finditer(text):
+        yield Match(m.start("value"), m.end("value"), "CREDENTIAL", 0.95, "password_hash")
 
 
 def written_with_capitals(text: str) -> bool:
@@ -110,6 +124,11 @@ _NAME_FIELD = re.compile(r"(?:(?:first|last|given|family|full|middle|maiden)[ _]
                          r"(?:holder|patient|client|customer|employee|student|applicant|guest|member|tenant|spouse|parent)(?:'s)?[ _]names?|"
                          r"(?:^|\n)\W*name)\W{0,8}$", re.IGNORECASE)
 _BLANK = re.compile(r"(?:not|to be|none|n/a|same|see|please|insert|your|enter)\b", re.IGNORECASE)
+_SECRET = (r"(?:pass(?:word|wd|code|phrase|key)?|pwd|pin|secret|token|hash(?: value)?|credentials?|bearer|md5|sha-?\d+|ntlm|salt|digest|"
+           r"(?:api|access|secret|private|wi-?fi|session|encryption|kerberos) ?key|(?:backup|recovery|access) code)s?")
+_SECRET_BEFORE = re.compile(rf"(?:\b|_){_SECRET}\b[*\"'`]*\s*(?:[:=|]|[-=]>|\bis\b|\bto\b|(?=[\"'`])|[\t\n ]$)[\s*\"'`>|]*$", re.IGNORECASE)
+_SECRET_ON_LINE = re.compile(rf"(?:\b|_)(?:{_SECRET}|login)\b[^\n]*$", re.IGNORECASE)
+_SECRET_LABEL = re.compile(rf"(?:[a-z\-]+ )?{_SECRET}(?: hash)?\s*[:=][\s*]*(?=\S)", re.IGNORECASE)
 _ASSIGNED = re.compile(r"[\"']?\s*[:=](?![:/])")
 _LABEL_RIGHT_BEFORE = re.compile(r"(?:user|login|handle|account|profile|author|assign|owner|nick|alias)\w*[\"']?\s*[:=]\s*[\"']?@?$|@$", re.IGNORECASE)
 
@@ -128,7 +147,8 @@ def _is_field_name(entity, text: str) -> bool:
     while end < len(text) and re.match(r"[\w.\-]", text[end]):
         end += 1
     value, after = text[start:end], _ASSIGNED.match(text, end)
-    if not after or not re.fullmatch(r"\w+(?:[_.\-]\w+)+", value) or _LABEL_RIGHT_BEFORE.search(text[max(0, start - 30):start]):
+    # "root:blue_lamp:0" is a record, not a field
+    if not after or text[start - 1:start] == ":" or not re.fullmatch(r"\w+(?:[_.\-]\w+)+", value) or _LABEL_RIGHT_BEFORE.search(text[max(0, start - 30):start]):
         return False
     parts = [w.lower() for w in re.findall(r"[^\W\d_]+", value)]
     names, ordinary = get_names_database(), _ordinary_words()
@@ -144,6 +164,9 @@ def _is_field_name(entity, text: str) -> bool:
 def not_a_name(entity, text: str) -> bool:
     """Headings and table labels taken for people: "**Balance Sheet**", "Name | Relationship"."""
     if entity.entity_type != "PERSON":
+        return False
+    # "Password: Green Table" is worth hiding, whatever it was taken for
+    if _SECRET_BEFORE.search(text[max(0, entity.start - 40):entity.start]) and not _BLANK.match(entity.text.strip()):
         return False
     from .name_evidence import _ordinary_words, get_names_database
     names, ordinary = get_names_database(), _ordinary_words()
@@ -192,8 +215,13 @@ def only_ordinary_words(entity, text: str) -> bool:
             m.start() <= entity.start - start < m.end() for m in _HOURS.finditer(line))
     if (entity.recognition_metadata or {}).get("recognizer_name") in ("StructuredDetector", "LabeledPIIDetector"):
         return False
+    before = text[max(0, entity.start - 60):entity.start]
+    if _SECRET_BEFORE.search(before):
+        return False
     if entity.entity_type == "USERNAME" and _is_field_name(entity, text):
         return True
+    if entity.entity_type == "USERNAME" and _SECRET_ON_LINE.search(before):
+        return False
     from .name_evidence import _ordinary_words, get_names_database
     value = entity.text.strip()
     parts = [w.lower() for w in re.findall(r"[^\W\d_]+", value) if len(w) > 2]
@@ -251,7 +279,8 @@ def without_labels(entities: List, text: str) -> List:
         # A value read from beside its label, or from a table, has its true ends: "customer ID: ACCT#20417"
         if e.entity_type in _LABELLED and not (e.pattern_name or "").startswith(("encoded_", "labelled_", "column_")):
             start, end = e.start, e.end
-            m = _BEFORE.match(text, start, end)
+            # A passphrase may begin with any word, so only its own label is cut off
+            m = (_SECRET_LABEL if e.entity_type == "CREDENTIAL" else _BEFORE).match(text, start, end)
             # Something with a digit or an @ must be left, or the words were the value
             colon = m and re.search(r"[:=][\s*]*$", m.group())
             if m and (colon and end - m.end() > 1 or re.search(r"[\d@]", text[m.end():end])) and not (

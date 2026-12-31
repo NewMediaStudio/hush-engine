@@ -26,7 +26,7 @@ from .name_evidence import (
     numbers_and_usernames,
 )
 from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
-from .ordinary_text import QuickContextEnhancer, not_a_name, only_ordinary_words, respect_capitals, without_labels
+from .ordinary_text import QuickContextEnhancer, not_a_name, only_ordinary_words, password_hashes, respect_capitals, without_labels
 from .place_parts import find_place_columns, find_place_parts
 from .structured import find_structured
 
@@ -9300,7 +9300,7 @@ class PIIDetector:
 
     @staticmethod
     def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
-        exact = find_structured(text) + find_labelled_ids(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + find_place_parts(text) + list(numbers_and_usernames(text))
+        exact = find_structured(text) + list(password_hashes(text)) + find_labelled_ids(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + find_place_parts(text) + list(numbers_and_usernames(text))
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
         return exact + known + list(complete_names(text, people + known)) + [
