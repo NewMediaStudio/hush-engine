@@ -17,7 +17,14 @@ from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
 from .addresses import whole_addresses
 from .lower_case import lower_case_names, lower_case_places
-from .name_evidence import complete_names, implausible, known_names, lower_case_words, names_by_position, numbers_and_usernames
+from .name_evidence import (
+    complete_names,
+    implausible,
+    known_names,
+    lower_case_words,
+    names_by_position,
+    numbers_and_usernames,
+)
 from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
 from .structured import find_structured
 

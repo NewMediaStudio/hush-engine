@@ -193,7 +193,9 @@ _PLACE_WORDS = ("new|port|lake|north|south|east|west|saint|st|mount|fort|san|san
                 "calle|avenida|via|piazza|rua|rue|avenue|der|den").split("|")
 _LOWER_WORD = re.compile(r"(?<![\w@./])[^\W\d_A-Z]+")
 _LOWER_CODE = re.compile(r"(?<![\w@./\-])(?:[a-z]{1,2}\d[a-z\d]?[ ]?\d[a-z]{2}|[a-z]\d[a-z][ -]?\d[a-z]\d|(?<=\d{4}[ ])[a-z]{2})(?!\w)")
-_LOWER_REGION = re.compile(r"(?<=[, ])(?:usa?|uk|" + "|".join(_REGIONS.lower().split()) + r")(?=[ ]+\d{5}|[ ]+[a-z]\d[a-z][ -]?\d|[ ]*(?:$|[,.;\n)]))")
+_REGION_AND_WORD = {"in", "or", "me", "hi", "ok", "oh", "on", "as", "de", "la", "id", "pa", "ma", "al", "us"}
+_LOWER_REGION = re.compile(r"(?<=[, ])(?:usa?|uk|" + "|".join(_REGIONS.lower().split()) + r")(?=[ ]+\d{5}|[ ]+[a-z]\d[a-z][ -]?\d|[ ]*(?:$|[,.;\n\t)\"|]))|"
+                           r"(?<=, )(?:usa|uk|" + "|".join(c for c in _REGIONS.lower().split() if c not in _REGION_AND_WORD) + r")(?!\w)")
 _LOWER_STREET = re.compile(rf"(?<![\w$€£#.,/\-:]){_NUMBER}(?:[ ][^\W\d_][\w'’\-.]*){{1,3}}?[ ](?i:{_USUAL}|{_RARE})(?!\w)")
 
 
@@ -219,9 +221,14 @@ def _with_capitals(text: str) -> str:
 
 
 def whole_addresses(text: str, unwrapped: Optional[str] = None) -> List[Match]:
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) > 20 and sum(c.islower() for c in letters) < 0.2 * len(letters):
+        # In capitals every word looks like a name, so work out which ones are
+        text = "".join(c.lower() if len(c.lower()) == 1 else c for c in text)
+        return find_addresses(_with_capitals(text))
     found = find_addresses(text)
     if unwrapped is not None and unwrapped != text:
         found += find_addresses(unwrapped)
-    if _LOWER_STREET.search(text) or re.search(r"\d", text):
+    if any(c.isdigit() for c in text):
         found += [m for m in find_addresses(_with_capitals(text)) if text[m.start:m.end].islower()]
     return list(dict.fromkeys(found))

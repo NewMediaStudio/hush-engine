@@ -13,7 +13,18 @@ from pathlib import Path
 
 from hush_engine.detection_config import VERSION
 
-from .documents import STRESS, filters, fingerprint, golden, held_back, kaggle, kaggle_clean, practice, stressed, synthetic
+from .documents import (
+    STRESS,
+    filters,
+    fingerprint,
+    golden,
+    held_back,
+    kaggle,
+    kaggle_clean,
+    practice,
+    stressed,
+    synthetic,
+)
 from .practice import PRACTICE, generated
 from .runner import COMPONENTS, evaluate
 from .scoring import LOWER_IS_BETTER, METRICS, DocScore, by_type, paired_change, summarize

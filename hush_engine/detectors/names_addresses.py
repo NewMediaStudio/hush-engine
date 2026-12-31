@@ -61,6 +61,7 @@ def tidy_person_spans(text: str, start: int, end: int) -> List[Tuple[int, int]]:
 
 _OWNER = re.compile(r"(?<=\w\w)['’][sS]?$")
 _LEGAL_FORM = re.compile(r"\b(?:inc|llc|llp|pllc|ltd|limited|corp|corporation|gmbh|plc|pty|co|sarl|srl|bv|nv|ag|sa|ab|oy|as)\.?$", re.IGNORECASE)
+_FIRM_WORD = re.compile(r"\b(?:group|bank|partners|associates|holdings|insurance|logistics|industries|consulting|clinic|hospital)$")
 _MONTH = re.compile(r"(?:January|February|March|April|May|June|July|August|September|October|November|December|"
                     r"Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$", re.IGNORECASE)
 
@@ -86,7 +87,9 @@ def tidy_place_or_firm(text: str, start: int, end: int, kind: str) -> Optional[T
         return None         # "discharged on March" is not Ontario
     while words and filler(0):
         words.pop(0)
-    while words and filler(-1):
+    # "meridian health group", typed without capitals, is still a firm
+    typed_small = kind == "COMPANY" and len(words) > 1 and _FIRM_WORD.search(text[words[0][0]:words[-1][1]]) and text[slice(*words[0])].islower()
+    while words and not typed_small and filler(-1):
         words.pop()
     if not words:
         return None
