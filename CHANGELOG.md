@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   picture after this update can take about a minute, while macOS prepares the model again.
 - **Images and PDFs:** if macOS refuses to read a picture, the engine asks a second time. If it is refused again, the scan stops
   with an error as before, and Apple's reason is in the log.
+- **Contact address:** the security, licensing and conduct pages and the package named addresses at a domain that is not ours. The right one is studio@wearenewmedia.com.
+- **Documents:** `docs/PII_REFERENCE.md` is rewritten from what the engine finds today, and a test checks each of its examples.
 
 ## [1.13.1] - 2026-12-30
 

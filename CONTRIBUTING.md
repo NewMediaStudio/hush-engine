@@ -31,13 +31,8 @@ python3 -m venv venv
 source venv/bin/activate
 
 # Install in development mode
-pip install -e .
-
-# Optional: Install extras for development
-pip install -e ".[medical,address,accurate]"
-
-# Optional: Download spaCy model (if using spaCy NER)
-python -m spacy download en_core_web_lg
+pip install -e ".[dev]"
+brew install libomp  # LightGBM, which the tests compare with
 
 # Run tests
 python -m pytest tests/
@@ -102,7 +97,7 @@ custom_recognizer = PatternRecognizer(
 2. **Add to detection config in `hush_engine/detection_config.py`:**
 
 ```python
-CONFIDENCE_THRESHOLDS = {
+DEFAULT_THRESHOLDS = {
     # ... existing thresholds
     "YOUR_ENTITY_TYPE": 0.75,
 }
@@ -118,7 +113,7 @@ def test_your_entity_detection():
     assert any(r.entity_type == "YOUR_ENTITY_TYPE" for r in results)
 ```
 
-4. **Update README with new entity type**
+4. **Add the type to the table in the README, and an example to `docs/PII_REFERENCE.md`**
 
 ## Pull Request Process
 
@@ -179,12 +174,12 @@ See [CHANGELOG.md](CHANGELOG.md) for recent improvements. Areas where we need he
 ## Questions?
 
 - **Issues**: Open a GitHub issue for bugs or feature requests
-- **Discussions**: Use GitHub Discussions for questions
-- **Security**: Email security@newmediastudio.com for security issues
+- **Security**: Email studio@wearenewmedia.com, see [SECURITY.md](SECURITY.md)
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
+By contributing, you agree that your contributions are licensed under AGPL-3.0, and that the maintainers may also offer them under the
+commercial licence. [COMMERCIAL-LICENSING.md](COMMERCIAL-LICENSING.md#contributing) has the full wording.
 
 ---
 
