@@ -41,7 +41,7 @@ On a Mac with Python 3.14:
    Check that it reads only the copies, and that no private value appears anywhere in the output.
 2. Done: 1.13.1 is merged into this branch. All of `tests/test_*.py` with Python 3.12 and `mcp` 2.4.1: 446 passed, 5 skipped,
    the live connection test included. The version stays 1.14.0.
-3. **Put the release date** in the changelog heading `## [1.14.0] - Unreleased`. The QA script needs it.
-4. **Run the release QA** in `qa/README.md` on the final commit, for Python 3.10, 3.11 and 3.12. Do not run it alongside other heavy work: Apple's text recognition fails when the Mac is busy.
-5. **GitHub's checks on #9.** They were still queued when this was written, because of a delay at GitHub.
+3. The changelog has the date 2026-12-31. Change it if the release is on another day.
+4. The release QA in `qa/README.md`: results in `qa/1.14.0.md`. Repeat it if the code changes. Do not run it alongside other heavy work: Apple's text recognition fails when the Mac is busy.
+5. Done: GitHub's checks on #9 are green (Python 3.10, 3.11, 3.12).
 6. **Ask the owner** to approve the merge and the release. Then follow section 3 of `qa/README.md`, and close #2 and #6.
