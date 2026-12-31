@@ -13,7 +13,7 @@ _detector = None
 
 
 # Making the import fail is what a computer without the component looks like
-COMPONENTS = {"nltagger": "NaturalLanguage", "lightgbm": "lightgbm"}
+COMPONENTS = {"nltagger": "NaturalLanguage", "lightgbm": "hush_engine.detectors.tree_model"}
 
 
 def _start(verbose, without, models):

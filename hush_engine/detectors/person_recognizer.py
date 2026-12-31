@@ -54,19 +54,10 @@ NAME_DATASET_AVAILABLE = False
 _lgbm_ner = None
 LGBM_AVAILABLE = False
 
-# LightGBM ADDRESS model (pre-loaded to avoid OpenMP conflict with spaCy)
-_address_lgbm_model = None
-ADDRESS_LGBM_AVAILABLE = False
-
 
 def _load_lgbm_ner():
-    """Lazy-load LightGBM NER classifier.
-
-    IMPORTANT: This must be called BEFORE spaCy/presidio are loaded to avoid
-    OpenMP library conflicts (libomp vs libiomp5 on macOS).
-    """
+    """Lazy-load the LightGBM NER classifier."""
     global _lgbm_ner, LGBM_AVAILABLE
-    global _address_lgbm_model, ADDRESS_LGBM_AVAILABLE
 
     if _lgbm_ner is not None:
         return
@@ -79,9 +70,6 @@ def _load_lgbm_ner():
             _lgbm_ner.load()
             LGBM_AVAILABLE = True
             print("Loaded LightGBM NER for PERSON detection", file=sys.stderr)
-
-            # Also load ADDRESS model early to avoid spaCy/OpenMP conflict
-            _load_address_lgbm_model()
         else:
             LGBM_AVAILABLE = False
     except ImportError:
@@ -89,49 +77,6 @@ def _load_lgbm_ner():
     except Exception as e:
         print(f"LightGBM NER initialization failed: {e}", file=sys.stderr)
         LGBM_AVAILABLE = False
-
-
-def _load_address_lgbm_model():
-    """Load ADDRESS LightGBM model early to avoid OpenMP conflict.
-
-    This is called from _load_lgbm_ner() to ensure the ADDRESS model is loaded
-    BEFORE spaCy/presidio, which prevents the OpenMP runtime library conflict
-    that causes segfaults on macOS.
-    """
-    global _address_lgbm_model, ADDRESS_LGBM_AVAILABLE
-
-    if _address_lgbm_model is not None:
-        return
-
-    try:
-        from pathlib import Path
-
-        import lightgbm as lgbm
-
-        model_path = Path(__file__).parent.parent / "models" / "lgbm" / "address_classifier.txt"
-        if model_path.exists():
-            _address_lgbm_model = lgbm.Booster(model_file=str(model_path))
-            ADDRESS_LGBM_AVAILABLE = True
-            print("Loaded LightGBM ADDRESS classifier (early load)", file=sys.stderr)
-        else:
-            ADDRESS_LGBM_AVAILABLE = False
-    except Exception as e:
-        print(f"ADDRESS LightGBM model failed to load: {e}", file=sys.stderr)
-        ADDRESS_LGBM_AVAILABLE = False
-
-
-def get_address_lgbm_model():
-    """Get the pre-loaded ADDRESS LightGBM model.
-
-    Returns:
-        The LightGBM Booster model, or None if not available.
-    """
-    return _address_lgbm_model
-
-
-def is_address_lgbm_available() -> bool:
-    """Check if ADDRESS LightGBM model is available."""
-    return ADDRESS_LGBM_AVAILABLE
 
 
 def _load_nltagger_ner():

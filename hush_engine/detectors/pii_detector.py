@@ -4,16 +4,6 @@ PII Detection using Microsoft Presidio
 Supports locale-aware detection for international documents.
 """
 
-# CRITICAL: Pre-load LightGBM models BEFORE spaCy/presidio imports
-# This avoids OpenMP library conflicts (libomp vs libiomp5) on macOS
-try:
-    from hush_engine.detectors import lgbm_preloader  # noqa: F401
-except ImportError:
-    try:
-        from . import lgbm_preloader  # noqa: F401
-    except ImportError:
-        pass  # LightGBM pre-loading optional
-
 import re
 import threading
 from dataclasses import dataclass, replace

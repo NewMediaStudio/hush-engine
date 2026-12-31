@@ -5,10 +5,6 @@ LightGBM-based ADDRESS Verification
 Uses trained LightGBM classifier to filter false positive ADDRESS detections.
 Similar approach to COMPANY verification - uses LOCATION classifier to evaluate
 whether a detected span is likely a real address.
-
-IMPORTANT: The LightGBM model is loaded early in PersonRecognizer to avoid
-OpenMP library conflicts with spaCy/presidio on macOS. This module uses the
-pre-loaded model via get_address_lgbm_model().
 """
 
 import logging
@@ -27,34 +23,16 @@ except ImportError:
     _NUMPY_AVAILABLE = False
 
 
-# Model directory (for fallback path reference)
+# The reader of the trained models. `python -m evaluation --without lightgbm` blocks it
+try:
+    from .tree_model import load_model
+    _LGBM_AVAILABLE = True
+except ImportError:
+    _LGBM_AVAILABLE = False
+
+# Model directory
 MODEL_DIR = Path(__file__).parent.parent / "models" / "lgbm"
 
-
-def _get_preloaded_address_model():
-    """Get pre-loaded ADDRESS model from lgbm_preloader.
-
-    The model is loaded at import time in lgbm_preloader to avoid OpenMP conflicts.
-    """
-    try:
-        from hush_engine.detectors.lgbm_preloader import get_address_model, is_preload_successful
-        if is_preload_successful():
-            return get_address_model()
-    except ImportError:
-        pass
-
-    # Fallback: try PersonRecognizer (legacy path)
-    try:
-        from hush_engine.detectors.person_recognizer import (
-            get_address_lgbm_model,
-            is_address_lgbm_available,
-        )
-        if is_address_lgbm_available():
-            return get_address_lgbm_model()
-    except ImportError:
-        pass
-
-    return None
 
 # Common false positive patterns for ADDRESS
 ADDRESS_FALSE_POSITIVE_PATTERNS = frozenset({
@@ -316,10 +294,6 @@ class AddressVerifier:
 
     Uses the ADDRESS model to score address candidates
     and filter out false positives.
-
-    NOTE: The LightGBM model is loaded early in PersonRecognizer to avoid
-    OpenMP library conflicts with spaCy/presidio. This class uses the
-    pre-loaded model via _get_preloaded_address_model().
     """
 
     def __init__(
@@ -332,7 +306,7 @@ class AddressVerifier:
         Initialize the address verifier.
 
         Args:
-            model_path: Path to the ADDRESS classifier model (unused - uses pre-loaded)
+            model_path: Path to the ADDRESS classifier model
             threshold: Minimum LightGBM score to keep a detection
             min_confidence_boost: Minimum boost for high-confidence predictions
         """
@@ -345,37 +319,21 @@ class AddressVerifier:
     @property
     def is_available(self) -> bool:
         """Check if verifier is available."""
-        # Check for pre-loaded model first
-        preloaded = _get_preloaded_address_model()
-        if preloaded is not None:
-            return _NUMPY_AVAILABLE
-
-        # Fallback: check if model file exists (but loading may cause crash)
         return _NUMPY_AVAILABLE and self.model_path.exists()
 
     def load(self) -> bool:
-        """Load the classifier model.
-
-        Uses pre-loaded model from PersonRecognizer to avoid OpenMP conflicts.
-        """
+        """Load the classifier model."""
         if self._loaded:
             return True
-
-        # Try to get pre-loaded model first (safe - avoids OpenMP conflict)
-        preloaded = _get_preloaded_address_model()
-        if preloaded is not None:
-            self._model = preloaded
+        if not _LGBM_AVAILABLE or not self.is_available:
+            return False
+        try:
+            self._model = load_model(self.model_path)
             self._loaded = True
-            logger.info("Using pre-loaded ADDRESS classifier (OpenMP-safe)")
             return True
-
-        # Fallback: model not pre-loaded
-        # This path may cause segfaults on macOS if spaCy is already loaded
-        logger.warning(
-            "ADDRESS model not pre-loaded. Ensure PersonRecognizer is "
-            "initialized before spaCy/presidio to avoid OpenMP conflicts."
-        )
-        return False
+        except Exception as e:
+            logger.error(f"Failed to load address verifier: {e}")
+            return False
 
     def verify_address(
         self,

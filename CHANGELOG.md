@@ -12,10 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Privacy Filter (optional):** a value it finds is hidden to its last letter. Before, the last piece was handled as a separate value, so the end of a name or the last digit of a number could stay visible (#15).
 - **Optional models:** a copy without the files the engine does not need, which is how Hushbee downloads one, now loads. `python -m hush_engine.offline` downloads only the needed files too (#17).
 - **Optional models:** if one is switched on but cannot be used, `hush_engine.offline.warnings()` says why, and so does `warnings` in the answer to `detectPII`. If the Privacy Filter fails during a scan, the scan returns an error.
+- **Privacy Filter (optional):** it no longer hangs on its first text. LightGBM and torch each brought their own OpenMP, and the two blocked each other. The engine now reads its trained models itself and gives the same answers as before (#16).
 
-### Known issue
+### Removed
 
-- **Privacy Filter (optional):** when LightGBM uses Homebrew's OpenMP, the filter can hang on its first text. Start Python with `OMP_NUM_THREADS=1` (#16).
+- The `lightgbm` package is no longer installed with the engine, and `brew install libomp` is no longer needed to use it. Both are still needed to train the models and to compare with them in the tests.
 
 ## [1.13.0] - 2026-12-30
 
