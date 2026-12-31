@@ -26,6 +26,7 @@ from 81.5%. Real essays in lower case: 11%, from 95%.
 ### Fixed
 
 - **False alarms:** company patterns ignored their own capitals, so "went to the group" was hidden as a company. The same for places ("moved to Leeds" now hides only "Leeds"). Company names inside a sentence, which got lost in such a match, are now found.
+- **False alarms:** field names in JSON, logs and settings (`"contact_phone":`, `order_total=`) are no longer hidden as usernames.
 - **False alarms:** opening hours ("9:00 to 17:30"), snake_case names of settings, hyphenated words, and "Analysis & Design" stay readable.
 - **Contact address:** the security, licensing and conduct pages and the package named addresses at a domain that is not ours. The right one is studio@wearenewmedia.com.
 - **Documents:** `docs/PII_REFERENCE.md` is rewritten from what the engine finds today, and a test checks each of its examples.

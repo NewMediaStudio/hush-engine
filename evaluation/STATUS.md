@@ -97,6 +97,24 @@ Not in 1.13.0. Planned as 1.15.0, on branch `claude/engine-1.14`. 1.14.0 is the 
 - False alarms on essays in lower case rose from 2.38 to 3.03 each. As written they did not change (5.09, 5.10) at that point. `benchmark_accuracy.py`: essays 95.7 (97.1 / 94.3), golden 99.8.
 - **Name model, tried and not adopted.** Trained on Faker names plus 10,000 to 30,000 real sentences without personal details (`--plain-text`). The best one (`--samples 6000 --plain-sentences 30000`) had 6% fewer false alarms on the 1,000 essays, but 3.4% of them leaked instead of 2.9%, and `benchmark_accuracy.py` found 1,262 of 1,365 names instead of 1,323. A lower threshold (0.4) did not help. The current model may have seen these essays, see the open question above. A next attempt needs positive examples with names the list does not know.
 
+## False alarms, needless covering and speed (1.15)
+Causes come from `python -m evaluation.insights`. Practice documents: `evaluation/practice/ordinary.jsonl`, 30 to tune on and 30 as a check.
+
+| | False alarms per document | Ordinary text covered |
+|---|---|---|
+| dev | 0.44 to 0.41 | 10.9% to 6.3% |
+| test | 0.15 to 0.15 | 6.7% to 4.1% |
+| golden-synthetic | 0.00 to 0.00 | 6.2% to 3.2% |
+| practice | 1.33 to 1.03 | 4.6% to 3.3% |
+| kaggle essays | 5.03 to 3.90 | 2.1% to 1.1% |
+| essays without private details | 2.45 to 1.63 | 1.2% to 0.5% |
+
+- Median processor time: 333 to 149 ms for 3,000 characters, 1.9 to 0.6 s for 10,000.
+- Largest cause: Presidio matches patterns without regard to case, so patterns that ask for capitals took ordinary words.
+- Tried and dropped: distrust single words that only the statistical model takes for a name. It uncovered a rare first name.
+- What is left is mostly by design: times, dates and amounts in logs and reports. A single time of day is still hidden.
+- Field names that contain a first name (`grace_period:`) or only abbreviations (`acct_nbr:`, no quotes) are still hidden.
+
 ## Outside models
 Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB, Apache 2.0) is an option, off by default: integration switch `letopis`, code in `detectors/letopis.py`, extra `[letopis]`, download with `python -m hush_engine.offline letopis`. The person asked for it as an option on 2026-12-30. It was run with the network blocked. `python -m evaluation.letopis --split test` repeats the table; the model is not in git.
 

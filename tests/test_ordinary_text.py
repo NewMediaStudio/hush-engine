@@ -71,3 +71,28 @@ def test_same_token_as_presidio():
     for start in range(at - 1):
         assert QuickContextEnhancer._find_index_of_match_token("x", start, tokens, starts) == \
             LemmaContextAwareEnhancer._find_index_of_match_token("x", start, tokens, starts)
+
+
+@pytest.mark.parametrize("text", [
+    '{"user_id": 7, "contact_phone": null, "order_total": 12}',
+    "level=info billing_address=none shipping-method=ground",
+    "settings:\n  customer_segment: retail\n  retry-count: 4\n",
+    '{"unit_price": 4, "cust_ref": "blue"}',
+])
+def test_field_names_are_not_usernames(detector, text):
+    assert [e.text for e in detector.analyze_text(text) if e.entity_type == "USERNAME"] == []
+
+
+@pytest.mark.parametrize("text, value", [
+    ('{"username": "jane_doe", "page_size": 2}', "jane_doe"),
+    ("user=sara_lind42 action=open", "sara_lind42"),
+    ("username=blue_falcon", "blue_falcon"),
+    ("login: mike.ross", "mike.ross"),
+    ("handle: @paul_west", "paul_west"),
+    ('"assignee": "tom-baker"', "tom-baker"),
+    ("jane_doe: see you at noon", "jane_doe"),
+    ('{"mary_jones": {"score": 4}}', "mary_jones"),
+    ("zxq_77: hello there", "zxq_77"),
+])
+def test_usernames_beside_a_colon_stay_hidden(detector, text, value):
+    assert value in [e.text for e in detector.analyze_text(text) if e.entity_type == "USERNAME"]

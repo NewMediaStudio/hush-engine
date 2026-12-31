@@ -87,6 +87,37 @@ _NEXT_SENTENCE = re.compile(r"[^\W\d_]+\.\s+[A-Z][a-z]+")
 _ACCOUNT_LABEL = re.compile(r"user|login|handle|account|profile|@|assign|\bby[: ]|\bid\b", re.IGNORECASE)
 
 
+_ASSIGNED = re.compile(r"[\"']?\s*[:=](?![:/])")
+_LABEL_RIGHT_BEFORE = re.compile(r"(?:user|login|handle|account|profile|author|assign|owner|nick|alias)\w*[\"']?\s*[:=]\s*[\"']?@?$|@$", re.IGNORECASE)
+
+
+def _is_field_name(entity, text: str) -> bool:
+    """"contact_phone=", "\"order_total\":": the name of a field, not of a person.
+
+    A name in it leaves the question open ("mary_jones: hello"), and so does a
+    chat handle without any ordinary word in it ("zxq_77: hello").
+    """
+    from .name_evidence import _ordinary_words, get_names_database
+    # The detection may hold only a part of the key
+    start, end = entity.start, entity.end
+    while start and re.match(r"[\w.\-]", text[start - 1]):
+        start -= 1
+    while end < len(text) and re.match(r"[\w.\-]", text[end]):
+        end += 1
+    value, after = text[start:end], _ASSIGNED.match(text, end)
+    if not after or not re.fullmatch(r"\w+(?:[_.\-]\w+)+", value) or _LABEL_RIGHT_BEFORE.search(text[max(0, start - 30):start]):
+        return False
+    parts = [w.lower() for w in re.findall(r"[^\W\d_]+", value)]
+    names, ordinary = get_names_database(), _ordinary_words()
+    known = any(len(w) > 2 and w in ordinary for w in parts)
+    # Price, Max and Grant are names too. Beside an ordinary word only a first name counts: "unit_price"
+    is_name = names.is_first_name if known else names.is_name
+    if any(len(w) > 2 and w not in ordinary and is_name(w.capitalize()) for w in parts):
+        return False
+    quoted = text[start - 1:start] in ('"', "'") and text[end:end + 1] == text[start - 1:start]
+    return quoted or "=" in after.group() or known
+
+
 def only_ordinary_words(entity, text: str) -> bool:
     """"Analysis & Design" is no company, "timeout_seconds" no username, "9:00 to 17:30" no date."""
     if entity.entity_type == "DATE_TIME" and re.fullmatch(_HOUR, entity.text.strip(), re.IGNORECASE):
@@ -96,6 +127,8 @@ def only_ordinary_words(entity, text: str) -> bool:
             m.start() <= entity.start - start < m.end() for m in _HOURS.finditer(line))
     if (entity.recognition_metadata or {}).get("recognizer_name") in ("StructuredDetector", "LabeledPIIDetector"):
         return False
+    if entity.entity_type == "USERNAME" and _is_field_name(entity, text):
+        return True
     from .name_evidence import _ordinary_words, get_names_database
     value = entity.text.strip()
     parts = [w.lower() for w in re.findall(r"[^\W\d_]+", value) if len(w) > 2]
