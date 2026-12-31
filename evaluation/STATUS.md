@@ -250,3 +250,5 @@ Rules for places, streets, names and times were written after reading misses in 
 - Dates and times: only the rest of a date or time found in part. A time on its own stays readable in many places on purpose.
 
 Round two: every part of an address (`rest_of_addresses`) and last names alone (`detectors/same_person.py`). On our own invented layouts, addresses hidden to the last part went from 47% to 96%, and lone last names from 54% to 86%. A last name that is also a word needs a known first name beside it in the full name; after a first name that is a word too ("Grace Stone") it can stay readable.
+
+Merged with the third round on IDs and secrets and the second on false alarms. The filter that keeps headings and table labels readable leaves names alone that the document itself proves (`_PROVEN` in `ordinary_text.py`); without that, "Fields" after "Peter Fields" and last names in a column were readable again.

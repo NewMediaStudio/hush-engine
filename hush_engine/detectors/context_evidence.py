@@ -53,6 +53,14 @@ def _is_place(value: str) -> bool:
 
 
 def places(text: str) -> Iterator[Match]:
+    yield from _places(text)
+    if "**" in text:        # "in **Calton**, **Iowa**": the same without the marks for bold
+        kept = [i for i, c in enumerate(text) if not (c == "*" and (text[i - 1:i] == "*" or text[i + 1:i + 2] == "*"))]
+        for m in _places("".join(text[i] for i in kept)):
+            yield Match(kept[m.start], kept[m.end - 1] + 1, m.entity_type, m.score, m.kind)
+
+
+def _places(text: str) -> Iterator[Match]:
     for pattern in (_SPOT, _OF):
         for m in pattern.finditer(text):
             a, b = m.span("value")
@@ -237,6 +245,8 @@ _OWNS = re.compile(rf"(?<![\w@./\-])(?P<value>{_NAME}(?:[ ]{_NAME})?)['’]s[ ](
                    r"employee id|customer id|passport|blood type|first name|last name|gender|religio\w+|occupation|salary|diagnosis|patient|insurance|bank|credit card|pin)\b")
 _REACH = re.compile(rf"\b(?i:contact|reach out to|get in touch with|overseen by|led by|speak (?:to|with)|report to|the (?:patient|tenant|applicant|defendant|plaintiff|claimant|employee|customer|client|student|buyer|seller|host|author|"
                     rf"complainant|victim|driver|donor|borrower),)[ ](?P<value>{_FULL})(?=,|[ ](?:at|via|by|on)[ ](?:[\w.+\-]+@|[+(\d]|the (?:phone|email|number)|e-?mail|phone))")
+_RANK = re.compile(rf"\b(?:Officer|Detective|Sergeant|Sgt\.?|Lieutenant|Lt\.?|Captain|Capt\.?|Deputy|Inspector|Constable|Sheriff|Judge|Justice|Attorney|Professor|Prof\.?|Nurse|Pastor|Reverend|Father|Coach|Principal|Senator|"
+                   rf"Councill?or|Ambassador|Paramedic|Trooper|Ranger|Corporal|Colonel|Major|Dr\.?|Doctor)[ ](?P<value>{_NAME})(?=[ ](?:[a-z]+ed|took|said|says|wrote|was|is|has|had|will|told|gave|came|left|saw|found|asks?|and|of the)\b|['’]s\b|[,.;)\n]|$)")
 _VERSUS = re.compile(rf"(?<![\w@./\-])(?P<a>{_NAME}(?:[ ]{_NAME}){{0,2}})[ ](?:v|vs)\.?[ ](?P<b>{_NAME}(?:[ ]{_NAME}){{0,2}})(?![\w@])")
 
 
@@ -293,7 +303,7 @@ def names(text: str) -> Iterator[Match]:
     yield from from_emails(text)
     yield from _other_party(text)
     again = set()
-    for pattern in (_SAID, _MY_NAME, _I_AM, _BORN, _GREETING, _SIGNED, _PRESENTS, _OWNS, _REACH):
+    for pattern in (_SAID, _MY_NAME, _I_AM, _BORN, _GREETING, _SIGNED, _PRESENTS, _OWNS, _REACH, _RANK):
         for m in pattern.finditer(text):
             if not _not_a_person(m["value"]) and not get_companies_db().is_company(m["value"]):
                 yield Match(*m.span("value"), "PERSON", 0.85, "name_in_context")

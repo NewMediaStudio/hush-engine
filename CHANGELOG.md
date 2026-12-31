@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.15.0] - Unreleased
 
-Generated, held-back documents that still show something private: 2.1%, from 9.2% in 1.13.1. Real essays: 2.0%, from 2.7%, with 4.0
+Generated, held-back documents that still show something private: 2.1%, from 9.2% in 1.13.1. Real essays: 2.0%, from 2.7%, with 3.5
 false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%.
 
 ### Added

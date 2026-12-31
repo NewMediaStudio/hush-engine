@@ -23,6 +23,7 @@ def left(text, matches):
     ("Shipped to Yelmar, Iowa today.", "Shipped to #, # today."),
     ("Ask in Yelmar, 61874, for the key.", "Ask in #, for the key."),
     ("The postcode for this office is 48213.", "The postcode for this office is #."),
+    ("An office in **Dorne County**, **Iowa**, **USA**, is open.", "An office in **#**, **#**, **USA**, is open."),
     ("Kielo\nNorth Dorne\n73915\n", "#\n#\n#\n"),
     ("Lipova 12\n1000 Kranjek\nSlovenia", "#\n#\nSlovenia"),
 ])
@@ -59,13 +60,14 @@ def test_no_streets(text):
     ("My first name is Tuomari and my last name is Le.", "My first name is # and my last name is #."),
     ("I, Ostrin Falke, born in May, agree.", "I, #, born in May, agree."),
     ("Hi Tessaly,\n\nAll is fine.\n\nSincerely,\nNomvula M.", "Hi #,\n\nAll is fine.\n\nSincerely,\n#"),
+    ("Officer Ratkov took the statement.", "Officer # took the statement."),
     ("**Presenter:** Kerrin Galvo\n", "**Presenter:** #\n"),
 ])
 def test_names(text, expected):
     assert left(text, names(text)) == expected
 
 
-@pytest.mark.parametrize("text", ["Hi Team,", "Contact Support Team at support@example.org", "Regards,\nCustomer Service", "Host: Server\n", "The file name is Report."])
+@pytest.mark.parametrize("text", ["Hi Team,", "Contact Support Team at support@example.org", "Regards,\nCustomer Service", "Host: Server\n", "The file name is Report.", "Officer Training is on Monday.", "Judge Panel, room 2"])
 def test_no_names(text):
     assert not list(names(text))
 

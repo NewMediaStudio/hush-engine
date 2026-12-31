@@ -27,7 +27,14 @@ from .name_evidence import (
     numbers_and_usernames,
 )
 from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
-from .ordinary_text import QuickContextEnhancer, not_a_name, only_ordinary_words, password_hashes, respect_capitals, without_labels
+from .ordinary_text import (
+    QuickContextEnhancer,
+    not_a_name,
+    only_ordinary_words,
+    password_hashes,
+    respect_capitals,
+    without_labels,
+)
 from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
 from .structured import find_structured

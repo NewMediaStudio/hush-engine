@@ -67,3 +67,11 @@ def test_a_town_named_again():
 ])
 def test_names_in_more_places(text, expected):
     assert {text[m.start:m.end] for m in names(text)} == expected
+
+
+def test_the_label_filter_leaves_proven_names():
+    """Fields is also a word, and the filter for headings and labels drops such words."""
+    from hush_engine.detectors.pii_detector import PIIDetector
+    text = "Peter Fields signed the form.\n\nThen Fields left the room."
+    at = text.rindex("Fields")
+    assert any(e.start <= at and at + 6 <= e.end for e in PIIDetector().analyze_text(text))

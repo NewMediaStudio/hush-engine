@@ -161,9 +161,13 @@ def _is_field_name(entity, text: str) -> bool:
     return quoted or "=" in after.group() or known
 
 
+# The document itself says these are people, also when the name is a word: "Fields" after "Peter Fields"
+_PROVEN = {"field_person", "last_name_alone", "name_of_email", "name_in_context", "party_to_a_case", "speaker", "done_by", "titled"}
+
+
 def not_a_name(entity, text: str) -> bool:
     """Headings and table labels taken for people: "**Balance Sheet**", "Name | Relationship"."""
-    if entity.entity_type != "PERSON":
+    if entity.entity_type != "PERSON" or entity.pattern_name in _PROVEN:
         return False
     # "Password: Green Table" is worth hiding, whatever it was taken for
     if _SECRET_BEFORE.search(text[max(0, entity.start - 40):entity.start]) and not _BLANK.match(entity.text.strip()):
@@ -183,7 +187,7 @@ def not_a_name(entity, text: str) -> bool:
         if _BLANK.match(value):
             return True
         # "First name: Precious". In a table "| Last name | Relationship |" are both labels
-        if _NAME_FIELD.search(before) and "|" not in before and (len(parts) == 1 or not all(known)):
+        if _NAME_FIELD.search(before) and (not all(known) or "|" not in before and len(parts) == 1):
             return False
         # In the middle of a sentence it may be a firm: "published by Harbor Entertainment"
         return len(parts) == 1 or not (re.search(r"[a-z,]\*{0,2} \*{0,2}$", before)
@@ -277,7 +281,7 @@ def without_labels(entities: List, text: str) -> List:
     out = []
     for e in entities:
         # A value read from beside its label, or from a table, has its true ends: "customer ID: ACCT#20417"
-        if e.entity_type in _LABELLED and not (e.pattern_name or "").startswith(("encoded_", "labelled_", "column_")):
+        if e.entity_type in _LABELLED and not (e.pattern_name or "").startswith(("encoded_", "labelled_", "column_", "whole_address", "address_")):
             start, end = e.start, e.end
             # A passphrase may begin with any word, so only its own label is cut off
             m = (_SECRET_LABEL if e.entity_type == "CREDENTIAL" else _BEFORE).match(text, start, end)
