@@ -65,3 +65,5 @@ python -m evaluation.gate                      # fails when leaks or false alarm
 python -m evaluation --split dev --stress capitals   # also: lower-case, wrapped-lines, hard-spaces, curly-marks
 python -m evaluation --split dev --without lightgbm  # what a component is worth
 ```
+
+The 1.15 rules were also checked on Nemotron-PII, NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its texts are not in this repository.

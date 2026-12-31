@@ -26,7 +26,7 @@ from .name_evidence import (
     numbers_and_usernames,
 )
 from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
-from .ordinary_text import QuickContextEnhancer, only_ordinary_words, respect_capitals, without_labels
+from .ordinary_text import QuickContextEnhancer, not_a_name, only_ordinary_words, respect_capitals, without_labels
 from .place_parts import find_place_columns, find_place_parts
 from .structured import find_structured
 
@@ -9172,7 +9172,8 @@ class PIIDetector:
 
         # Drop guesses that the rest of the document speaks against
         lower = lower_case_words(text)
-        entities = [e for e in entities if not implausible(e, text, lower) and not only_ordinary_words(e, text)]
+        entities = [e for e in entities if not implausible(e, text, lower) and not only_ordinary_words(e, text)
+                    and not not_a_name(e, text)]
 
         # Pass 4.5: Exact formats and labelled values, which need no such filter
         entities.extend(
@@ -9188,6 +9189,8 @@ class PIIDetector:
                 PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end,
                           confidence=m.score, pattern_name=m.kind, recognition_metadata={"recognizer_name": "Letopis"})
                 for m in find_with_letopis(text))
+
+        entities = [e for e in entities if not not_a_name(e, text)]
 
         # Types the user switched off go first, so they cannot absorb a match that is wanted
         settings = get_config()

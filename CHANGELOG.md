@@ -36,6 +36,7 @@ false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%
 
 - **Names beside firms and places:** a company or place match no longer swallows the name next to it.
 - **False alarms:** company patterns ignored their own capitals, so "went to the group" was hidden as a company. The same for places ("moved to Leeds" now hides only "Leeds"). Company names inside a sentence, which got lost in such a match, are now found.
+- **False alarms:** headings, table labels and bold terms ("**Balance Sheet**", "| Unit Price |") are no longer hidden as names. On outside documents this halves the false alarms.
 - **False alarms:** field names in JSON, logs and settings (`"contact_phone":`, `order_total=`) are no longer hidden as usernames.
 - **False alarms:** opening hours ("9:00 to 17:30"), snake_case names of settings, hyphenated words, and "Analysis & Design" stay readable.
 - **Hyphenated codes** are hidden to their last segment. Before, "CUST-48213-AB" could keep "CUST" or "AB".

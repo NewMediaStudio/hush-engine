@@ -183,6 +183,12 @@ Fully hidden on the check halves (`test` was not run again after this step; its 
 Left: names no list knows (13% of `rare-names-check` documents leak), a town after a sentence that does not speak of living or travelling ("your order leaves ..."),
 a postcode in a sentence without its label, and towns and streets without a house number typed in small letters.
 
+### Second round, on outside documents
+1,400 documents to study and 1,000 as a check, from Nemotron-PII (NVIDIA, CC BY 4.0). On the check half: false alarms 2.00 to 1.07 per document, ordinary text covered 3.4% to about 1.6%.
+- Largest cause by far: any bold term counted as a name. Now a heading, a label or a phrase of ordinary words without a known name does not.
+- Names kept their coverage. Occupations (3.2 points), languages (3.1) and employment status (1.8) fell: they had been covered by accident, as names, and are not a goal.
+- About half of what is left are amounts of money, which stay hidden on purpose.
+
 ## Outside models
 Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB, Apache 2.0) is an option, off by default: integration switch `letopis`, code in `detectors/letopis.py`, extra `[letopis]`, download with `python -m hush_engine.offline letopis`. The person asked for it as an option on 2026-12-30. It was run with the network blocked. `python -m evaluation.letopis --split test` repeats the table; the model is not in git.
 
