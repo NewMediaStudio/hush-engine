@@ -218,3 +218,10 @@ Not run: Cisco PII Scanner (finds no names) and Protegrity-PII (needs an account
 
 ## Not in git on purpose
 Kaggle data (get it from Kaggle), saved score files (regenerate with `--save`).
+
+## Outside documents, round one (31 December 2026)
+Rules for places, streets, names and times were written after reading misses in three quarters of an outside set (see README) and checked on the other quarter, whose misses were not read.
+- New: `detectors/context_evidence.py`, streets with the number last in `addresses.py`, tables of two columns in `place_parts.py`.
+- Largest gains on the checked quarter: states, streets, towns and postcodes. No type fell. All practice checks and clean sets are unchanged; 300 unlabelled essays give 2 more matches, both names of places.
+- Still open: towns with nothing around them but "in", regions named alone, a first name that is not on a list and stands alone, and "v. Doe".
+- Dates and times: only the rest of a date or time found in part. A time on its own stays readable in many places on purpose.

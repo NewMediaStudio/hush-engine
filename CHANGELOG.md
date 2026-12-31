@@ -14,6 +14,10 @@ false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%
 
 - **Whole addresses:** hidden from the house number to the postcode or country. New: rare street words, flat numbers on either side, houses with a name instead of a number, numbered highways, spelled-out house numbers, PO boxes, military addresses, plot, block and stair numbers, and the usual forms of about thirty countries. Also in capitals, without capitals, and broken over lines anywhere.
 - **Addresses in parts:** a street, town, region or postcode that stands alone in a form, JSON, XML, HTML, YAML, a log, a table column, SQL, vCard, X12 or HL7 is hidden because of its label. A town is found after words such as "born in" and "lives in".
+- **Places by context:** "located in", "the city of", a town before its state, region, country or postcode, tables of two columns, and address blocks with one part per line.
+- **Streets with the number last:** "Street 45", "Road, Bldg 7", "Ulitsa", "cesta", Finnish and Korean streets, villas and plots.
+- **Names by context:** a name is hidden everywhere if the document has the matching email address, and after "my last name is", in "I, ..., born", greetings and signatures.
+- **Whole dates and times:** the weekday, seconds and time zone around a date or time, "the 15th day of", and 20240915 where a date is expected.
 - **Names standing alone:** a first or last name in JSON, XML, a form, a table column or SQL, after "assigned to" or "changed by", as the speaker in a chat, after a title in capitals, and logins such as `user=dstone`.
 - **Passwords and customer numbers:** labels such as "pass", "pw", "Passwort" and "Kundennummer", logins in `curl` and `sshpass` commands, numbers in paths such as `/customers/4471-20/orders`, and every number in "customers X and Y".
 - Names are found by their place in the text ("Prepared by", a signature, a list of people), also if no list knows them.

@@ -74,7 +74,17 @@ _HOUSE_NAME = re.compile(rf"(?<![\w\-])(?:(?:The|THE)[ ])?{_CAP}(?:[ ]{_CAP}){{0
                          r"Towers|Centre|Center|Business Park|Business Centre|Industrial Estate|Trading Estate|Retail Park|Mill|Grange|Apartments)(?:[ ]*,[ ]*\n?[ \t]*|[ ]*\n[ \t]*)")
 # "House 14, Road 9, Calton", "Plot No. 14, Fox Road", "Flat 2B, Fox Towers": counts if a postcode, region or country follows
 _PLOT = re.compile(rf"(?<![\w\-])(?:(?i:Plot|House|Lot|Blk|Block|Door|Shop|Villa|Flat|Apartment|Apt|Unit|H\.?[ ]?No|D\.?[ ]?No)\.?[ ]?(?i:No\b\.?)?|(?:No|NO|Nº|N°)\.?)[ ]?\d{{1,5}}[ ]?[A-Z]?(?:[/\-]\d{{1,5}}[A-Z]?)?"
-                   rf"(?:,[ ]*(?:(?i:Road|Street|Lane|Block|Sector|Phase|Cross)[ ]\d{{1,3}}[A-Z]?|{_CAP}(?:[ ]{_CAP}){{0,3}})(?=[ ]*,))")
+                   rf"(?:,[ ]*(?:(?i:Road|Street|Lane|Block|Sector|Phase|Cross)[ ]\d{{1,3}}[A-Z]?|{_CAP}(?:[ ]{_CAP}){{0,3}}(?:[ ]\d{{1,3}})?)(?=[ ]*(?:[,.;:\n)|\"']|$)|[ ][a-z]))")
+# "Fox Street 45", "King Harlow Road, Bldg 7", "Ulitsa Belova, 9", "Lipova cesta 18", "Kaivotie 14": street first, then the number
+_LAST_NUMBER = r"(?:,?[ ]?(?:(?i:no|nr|bldg|building|house|block|villa|unit)\b\.?[ ]?|\#)?\d{1,4}[A-Za-z]?(?:[/\-]\d{1,4}[A-Za-z]?)?)(?![\w%°]|[.,:/]\d)"
+_NUMBER_LAST = re.compile(
+    rf"(?<![\w\-])(?!(?:At|In|On|From|To|Near|The|Our|Address)[ ])(?:(?:{_CAP}[ ]){{1,5}}(?i:Street|St\.|Avenue|Ave\.?|Road|Rd\.?|Lane|Boulevard|Blvd\.?|Drive|Way|Square|Highway|Prospekt|Prospect|Ulitsa|Pereulok|Cesta|Ulica|Trg|Utca|Út|Tér|Sokak|Sokağı|Caddesi|Cad\.|Sok\.|Bulvar[ıi]?|Marg)"
+    rf"|(?i:Ulitsa|Ul\.|Vulitsa|Vulytsia|Prospekt|Pereulok|Bulvar|Shari['’]?a?h?|Rue|Avenue|Boulevard|Jalan|Trg|Strada|Cesta)[ ](?:(?:el|al|de|la|du|des)[ \-])?{_CAP}(?:[ ](?:{_CAP}|[{_UP}]\.)){{0,3}}"
+    rf"|(?:{_CAP}[ ])?[{_UP}][^\W\d_]{{3,}}(?:tie|kuja|polku|gaten|vägen|gatan|veien)){_LAST_NUMBER}")
+# "resides at Lipova 12": no street word, so only after such words
+_NAME_AND_NUMBER = re.compile(rf"(?<=[ :\n])(?<![\w\-])(?:(?:House|Plot|Villa)[ ](?i:no)\.?[ ]\d{{1,4}},[ ](?:{_CAP}(?:[ ]{_CAP}){{0,3}}|[A-Z]-\d{{1,3}}(?:/\d{{1,3}})?)|{_CAP}(?:[ ]{_CAP}){{0,3}},?[ ]\d{{1,4}}[a-zA-Z]?)(?![\w%°\-]|[.,:/]\d)")
+# "12 Fox-ro", "Yeonmu-daero 80": Korean streets
+_KOREAN = re.compile(rf"(?<![\w\-])(?:\d{{1,4}}(?:-\d{{1,3}})?,?[ ](?:{_WORD}-)+(?:ro|gil|daero)(?![\w\-])|(?:{_WORD}-)+(?:ro|gil|daero)(?:[ ]\d{{1,3}}(?:beon)?-gil)?,?[ ]\d{{1,4}}(?:-\d{{1,3}})?(?![\w\-]))")
 # "Calwick 5 B 12, 00456 Calton": no street word, but the postcode and the town stand right behind
 _BEFORE_CODE = re.compile(rf"(?<![\w\-]){_CAP}(?:[ ]{_CAP}){{0,2}}[ ]\d{{1,3}}(?:[ ]?[a-zA-Z](?:[ ]\d{{1,3}})?)?(?=[ ]*(?:,[ ]*\n?|\n)[ ]*(?:\d{{5}}|\d{{3}}[ ]\d{{2}}|\d{{2}}-\d{{3}})[ ]{_CAP})")
 _HOUSE_NUMBER = re.compile(rf"{_NUMBER}[ ]")
@@ -192,6 +202,12 @@ def _starts(text: str) -> Iterator["tuple[int, int, str]"]:
         yield m.start(), m.end(), "foreign"
     for m in _PLOT.finditer(text):
         yield m.start(), m.end(), "plot"
+    for m in _NUMBER_LAST.finditer(text):
+        yield m.start(), m.end(), "number_last"
+    for m in _NAME_AND_NUMBER.finditer(text):
+        yield m.start(), m.end(), "only_named"
+    for m in _KOREAN.finditer(text):
+        yield m.start(), m.end(), "foreign"
     for m in _BEFORE_CODE.finditer(text):
         yield m.start(), m.end(), "plot"
     for m in _FRENCH.finditer(text):
@@ -206,15 +222,21 @@ def find_addresses(text: str) -> List[Match]:
         number, _, name = street.partition(" ")
         before = text[max(0, start - 45):start]
         labelled = bool(_WORDS_BEFORE.search(before))
-        names = [w for w in re.findall(r"[^\W\d_]{2,}", street if kind == "foreign" else name)]
+        names = [w for w in re.findall(r"[^\W\d_]{2,}", street if kind in ("foreign", "plot", "number_last", "only_named") else name)]
         unusual = any(not _everyday(w) for w in (names[:-1] if kind == "rare" else names))
         year = bool(re.fullmatch(r"(?:19|20)\d\d", number))
         if _MONTH.match(name.strip()):
             continue
+        # "walked Wall Street 5 times" goes on, an address stops
+        stops = bool(re.match(r"[ \t]*(?:[.,;:)\"'|<\]\n*]|$)|[ ](?:in|is|was|has|and|for|with)\b", text[street_end:street_end + 6]))
         if kind == "rare":
             ok = confirmed or labelled or (unusual and not year) or (_PREPOSITION.search(before) and len(number) > 1 and not year)
         elif kind == "plot":
-            ok = confirmed and end > street_end
+            ok = (confirmed and end > street_end) or bool("," in street and unusual and (labelled or _PREPOSITION.search(before) or re.search(rf"[ ](?:{_USUAL}|Extension|Phase[ ]\d+)$", street)))
+        elif kind == "only_named":
+            ok = bool(re.match(r"(?i:house|plot|villa) no", street)) or (labelled and unusual and stops and not year)
+        elif kind == "number_last":
+            ok = confirmed or labelled or (stops and unusual)
         elif kind == "none":
             ok = (confirmed and end > street_end and (unusual or labelled or len(number) > 2)) or (labelled and not year)
         elif kind == "foreign":
@@ -223,7 +245,10 @@ def find_addresses(text: str) -> List[Match]:
             ok = True
         if not ok:
             continue
-        if kind != "plot" and (prefix := _PREFIX.search(text[max(0, start - 14):start])):
+        # "17 Fox Dr 103, Calton", "at 88 Fox Ln 1873": a flat with no word before it
+        if kind == "usual" and (flat := re.compile(r"[ ]\d{1,4}[A-Z]?(?=[,;)\n]|\.(?:[ \n]|$)|$)" if not (labelled or _PREPOSITION.search(before)) else r"[ ]\d{1,4}[A-Z]?(?![\w%:/]|[.,]\d)").match(text, street_end)):
+            end = max(end, _read_on(text, flat.end())[0])
+        if kind not in ("plot", "number_last", "only_named") and (prefix := _PREFIX.search(text[max(0, start - 14):start])):
             start -= len(prefix.group())
         # "Flat 3, 12 Rose Lane"
         if flat := _UNIT_BEFORE.search(text[max(0, start - 40):start]):

@@ -95,6 +95,10 @@ def _fits(kind: str, value: str, beside: bool) -> bool:
     if kind == "code":
         return bool(_CODE_VALUE.fullmatch(value)) and (any(c.isalpha() for c in value) or len(value) > 4 or beside)
     if kind == "region":
+        if _REGION_VALUE.fullmatch(value) and (len(value) > 2 or value.isupper() and value not in ("OK", "IN", "ON", "OR")):
+            return True         # "State: Iowa", unlike "state: active"
+        if value.istitle() and re.fullmatch(_TOWN, value) and len(value) > 3 and len(value.split()) <= 3 and not re.search("(?:ed|ing|able|ive)$", value) and not any(_everyday(w) for w in re.findall(r"[^\W\d_]+", value)):
+            return True         # "State: Upper Dornia"
         return beside and bool(_REGION_VALUE.fullmatch(value) or (value.istitle() and re.fullmatch(_TOWN, value) and len(value.split()) <= 3 and len(value) > 3))
     if kind == "city":
         capital = value[0].isupper() or value[0] in "'’"
@@ -117,7 +121,9 @@ _LINE = re.compile(rf"^[ \t\-*•>\"'|]*(?P<key>{_KEY}(?:[ ][\w/()\-]+){{0,6}})[
 _INLINE = re.compile(rf"(?<![\w@])(?P<key>(?:[A-Za-z]+[ _\-.]){{0,2}}(?i:{_VOCABULARY}))[ ]?[:=][ ]?[\"']?(?P<value>[^\n\"'|;:=]{{2,90}}?)[\"']?(?=[ ]{{2,}}|[|;\n&\"']|,[ ]+(?:[A-Za-z]+[ _\-]?){{1,3}}[:=]|[ ]+[\w.\-]+=|[ ]+(?i:{_VOCABULARY}|country|phone|name|e-?mail)[ ]?:|[,.]?[ ]*$|\.[ ])", re.MULTILINE)
 _QUERY = re.compile(r"[?&](?P<key>[A-Za-z][\w.\-]{1,30})=(?P<value>[^&\s\"'<>#]{2,90})")
 _WIDE = re.compile(rf"^[ ]*(?P<key>{_KEY}(?:[ ][\w/()\-]+){{0,6}}?)[ ]?(?:\t+[ ]*|[ ]{{2,}})(?P<value>[^\t\n]{{2,120}}?)[ \t]*$", re.MULTILINE)
-_ABOVE = re.compile(rf"^[ \t]*(?P<key>{_KEY}(?:[ ][\w/()\-]+){{0,6}})[ ]?[:*]?[ \t]*\n[ \t]*(?P<value>[^\n]{{2,120}}?)[ \t]*$", re.MULTILINE)
+# A table of two columns, label and value: "| **Destination City** | Calton |"
+_TWO_CELLS = re.compile(rf"^[ \t]*\|[ \t*]*(?P<key>{_KEY}(?:[ ][\w/()\-]+){{0,6}}?)[ \t]*:?\*{{0,2}}:?[ \t]*\|[ \t]*(?P<value>[^|\n]{{2,120}}?)[ \t]*\|?[ \t]*$", re.MULTILINE)
+_ABOVE = re.compile(rf"^[ \t*#]*(?P<key>{_KEY}(?:[ ][\w/()\-]+){{0,6}})[ ]?[:*]{{0,3}}[ \t]*\n[ \t]*(?P<value>[^\n]{{2,120}}?)[ \t]*$", re.MULTILINE)
 _ANSWERED = re.compile(rf"(?<!\w)(?P<key>(?i:{_VOCABULARY}))\b[^\n?.]{{0,30}}[?.][ \t]*\n(?:[ \t]*\[?[\w .:\-]{{0,30}}?(?:[:>\]][ ]*))?(?:(?i:it['’]?s|it is|that['’]?s|yes|sure|ok|the|my \w+ is|is|,)[ ,]+){{0,3}}(?P<value>[^\n]{{2,90}}?)[.!]?[ \t]*$", re.MULTILINE)
 _SPOKEN = re.compile(rf"\b(?i:zip(?:[ -]?code)?|post(?:al)?[ -]?code)[ ]?(?:(?i:is|was|of|for \w+ is|now)[ ]|[:#][ ]?)?[ ]?(?P<value>{_CODE})")
 _QUICK = re.compile("(?i)" + "|".join("city town local suburb munic villag borough birth zip post pst eirc pinc plz code county state provin region street addr name owner assign review approv request ed.by signed caller patient tenant applic claimant holder supervis apellid cognome strt residen stra adres calle domic direc indir endere ulica anschr rue ville ciudad ort plaats comune citt cidade miast line cep wohn".split()))
@@ -136,7 +142,7 @@ def _trimmed(text: str, start: int, end: int) -> int:
 
 
 def _fields(text: str) -> Iterator[_Field]:
-    for pattern in (_QUOTED, _TAG, _MARKED, _LINE, _INLINE, _QUERY, _ABOVE, _ANSWERED):
+    for pattern in (_QUOTED, _TAG, _MARKED, _LINE, _INLINE, _QUERY, _TWO_CELLS, _ABOVE, _ANSWERED):
         for m in pattern.finditer(text):
             kind = kind_of(m["key"].rpartition(":")[2] if pattern is _TAG else m["key"])
             if not kind:
