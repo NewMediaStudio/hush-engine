@@ -1,16 +1,19 @@
-"""Parts of an address that stand alone: a street, town, region or postcode.
+"""Parts of an address or a name that stand alone: a street, town, region, postcode, first or last name.
 
 In data and forms the parts of an address are split over fields. "44210" alone
 says nothing, but under "zip", in a JSON key, an XML tag, a form line, a table
 column or an SQL statement it is private. The label says what the value is, and
-the value must have a fitting shape, so "state": "active" is left alone. In
-running text a town is found after words such as "born in" and "lives in".
+the value must have a fitting shape, so "state": "active" is left alone. The
+same holds for a last name under "surname", in an "assigned to" line or in a
+column. In running text a town is found after words such as "born in" and "lives in".
 """
 
 import re
 from typing import Dict, Iterator, List, Optional, Tuple
 
-from .addresses import _CODE, _COUNTRY, _PLACE, _REGION, _with_capitals
+from hush_engine.data.names_database import get_names_database
+
+from .addresses import _CODE, _COUNTRY, _PLACE, _REGION, _UP, _everyday, _with_capitals
 from .labelled_ids import _INSERT, _ROW, _cells
 from .names_addresses import _MONTH
 from .structured import Match
@@ -24,6 +27,10 @@ _LABELS = {
     "region": "state|province|county|state province|state or province|province state|state code|province code|state region|address region|region|ctry sub dvsn|bundesland|provincia|departamento",
     "street": ("street|street address|street name|street line|streetaddress|streetname|address|addr|address line|address street|addressline|line|strt nm|adr line|house and street|street and number|street number and name|"
                "residence|road|strasse|straße|adresse|calle|domicilio|direcci[óo]n|indirizzo|endere[çc]o|adres|ulica|anschrift|rue|first line of address|first line of the address"),
+    "person": ("last name|lastname|surname|family name|familyname|first name|firstname|given name|given names|givenname|forename|forenames|middle name|maiden name|full name|fullname|patient name|"
+               "customer name|client name|employee name|contact name|cardholder name|account holder|nachname|vorname|apellidos?|cognome|achternaam|efternamn|nazwisko|nom de famille|pr[ée]nom"),
+    "who": ("owner|assignee|assigned to|reviewer|approver|approved by|requested by|requester|requestor|reviewed by|created by|updated by|changed by|modified by|signed by|signed|prepared by|checked by|"
+            "submitted by|reported by|entered by|handled by|issued by|received by|caller|patient|tenant|applicant|claimant|cardholder|supervisor"),
 }
 _KINDS = {kind: re.compile(rf"(?:.* )?(?:{words})", re.IGNORECASE) for kind, words in _LABELS.items()}
 _VOCABULARY = "|".join(sorted((w.replace(" ", r"[ _/\-]+") for words in _LABELS.values() for w in words.split("|") if w not in ("line", "by", "ort", "rue", "road", "stad", "region")), key=len, reverse=True))
@@ -37,6 +44,19 @@ _NOT_A_TOWN = re.compile(r"(?i:(?:the|a|an|my|his|her|their|our|your|this|that|t
 _CODE_VALUE = re.compile(rf"(?:{_CODE}|\d{{4,6}})", re.IGNORECASE)
 _REGION_VALUE = re.compile(rf"(?:{_REGION}|[A-Z]{{2,3}}-[A-Z]{{2}})", re.IGNORECASE)
 _TOWN = r"(?:[^\W\d_]|['’])[^\d\n\"<>|{}=;:_@]{1,48}"
+
+
+_NAME_VALUE = re.compile(r"[^\W\d_][^\W\d_'’.\-]*(?:[ '’\-.]{1,2}[^\W\d_][^\W\d_'’\-]*){0,4}\.?")
+
+
+def _is_person(words: List[str]) -> bool:
+    """"Berg" and "Keohane", but not "Billing" or "Support Team"."""
+    names = get_names_database()
+    return not any(_everyday(w) for w in words) or (len(words) == 1 and _everyday(words[0]) and names.is_last_name(words[0]) and not _OFFICE.fullmatch(words[0]))
+
+
+_OFFICE = re.compile(r"(?i:billing|support|sales|legal|finance|marketing|admin|system|service|office|team|bank|board|yes|no|open|closed|late|early|day|night|hall|field|page|price|page|low|high|green|"
+                     r"english|french|german|west|east|north|south|major|minor|may|june|summer|winter|union|power|post|link|case|best|good|bill|check|key)")
 
 
 def kind_of(key: str) -> Optional[str]:
@@ -64,8 +84,13 @@ def kind_of(key: str) -> Optional[str]:
 
 def _fits(kind: str, value: str, beside: bool) -> bool:
     """`beside`: other fields of an address stand near this one."""
-    if not 2 <= len(value) <= 110 or _NO_VALUE.match(value):
+    if not 2 <= len(value) <= 110 or _NO_VALUE.match(value) or (kind in ("person", "who") and kind_of(value)):
         return False
+    if kind in ("person", "who"):
+        words = re.findall(r"[^\W\d_]{2,}", value)
+        if not words or not _NAME_VALUE.fullmatch(value) or not (value[0].isupper() or (kind == "person" and beside)):
+            return False
+        return kind == "person" or (all(w[0].isupper() for w in words if len(w) > 3) and _is_person(words))
     if kind == "code":
         return bool(_CODE_VALUE.fullmatch(value)) and (any(c.isalpha() for c in value) or len(value) > 4 or beside)
     if kind == "region":
@@ -94,7 +119,7 @@ _WIDE = re.compile(rf"^[ ]*(?P<key>{_KEY}(?:[ ][\w/()\-]+){{0,6}}?)[ ]?(?:\t+[ ]
 _ABOVE = re.compile(rf"^[ \t]*(?P<key>{_KEY}(?:[ ][\w/()\-]+){{0,6}})[ ]?[:*]?[ \t]*\n[ \t]*(?P<value>[^\n]{{2,120}}?)[ \t]*$", re.MULTILINE)
 _ANSWERED = re.compile(rf"(?<!\w)(?P<key>(?i:{_VOCABULARY}))\b[^\n?.]{{0,30}}[?.][ \t]*\n(?:[ \t]*\[?[\w .:\-]{{0,30}}?(?:[:>\]][ ]*))?(?:(?i:it['’]?s|it is|that['’]?s|yes|sure|ok|the|my \w+ is|is|,)[ ,]+){{0,3}}(?P<value>[^\n]{{2,90}}?)[.!]?[ \t]*$", re.MULTILINE)
 _SPOKEN = re.compile(rf"\b(?i:zip(?:[ -]?code)?|post(?:al)?[ -]?code)[ ]?(?:(?i:is|was|of|for \w+ is|now)[ ]|[:#][ ]?)?[ ]?(?P<value>{_CODE})")
-_QUICK = re.compile("(?i)" + "|".join("city town local suburb munic villag borough birth zip post pst eirc pinc plz code county state provin region street addr strt residen stra adres calle domic direc indir endere ulica anschr rue ville ciudad ort plaats comune citt cidade miast line cep wohn".split()))
+_QUICK = re.compile("(?i)" + "|".join("city town local suburb munic villag borough birth zip post pst eirc pinc plz code county state provin region street addr name owner assign review approv request ed.by signed caller patient tenant applic claimant holder supervis apellid cognome strt residen stra adres calle domic direc indir endere ulica anschr rue ville ciudad ort plaats comune citt cidade miast line cep wohn".split()))
 
 _Field = Tuple[int, int, str]
 
@@ -127,7 +152,7 @@ def _kept(text: str, fields: List[_Field]) -> Iterator[Match]:
         near = places[max(0, i - 6):i + 7]
         beside = any(g[2] != f[2] and abs(g[0] - f[0]) < 400 and (good[g] or _fits(g[2], _plain(text[g[0]:g[1]]), True)) for g in near)
         if good[f] or (beside and _fits(f[2], _plain(text[f[0]:f[1]]), True)):
-            yield Match(f[0], f[1], "LOCATION", 0.9, f"address_{f[2]}")
+            yield Match(f[0], f[1], "PERSON" if f[2] in ("person", "who") else "LOCATION", 0.9, f"field_{f[2]}")
 
 
 def _plain(value: str) -> str:
@@ -155,8 +180,43 @@ def _towns(text: str) -> Iterator[Match]:
             yield Match(*m.span("value"), "LOCATION", 0.85, "town")
 
 
+# --- People in chats, records and logs --------------------------------------------------------------
+
+_ONE = rf"[{_UP}][^\W\d_]*(?:['’\-][{_UP}]?[^\W\d_]+)*"
+_SURNAME = rf"(?:(?:[Vv]an(?: de[nr]?)?|[Vv]on|[Dd][ei]|[Dd]el|[Dd]ella|[Ll]a|[Ee]l|[Aa]l|[Bb]in|[Dd]os)[ ])?{_ONE}"
+_ROLE = r"(?:agent|customer|support|bot|user|system|operator|caller|client|advisor|assistant|rep|representative|admin|host|visitor|member|dispatcher|nurse|doctor)"
+_CLOCK = r"\[?\d{1,2}[:.]\d\d(?:[:.]\d\d)?(?:[ ]?[AaPp][Mm])?\]?"
+_CHAT = re.compile(rf"^[ \t]*(?:{_CLOCK}|(?i:{_ROLE})[ ]?\d?[ ]?[:>])", re.MULTILINE)
+_SPEAKER = re.compile(rf"^[ \t]*(?P<clock>{_CLOCK}[ \t\-]*)?<?(?P<value>{_SURNAME}(?:[ ]{_ONE})?)[ ]?[:>][ ]", re.MULTILINE)
+_DONE_BY = re.compile(rf"\b(?i:approved|reviewed|signed|changed|checked|updated|requested|entered|prepared|submitted|reported|edited|modified|handled|verified|authori[sz]ed|assigned|logged|cancell?ed|"
+                      rf"confirmed|closed|opened|moved|completed|recorded|noted|witnessed)(?:[ ][\w\-]+){{0,3}}?[ ](?i:by)[ ](?P<value>{_SURNAME}(?:[ ]{_ONE})?)(?![\w])(?![ ][{_UP}&])")
+_TITLED_CAPITALS = re.compile(rf"(?:(?<!\w)(?P<sure>MR|MRS|MS|MISS|DR(?= (?:VAN|DE|DI|VON) ))|(?<!\w)(?:DR|PROF|CAPTAIN|JUDGE|OFFICER|DETECTIVE))\.?[ ](?P<value>(?:(?:VAN|DE|DI|VON|DEN|DER)[ ])*[{_UP}]{{2,}}(?:['’\-][{_UP}]+)*)(?!\w)")
+_LOGIN = re.compile(r"(?:\b(?i:user(?:_?name|_?id)?|login|logname|uid|username)[\"']?[ ]?[=:][ ]?[\"']?|\b(?i:session (?:opened|closed|started|ended|expired) for(?: user)?|logged in as|log-?in (?:for|by|from user)|"
+                    r"(?:password|publickey|auth\w*) (?:accepted )?for(?: user)?|failed for(?: user)?)[ ])(?P<value>[a-z]{4,24})(?![\w.@/\-(])")
+_NO_LOGIN = re.compile(r"(?:root|admin\w*|system\w*|guest|nobody|daemon|service|support|backup|test\w*|default|anonymous|postgres|mysql|nginx|apache|redis|jenkins|docker|git|ubuntu|"
+                       r"none|null|true|false|unknown|public|user\w*|login|string|name|email|password|varchar|text)$")
+
+
+def _people(text: str) -> Iterator[Match]:
+    chat = len(_CHAT.findall(text))
+    if chat:
+        for m in _SPEAKER.finditer(text):
+            words = re.findall(r"[^\W\d_]{2,}", m["value"])
+            if (m["clock"] or chat) and words and not re.fullmatch(_ROLE, m["value"], re.IGNORECASE) and _is_person(words) and not _NO_VALUE.match(m["value"]):
+                yield Match(*m.span("value"), "PERSON", 0.85, "speaker")
+    for m in _DONE_BY.finditer(text):
+        if _is_person(re.findall(r"[^\W\d_]{2,}", m["value"])) and not _MONTH.match(m["value"]):
+            yield Match(*m.span("value"), "PERSON", 0.85, "done_by")
+    for m in _TITLED_CAPITALS.finditer(text):
+        if m["sure"] or not _everyday(m["value"]) or get_names_database().is_last_name(m["value"].capitalize()):
+            yield Match(*m.span("value"), "PERSON", 0.85, "titled")
+    for m in _LOGIN.finditer(text):
+        if not _NO_LOGIN.match(m["value"]) and not _everyday(m["value"]):
+            yield Match(*m.span("value"), "USERNAME", 0.9, "login")
+
+
 def find_place_parts(text: str) -> List[Match]:
-    found = list(_towns(text))
+    found = [*_towns(text), *_people(text)]
     if _QUICK.search(text):
         found += _kept(text, list(_fields(text)))
         found += [Match(*m.span("value"), "LOCATION", 0.9, "address_code") for m in _SPOKEN.finditer(text) if not re.fullmatch(r"(?:19|20)\d\d|0+|\d{1,3}", m["value"])]
