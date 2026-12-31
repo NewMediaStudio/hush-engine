@@ -14,6 +14,8 @@ from typing import Any, Dict, List, Optional
 
 from PIL import Image
 
+from hush_engine.vision_request import perform
+
 # Try Vision framework first (macOS native, zero-install)
 VISION_AVAILABLE = False
 try:
@@ -159,13 +161,8 @@ class VisionFaceDetector:
             img_width = int(ci_width)
             img_height = int(ci_height)
 
-        request = Vision.VNDetectFaceRectanglesRequest.alloc().init()
-        handler = Vision.VNImageRequestHandler.alloc().initWithCIImage_options_(ci_image, None)
-
-        success, error = handler.performRequests_error_([request], None)
-        if not success:
-            sys.stderr.write(f"[FaceDetector] Vision face detection failed: {error}\n")
-            raise RuntimeError("Faces could not be checked on this image")
+        request = perform(lambda: Vision.VNDetectFaceRectanglesRequest.alloc().init(), ci_image,
+                          "Faces could not be checked on this image")
 
         results = request.results()
         if not results:

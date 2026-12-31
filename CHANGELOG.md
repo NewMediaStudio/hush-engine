@@ -5,10 +5,21 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.14.0] - 2026-12-31
+
+### Added
+
+- `hush-mcp`, an MCP server for AI assistants (`pip install hush-engine[mcp]`). `redact_file` saves a redacted copy on the
+  Mac and returns its path; `detect_pii` lists categories, places and counts. Neither returns the private values, and
+  macOS blocks the server from the network.
 
 ### Fixed
 
+- **Images and PDFs:** when two different Pythons read text in pictures for the first time at the same moment, macOS could refuse
+  every picture until they were restarted. The engine now keeps Apple's prepared text model under a name of its own. The first
+  picture after this update can take about a minute, while macOS prepares the model again.
+- **Images and PDFs:** if macOS refuses to read a picture, the engine asks a second time. If it is refused again, the scan stops
+  with an error as before, and Apple's reason is in the log.
 - **Contact address:** the security, licensing and conduct pages and the package named addresses at a domain that is not ours. The right one is studio@wearenewmedia.com.
 - **Documents:** `docs/PII_REFERENCE.md` is rewritten from what the engine finds today, and a test checks each of its examples.
 

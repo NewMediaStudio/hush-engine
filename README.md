@@ -49,6 +49,7 @@ pip install hush-engine[address]          # libpostal bindings (requires brew in
 pip install hush-engine[names]            # names-dataset (GPL-3.0, opt-in)
 pip install hush-engine[letopis]          # Letopis name model, macOS (~160 MB, Apache-2.0)
 pip install hush-engine[privacy-filter]   # OpenAI Privacy Filter add-on backend (~3GB, Apache-2.0)
+pip install hush-engine[mcp]              # MCP server for AI assistants
 pip install hush-engine[full]             # medical + address + accurate + privacy-filter
 ```
 
@@ -257,6 +258,30 @@ def arbiter(text, span_text, start, end, hush_score, pf_score) -> float | None:
 Scores are `None` when that engine didn't produce a hit. Plug in a local LLM, an external rules engine, or any custom heuristic to resolve hard cases.
 
 License compatibility: Privacy Filter ships under Apache-2.0, which the AGPL-3.0 engine can link against. See the [LICENSE](LICENSE) for Hush and [COMMERCIAL-LICENSING.md](COMMERCIAL-LICENSING.md) for proprietary-deployment terms. The add-on does not change either.
+
+## MCP server for AI assistants
+
+Lets an assistant work with a document without seeing what is private in it. The redaction happens on your Mac.
+
+```bash
+pip install 'hush-engine[mcp]'
+claude mcp add hush -- hush-mcp
+```
+
+Other MCP clients, including the Claude Agent SDK and the OpenAI Agents SDK, can start `hush-mcp` as a stdio server.
+
+| Tool | What the assistant gets |
+|------|-------------------------|
+| `redact_file(path)` | The path of a redacted copy, saved next to the original, and what was removed: categories, places and counts |
+| `detect_pii(path)` | Categories, places and counts. Nothing is saved |
+
+Works with PDF, PNG, JPEG, HEIC, CSV, XLSX and UTF-8 text files (`.txt`, `.md`, `.log`).
+
+- The tools never return a private value, and error messages never quote the file.
+- Every category is checked at its standard threshold, whatever is switched off in Hushbee.
+- macOS blocks the server from the network. It does not start if that is impossible.
+- **It cannot stop an assistant from opening the original.** If the assistant can read your files itself, limit it to a folder with only redacted copies.
+- Detection can miss things. Check the copy before you rely on it. The file name is kept, so rename the file first if its name is private.
 
 ## Release privacy gates
 
