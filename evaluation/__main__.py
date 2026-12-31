@@ -8,12 +8,12 @@ import argparse
 import json
 import os
 import sys
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from hush_engine.detection_config import VERSION
 
-from .documents import STRESS, filters, fingerprint, golden, kaggle, kaggle_clean, stressed, synthetic
+from .documents import STRESS, filters, fingerprint, golden, held_back, kaggle, kaggle_clean, practice, stressed, synthetic
 from .runner import COMPONENTS, evaluate
 from .scoring import LOWER_IS_BETTER, METRICS, DocScore, by_type, paired_change, summarize
 
@@ -22,9 +22,30 @@ KAGGLE = ROOT / "tests/data/pii-detection-removal-from-educational-data/train.js
 GOLDEN = {"golden-synthetic": "synthetic_golden.json", "golden-kaggle": "kaggle_golden_1000.json"}
 
 
+SPLITS = ["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN]
+
+
+def load(args):
+    """The documents that --split or --docs, --limit, --per-template and --stress ask for."""
+    if args.docs:
+        docs = practice(args.docs)
+    elif args.split == "kaggle":
+        docs = kaggle(KAGGLE, args.limit)
+    elif args.split == "kaggle-clean":
+        docs = kaggle_clean(KAGGLE, min(args.limit, 100))
+    elif args.split == "filters":
+        docs = filters()
+    elif args.split in GOLDEN:
+        docs = golden(ROOT / "tests/data" / GOLDEN[args.split])
+    else:
+        docs = synthetic(args.split, args.per_template)
+    return [stressed(d, args.stress) for d in docs] if args.stress else docs
+
+
 def main():
     ap = argparse.ArgumentParser(prog="python -m evaluation", description=__doc__.splitlines()[0])
-    ap.add_argument("--split", choices=["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN], default="dev")
+    ap.add_argument("--split", choices=SPLITS, default="dev")
+    ap.add_argument("--docs", type=Path, help="your own practice documents instead of a split")
     ap.add_argument("--per-template", type=int, default=12)
     ap.add_argument("--limit", type=int, default=150, help="documents to sample from kaggle")
     ap.add_argument("--workers", type=int, default=min(6, max(1, (os.cpu_count() or 2) // 2)))
@@ -40,21 +61,13 @@ def main():
     if args.misses and args.split == "test":
         ap.error("test failures stay hidden so nobody tunes on them; use --split dev")
 
-    if args.split == "kaggle":
-        docs = kaggle(KAGGLE, args.limit)
-    elif args.split == "kaggle-clean":
-        docs = kaggle_clean(KAGGLE, min(args.limit, 100))
-    elif args.split == "filters":
-        docs = filters()
-    elif args.split in GOLDEN:
-        docs = golden(ROOT / "tests/data" / GOLDEN[args.split])
-    else:
-        docs = synthetic(args.split, args.per_template)
-    if args.stress:
-        docs = [stressed(d, args.stress) for d in docs]
+    docs = load(args)
     scores, speed = evaluate(docs, args.workers, args.verbose, args.without, args.models)
 
-    print(f"\n{args.split}, engine {VERSION}{''.join(f', no {c}' for c in args.without)}{f', {args.stress}' if args.stress else ''}: {len(docs)} documents, fingerprint {fingerprint(docs)}, "
+    # Neither printed nor saved, so nobody tunes on them
+    scores = [replace(s, missed=[]) if held_back(s.id) else s for s in scores]
+
+    print(f"\n{args.docs.stem if args.docs else args.split}, engine {VERSION}{''.join(f', no {c}' for c in args.without)}{f', {args.stress}' if args.stress else ''}: {len(docs)} documents, fingerprint {fingerprint(docs)}, "
           f"median {speed['median_ms']:.0f} ms, p95 {speed['p95_ms']:.0f} ms")
     for name, value in summarize(scores).items():
         print(f"  {name:28s} {value:.2f}" if name.startswith("false") else f"  {name:28s} {value:6.1%}")
