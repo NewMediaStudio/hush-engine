@@ -79,3 +79,12 @@ def test_last_names_alone(text, name):
 ])
 def test_not_a_last_name(text):
     assert found(text) == []
+
+
+@pytest.mark.parametrize("unit", ["Aaa-Bbb-", "Plot No. 1, Aaa Bbb, ", "Aaa-Bbb-Ccc 5 B 12 ", "AAA BBB ", "last name: ", "12-", "approved a b c by "])
+def test_long_runs_take_no_time(unit):
+    import time
+    text = unit * (20000 // len(unit))
+    start = time.process_time()
+    find_place_parts(text), find_place_columns(text), whole_addresses(text, text)
+    assert time.process_time() - start < 5

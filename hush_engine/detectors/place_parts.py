@@ -183,7 +183,7 @@ def _towns(text: str) -> Iterator[Match]:
 
 # --- People in chats, records and logs --------------------------------------------------------------
 
-_ONE = rf"[{_UP}][^\W\d_]*(?:['’\-][{_UP}]?[^\W\d_]+)*"
+_ONE = rf"[{_UP}][^\W\d_]*(?:['’\-][^\W\d_]+){{0,3}}"
 _SURNAME = rf"(?:(?:[Vv]an(?: de[nr]?)?|[Vv]on|[Dd][ei]|[Dd]el|[Dd]ella|[Ll]a|[Ee]l|[Aa]l|[Bb]in|[Dd]os)[ ])?{_ONE}"
 _ROLE = r"(?:agent|customer|support|bot|user|system|operator|caller|client|advisor|assistant|rep|representative|admin|host|visitor|member|dispatcher|nurse|doctor)"
 _CLOCK = r"\[?\d{1,2}[:.]\d\d(?:[:.]\d\d)?(?:[ ]?[AaPp][Mm])?\]?"

@@ -18,7 +18,8 @@ from .names_addresses import _MONTH, _REGIONS, _STATE_NAMES, _everyday_words
 from .structured import Match
 
 _UP = "A-ZÀ-ÖØ-ÞŁŚŻŹĆŃŐŰČŠŽĐİ"
-_CAP = rf"[{_UP}][^\W\d_]*(?:['’\-.][^\W\d_]+)*"
+_CAP = rf"[{_UP}][^\W\d_]*(?:['’\-.][^\W\d_]+){{0,6}}"
+_WORD = rf"[{_UP}][^\W\d_]*"
 _NUMBER = r"(?:\d{1,6}(?:[ ]?[A-Za-z](?![\w'’.]))?(?:[ ]?[-/–][ ]?\d{1,5}[A-Za-z]?){0,2}(?:[ ](?:½|1/2))?(?![\w.%°]|,\d))"
 _DIRECTION = r"(?:[NSEW]{1,2}\b\.?|North|South|East|West|Northeast|Northwest|Southeast|Southwest|NORTH|SOUTH|EAST|WEST)"
 # The usual ones, seldom anything else after a number and a name
@@ -49,7 +50,7 @@ _HOUSE = re.compile(rf"(?<![\w$€£#.,/\-:+]){_NUMBER}[ ](?={_DIRECTION}\b|{_NA
 
 # Street word first or last in one word, number after: "Lindenstraße 12", "Calle Mayor 5", "ul. Polna 3/7"
 _AFTER = re.compile(
-    rf"(?<![\w\-])(?:{_CAP}(?:-{_CAP}){{0,3}}-(?:Allee|Straße|Strasse|Str\.|Weg|Platz|Ring|Ufer|Damm|Gasse)|(?:{_CAP}[ \-])?[{_UP}][^\W\d_]*(?i:straße|strasse|str\.|weg|platz|allee|gasse|ufer|damm|straat|laan|plein|gracht|kade|dijk|singel|gatan|vägen|"
+    rf"(?<![\w\-])(?:{_WORD}(?:-{_WORD}){{0,3}}-(?:Allee|Straße|Strasse|Str\.|Weg|Platz|Ring|Ufer|Damm|Gasse)|(?:{_CAP}[ \-])?[{_UP}][^\W\d_]*(?i:straße|strasse|str\.|weg|platz|allee|gasse|ufer|damm|straat|laan|plein|gracht|kade|dijk|singel|gatan|vägen|"
     rf"gränd|vej|gade|veien|vegen|gata|katu|utca)"
     rf"|(?i:calle|c/|avenida|avda\.?|av\.|paseo|plaza|carrera|cra\.?|camino|carretera|via|viale|piazza|piazzale|corso|largo|vicolo|strada|rua|travessa|praça|alameda|"
     rf"estrada|ul\.|ulica|aleja|al\.|os\.|pl\.|jalan|jl\.|lorong|str\.|aleea|bulevardul|bd\.)[ ]?(?:(?:de|del|della|dei|da|do|das|dos|la|las|los|el|il|san|santa)[ ]){{0,2}}"
@@ -75,7 +76,7 @@ _HOUSE_NAME = re.compile(rf"(?<![\w\-])(?:(?:The|THE)[ ])?{_CAP}(?:[ ]{_CAP}){{0
 _PLOT = re.compile(rf"(?<![\w\-])(?:(?i:Plot|House|Lot|Blk|Block|Door|Shop|Villa|Flat|Apartment|Apt|Unit|H\.?[ ]?No|D\.?[ ]?No)\.?[ ]?(?i:No\b\.?)?|(?:No|NO|Nº|N°)\.?)[ ]?\d{{1,5}}[ ]?[A-Z]?(?:[/\-]\d{{1,5}}[A-Z]?)?"
                    rf"(?:,[ ]*(?:(?i:Road|Street|Lane|Block|Sector|Phase|Cross)[ ]\d{{1,3}}[A-Z]?|{_CAP}(?:[ ]{_CAP}){{0,3}})(?=[ ]*,))")
 # "Calwick 5 B 12, 00456 Calton": no street word, but the postcode and the town stand right behind
-_BEFORE_CODE = re.compile(rf"(?<![\w\-]){_CAP}(?:[ \-]{_CAP}){{0,2}}[ ]\d{{1,3}}(?:[ ]?[a-zA-Z](?:[ ]\d{{1,3}})?)?(?=[ ]*(?:,[ ]*\n?|\n)[ ]*(?:\d{{5}}|\d{{3}}[ ]\d{{2}}|\d{{2}}-\d{{3}})[ ]{_CAP})")
+_BEFORE_CODE = re.compile(rf"(?<![\w\-]){_CAP}(?:[ ]{_CAP}){{0,2}}[ ]\d{{1,3}}(?:[ ]?[a-zA-Z](?:[ ]\d{{1,3}})?)?(?=[ ]*(?:,[ ]*\n?|\n)[ ]*(?:\d{{5}}|\d{{3}}[ ]\d{{2}}|\d{{2}}-\d{{3}})[ ]{_CAP})")
 _HOUSE_NUMBER = re.compile(rf"{_NUMBER}[ ]")
 
 # What can follow a street

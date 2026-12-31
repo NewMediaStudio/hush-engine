@@ -12,8 +12,10 @@ false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%
 
 ### Added
 
-- **Whole addresses:** hidden from the house number to the postcode or country. New: rare street words, flat numbers on either side, houses with a name instead of a number, numbered highways, spelled-out house numbers, PO boxes, military addresses, and the usual forms of about twenty countries. Also in capitals, without capitals, and broken over lines anywhere.
+- **Whole addresses:** hidden from the house number to the postcode or country. New: rare street words, flat numbers on either side, houses with a name instead of a number, numbered highways, spelled-out house numbers, PO boxes, military addresses, plot, block and stair numbers, and the usual forms of about thirty countries. Also in capitals, without capitals, and broken over lines anywhere.
 - **Addresses in parts:** a street, town, region or postcode that stands alone in a form, JSON, XML, HTML, YAML, a log, a table column, SQL, vCard, X12 or HL7 is hidden because of its label. A town is found after words such as "born in" and "lives in".
+- **Names standing alone:** a first or last name in JSON, XML, a form, a table column or SQL, after "assigned to" or "changed by", as the speaker in a chat, after a title in capitals, and logins such as `user=dstone`.
+- **Passwords and customer numbers:** labels such as "pass", "pw", "Passwort" and "Kundennummer", logins in `curl` and `sshpass` commands, numbers in paths such as `/customers/4471-20/orders`, and every number in "customers X and Y".
 - Names are found by their place in the text ("Prepared by", a signature, a list of people), also if no list knows them.
 - **Labelled numbers and codes:** customer, employee, member, licence, certificate, device, reference and national numbers, licence plates, cards, API keys and passwords are hidden because of the label beside them, in sentences, forms, JSON, XML, logs, code, SQL and the columns of a table. Labels count in any spelling: "Customer ID", `customer_id`, `customerId`.
 - Licence plates in a sentence about a vehicle (US, Canadian, UK, EU, Indian and Australian formats), and passwords made of several words.

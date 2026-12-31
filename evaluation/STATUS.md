@@ -165,6 +165,20 @@ Fully hidden on `places-check`, whose templates, streets and towns are other one
 - A labelled value keeps label words inside it: "customer ID: ACCT#20417" is hidden whole.
 - Processor time per essay: 0.25 s, from 0.34 to 0.37 s in 1.13.1.
 
+### Names alone, passwords, customer numbers and more countries
+Fully hidden on the check halves (`test` was not run again after this step; its 2.1% is from the step before):
+
+| | 1.13.1 | Before this step | Now |
+|---|---|---|---|
+| Last names alone (`surnames-check`) | 74% | 77% | 95% |
+| Passwords (`ids-3-check`) | 35% | 68% | 92% |
+| Customer numbers (`ids-3-check`) | 34% | 81% | 92% |
+| Addresses of many countries (`world-check`) | 25% | 74% | 89% |
+
+- 1.13.1 covered some last names only by accident: its place pattern ignored capitals, so "by Berg, old" was a place. Trimming those matches uncovered the names. Now the words around them say that they are names.
+- A chain of joined capitals ("Aaa-Bbb-...") made the new address pattern take minutes. It is bounded, and `tests/test_place_parts.py` checks long runs.
+- Not solved: a name that is also a word where nothing else marks it ("Stone noted damage").
+
 Left: names no list knows (13% of `rare-names-check` documents leak), a town after a sentence that does not speak of living or travelling ("your order leaves ..."),
 a postcode in a sentence without its label, and towns and streets without a house number typed in small letters.
 
