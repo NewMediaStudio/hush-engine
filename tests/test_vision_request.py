@@ -92,7 +92,8 @@ def test_a_python_takes_its_own_name_before_vision():
     """Pythons that share a name spoil each other's copy of Apple's text model."""
     code = ("from PIL import Image; from hush_engine.detectors.face_detector import FaceDetector as F; "
             "F().detect_faces(Image.new('RGB', (50, 50))); "
-            "from Foundation import NSProcessInfo as N; print(N.processInfo().processName())")
+            "from Foundation import NSBundle as B, NSProcessInfo as N; "
+            "print(B.mainBundle().bundleIdentifier() or N.processInfo().processName())")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
     name = done.stdout.strip().splitlines()[-1]
-    assert name.startswith("hush-engine-") or not name.lower().startswith("python"), done.stderr[-500:]
+    assert name.startswith("hush-engine-") or "python" not in name.lower(), done.stderr[-500:]
