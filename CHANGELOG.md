@@ -24,6 +24,7 @@ from 81.5%. Real essays in lower case: 11%, from 95%.
 - **Hyphenated codes** are hidden to their last segment. Before, "CUST-48213-AB" could keep "CUST" or "AB".
 - **Contact address:** the security, licensing and conduct pages and the package named addresses at a domain that is not ours. The right one is studio@wearenewmedia.com.
 - **Documents:** `docs/PII_REFERENCE.md` is rewritten from what the engine finds today, and a test checks each of its examples.
+- **Letopis (optional):** it works with tokenizers 1.0, released on 15 December 2026, which new installs on Python 3.11 and later get. Before, the model did not load and scans ran without it. Version 1.0 no longer says where in the text a token is, so the engine works that out itself, with the same results as before.
 
 ## [1.13.1] - 2026-12-30
 
