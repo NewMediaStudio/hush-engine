@@ -7,7 +7,7 @@ Supports locale-aware detection for international documents.
 import re
 import threading
 from dataclasses import dataclass, replace
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Sequence, Set
 
 import pandas as pd
 from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
@@ -17,7 +17,7 @@ from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
 from .lower_case import lower_case_names, lower_case_places
 from .name_evidence import complete_names, implausible, known_names, lower_case_words, numbers_and_usernames
-from .names_addresses import find_names_and_addresses, tidy_person_spans
+from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm
 from .structured import find_structured
 
 # Phone number validation using Google's libphonenumber
@@ -6507,7 +6507,7 @@ class PIIDetector:
 
         return False
 
-    def _filter_false_positives(self, entities: List[PIIEntity], text: str) -> List[PIIEntity]:
+    def _filter_false_positives(self, entities: List[PIIEntity], text: str, around: Sequence[PIIEntity] = ()) -> List[PIIEntity]:
         """
         Filter out common false positive patterns.
 
@@ -6526,9 +6526,9 @@ class PIIDetector:
         filtered = []
 
         # Pre-compute ADDRESS, COMPANY, and LOCATION spans for cross-entity PERSON filtering
-        address_spans = [(e.start, e.end) for e in entities if e.entity_type == "ADDRESS"]
-        company_spans = [(e.start, e.end) for e in entities if e.entity_type == "COMPANY"]
-        location_spans = [(e.start, e.end, e.confidence) for e in entities if e.entity_type == "LOCATION"]
+        address_spans = [(e.start, e.end) for e in around if e.entity_type == "ADDRESS"]
+        company_spans = [(e.start, e.end) for e in around if e.entity_type == "COMPANY"]
+        location_spans = [(e.start, e.end, e.confidence) for e in around if e.entity_type == "LOCATION"]
 
         for entity in entities:
             entity_text = entity.text.strip()
@@ -9139,6 +9139,10 @@ class PIIDetector:
         # Pass 3.5: Cut name detections down to the name before judging them
         tidied = []
         for e in entities:
+            if e.entity_type in ("COMPANY", "LOCATION") and (e.recognition_metadata or {}).get("recognizer_name") != "LabeledPIIDetector":
+                if span := tidy_place_or_firm(text, e.start, e.end, e.entity_type):
+                    tidied.append(replace(e, text=text[slice(*span)], start=span[0], end=span[1]))
+                continue
             if e.entity_type != "PERSON":
                 tidied.append(e)
                 continue
@@ -9147,7 +9151,9 @@ class PIIDetector:
         entities = tidied
 
         # Pass 4: Filter out common false positives
-        entities = self._filter_false_positives(entities, text)
+        # A name inside a company or address is dropped, but only if that company or address is itself believed
+        others = self._filter_false_positives([e for e in entities if e.entity_type != "PERSON"], text)
+        entities = others + self._filter_false_positives([e for e in entities if e.entity_type == "PERSON"], text, around=others)
 
         # "checked row", "their way": a street needs a number or a capital letter
         entities = [e for e in entities if e.entity_type != "LOCATION" or not e.text.isascii()
