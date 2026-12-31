@@ -15,9 +15,9 @@ from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
-from .lower_case import lower_case_names, lower_case_places
-from .name_evidence import complete_names, implausible, known_names, lower_case_words, numbers_and_usernames
 from .addresses import whole_addresses
+from .lower_case import lower_case_names, lower_case_places
+from .name_evidence import complete_names, implausible, known_names, lower_case_words, names_by_position, numbers_and_usernames
 from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
 from .structured import find_structured
 
@@ -9273,7 +9273,7 @@ class PIIDetector:
     def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
         exact = find_structured(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + list(numbers_and_usernames(text))
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
-        known = list(known_names(text, people))
+        known = [*known_names(text, people), *names_by_position(text)]
         return exact + known + list(complete_names(text, people + known)) + [
             *lower_case_names(text), *lower_case_places(text)]
 

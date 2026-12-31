@@ -63,7 +63,8 @@ _MILITARY = re.compile(r"(?<!\w)(?:(?:PSC|Unit|CMR|UNIT)[ ]\d{1,5}(?:,?[ ]Box[ ]
 _UNIT_BEFORE = re.compile(rf"(?:(?<!\w){_UNIT}[ ]*(?:,[ ]*\n?|\n|[ ]))+$", re.IGNORECASE)
 
 # What can follow a street
-_PLACE = rf"{_CAP}\.?(?:[ \-](?:{_CAP}\.?|of|on|upon|de|del|della|la|le|les|sur|the|under|am|an|der|den|en|i|do|da|in|by|next)(?!\w)){{0,5}}(?<=[^\W\d_.])"
+_PLACE = (rf"{_CAP}\.?(?:[ \-](?:(?:of|on|upon|de|del|della|la|le|les|sur|the|under|am|an|der|den|en|i|do|da|in|by|next)[ \-]){{0,2}}{_CAP}\.?){{0,5}}"
+          r"(?<=[^\W\d_.])")
 _CODE = (r"(?:\d{5}-\d{3,4}|\d{4}-\d{3}|\d{2}-\d{3}|\d{3}-\d{4}|\d{5,6}|\d{3}[ ]\d{2,3}|\d{4}[ ]?[A-Z]{2}|[A-Z]{1,2}-\d{4,5}|[A-Z]{1,2}\d[A-Z\d]?[ ]?\d[A-Z]{2}|"
          r"[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d|\d{4})(?![\w%]|[.,/]\d)")
 _COUNTRY = (r"(?:USA|U\.S\.A\.|U\.S\.|US|UK|U\.K\.|United States(?: of America)?|United Kingdom|Great Britain|England|Scotland|Wales|Northern Ireland|Ireland|Canada|Australia|"
