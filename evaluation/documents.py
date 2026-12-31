@@ -282,6 +282,34 @@ def golden(path: Path, limit: int = 0) -> List[Document]:
     return docs
 
 
+def held_back(doc_id: str) -> bool:
+    """Documents that only count in totals, so that nobody tunes on them."""
+    return doc_id.startswith(("test-", "check-"))
+
+
+def practice(path: Path) -> List[Document]:
+    """Your own documents, one JSON object per line:
+
+    {"text": "Call [[PHONE:555 0100]]", "template": "call-1", "half": "tune"}
+
+    Private values are marked in the text. Give copies of one template the same
+    `template`, and put whole templates in either half: "tune" or "check".
+    """
+    docs, halves = [], {}
+    for n, line in enumerate(filter(str.strip, Path(path).read_text().splitlines())):
+        row, text, spans, at = json.loads(line), "", [], 0
+        for m in re.finditer(r"\[\[([A-Z_]+):(.*?)\]\]", row["text"], re.S):
+            text += row["text"][at:m.start()]
+            spans.append((len(text), len(text) + len(m[2]), m[1]))
+            text += m[2]
+            at = m.end()
+        half, name = row["half"], str(row.get("template", n))
+        if half not in ("tune", "check") or halves.setdefault(name, half) != half:
+            raise ValueError(f"document {n + 1}: half must be tune or check, the same for the whole template")
+        docs.append(Document(f"{half}-{n}", text + row["text"][at:], spans, f"{half}-{name}", [half]))
+    return docs
+
+
 def fingerprint(docs: List[Document]) -> str:
     blob = json.dumps([(d.id, d.text, d.spans) for d in docs])
     return hashlib.sha256(blob.encode()).hexdigest()[:16]

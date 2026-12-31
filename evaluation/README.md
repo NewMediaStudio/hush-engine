@@ -25,6 +25,32 @@ The run uses a clean HOME, so your own Hush settings neither affect it nor chang
 `tests/benchmark_accuracy.py` reports higher numbers because it pools values
 across documents and accepts partial matches. Do not compare the two.
 
+## Why did it miss? A summary instead of raw results
+
+```bash
+python -m evaluation.insights --split dev           # causes of misses and false alarms, about 40 lines
+python -m evaluation.insights --docs practice.jsonl --goals goals.json
+python -m evaluation.insights --saved before.json   # counts only: a saved run has no trace
+python -m evaluation.insights --history             # trends and regressions in tests/benchmark_history
+```
+
+It follows every value through the engine and names the step that lost it: no detector proposed it, the span was too
+short, a filter removed it (with the line in `pii_detector.py`), or its confidence was below the limit. Causes are
+ranked by how many documents stop leaking when that one cause is fixed. Values appear only as shapes, such as
+`Aaaa 99`. Documents from `test` and check halves count in the totals only.
+
+Your own practice documents work here and in `python -m evaluation --docs`. One JSON object per line, with private
+values marked, and whole templates in either half:
+
+```json
+{"text": "Call [[PHONE:555 0100]] today", "template": "call-1", "half": "tune"}
+{"text": "Reach me on [[PHONE:555 0199]]", "template": "call-2", "half": "check"}
+```
+
+A goals file maps types or metrics to targets, such as `{"ADDRESS": 0.85, "false_alarms_per_document": 0.7}`.
+
+`--history` compares runs only when the set, its size and the number of values per type are the same.
+
 ## Release gate and changed writing
 
 ```bash
