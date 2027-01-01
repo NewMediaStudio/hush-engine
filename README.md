@@ -301,20 +301,20 @@ before the engine ran, and ran it once. Qwen and GPT came later.
 
 | 1,633 documents | Hush Engine 1.15.0 | Gemma 4 12B | Qwen 3.5 9B | GPT-6.2 Sol |
 |---|---|---|---|---|
-| Documents still showing something | 3.1% (2.3 to 3.9) | 6.0% (4.9 to 7.3) | 15.1% (13.5 to 16.6) | 1.5% (0.9 to 2.2) |
-| Private values fully covered | 99.1% (98.8 to 99.4) | 98.2% (97.6 to 98.6) | 94.5% (93.3 to 95.4) | 99.6% (99.4 to 99.8) |
-| Ordinary text covered by mistake | 1.55% (1.4 to 1.8) | 1.60% (1.4 to 1.9) | 1.15% (1.0 to 1.3) | 2.20% (1.9 to 2.5) |
-| False alarms per document | 0.76 | 0.87 | 0.52 | 1.14 |
-| Exact-span precision | 0.844 | 0.821 | 0.859 | 0.788 |
-| Exact-span recall | 0.958 | 0.970 | 0.916 | 0.984 |
-| **Exact-span F1** | 0.898 (0.888 to 0.909) | 0.890 (0.877 to 0.903) | 0.887 (0.875 to 0.900) | 0.875 (0.861 to 0.889) |
-| Exact-span F1, pieces not joined | 0.798 | 0.793 | 0.784 | 0.777 |
-| Character F1 | 0.949 | 0.940 | 0.930 | 0.932 |
-| Median time per document | 0.03 s | 1.9 s | 0.9 s | 1.2 s |
-| Cost per 1,000 documents | none | none | none | $2.24 |
+| Documents still showing something | 3.1% (2.3 to 3.9) | 6.0% (4.9 to 7.3) | 15.1% (13.5 to 16.6) | **1.5%** (0.9 to 2.2) |
+| Private values fully covered | 99.1% (98.8 to 99.4) | 98.2% (97.6 to 98.6) | 94.5% (93.3 to 95.4) | **99.6%** (99.4 to 99.8) |
+| Ordinary text covered by mistake | 1.55% (1.4 to 1.8) | 1.60% (1.4 to 1.9) | **1.15%** (1.0 to 1.3) | 2.20% (1.9 to 2.5) |
+| False alarms per document | 0.76 | 0.87 | **0.52** | 1.14 |
+| Exact-span precision | 0.844 | 0.821 | **0.859** | 0.788 |
+| Exact-span recall | 0.958 | 0.970 | 0.916 | **0.984** |
+| Exact-span F1 | **0.898** (0.888 to 0.909) | 0.890 (0.877 to 0.903) | 0.887 (0.875 to 0.900) | 0.875 (0.861 to 0.889) |
+| Exact-span F1, pieces not joined | **0.798** | 0.793 | 0.784 | 0.777 |
+| Character F1 | **0.949** | 0.940 | 0.930 | 0.932 |
+| Median time per document | **0.03 s** | 1.9 s | 0.9 s | 1.2 s |
+| Cost per 1,000 documents | **none** | **none** | **none** | $2.24 |
 | Where it reads the text | on the Mac | on the Mac | on the Mac | OpenAI's servers |
 
-In brackets: 95% intervals. What to know about it:
+Bold is the best in each row. In brackets: 95% intervals. What to know about it:
 
 - GPT misses the least, and covers more ordinary text than the others.
 - The engine's exact-span F1 is higher than GPT's by 0.022 (0.013 to 0.032). Its lead over Gemma and Qwen there can be chance. Exact spans punish
