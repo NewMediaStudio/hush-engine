@@ -13,6 +13,24 @@ Aim: leave less showing than GPT-6.2 Sol, which runs online. New: `detectors/kno
 The gap to GPT on the 1,633 is 0.5 points, between -0.3 and 1.2, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
 Tried without gain: still lower limits, and training the word model for four rounds on all documents. More than half of what is left on the Nemotron practice documents is labelled wrongly.
 
+### The second reader (`detectors/second_reader.py`)
+The same documents before and after, each row with the real engine. None of them was used to train it. Its limits were chosen on 8,000 other Nemotron documents and on the 2,500 by Gretel; the last three rows were not used for that.
+
+| | Still showing something | Fixed / newly showing | Ordinary text covered | False alarms per document without money |
+|---|---|---|---|---|
+| 2,500 practice documents by Gretel | 0.72% to 0.60% | 3 / 0 | 4.85% to 5.05% | 0.49 to 0.50 |
+| 4,000 Nemotron-PII, practice | 1.77% to 1.57% | 8 / 0 | 1.02% to 0.99% | 0.36 to 0.35 |
+| 1,485 Nemotron-PII, held back | 2.15% to 1.82% | 5 / 0 | 0.89% to 0.87% | 0.36 to 0.37 |
+| 1,586 Nemotron-PII, held back, texts never read | 2.33% to 2.02% | 5 / 0 | 1.01% to 0.98% | 0.35 to 0.34 |
+
+Together 21 fixed and none newly showing (p < 0.001). 150 essays: 4.3 to 4.5 false alarms. No difference on the 1,633 documents is known: they were left alone.
+Far fewer false alarms are possible only for more showing: taking back more brings them down by about 15% at the showing of before, and not to half.
+
+Tried and dropped:
+- Taking back user names and codes: fine on Nemotron-PII, but on Gretel's documents it showed 17 user names for 10 false alarms.
+- Taking back people at a lower limit: it uncovered 146 of 1,600 invented people called Glen, Price or Will Black, which the document scores did not show.
+- Dates and times: what it added were opening hours and years.
+
 ## 1.15.0: the last test (1 January 2027)
 1,633 outside documents that nobody had used, one run, with rules fixed before it: 833 by Gretel and 800 held back from Nemotron-PII. The engine at dd6937f leaves 3.1% of them showing something,
 Gemma 4 12B with the same list of what to hide 6.0%. The difference is 2.9 points, between 1.7 and 4.3. Details are in the [README](../README.md#beside-a-language-model).
