@@ -12,6 +12,8 @@ knowledge. No data set went into them.
 import re
 from typing import Iterable, Iterator, List, Set, Tuple
 
+from hush_engine.data.names_database import get_names_database
+
 from .addresses import _UP
 from .called_by_name import called_by_name
 from .own_language import (
@@ -399,7 +401,7 @@ def other_scripts(text: str, people: Iterable[Tuple[int, int]] = ()) -> List[Mat
         return []
     mixed = 2 * len(re.findall(r"[A-Za-z]", text)) >= len(re.findall(f"[{_OTHER}]", text))
     names: Set[Tuple[int, int]] = {(a, b) for a, b in _names(text, mixed) if b > a and not not_a_person(text[a:b])} | names_in(text, _JA_LAST)
-    names |= set(called_by_name(text, f"[{_KO_FIRST}][{_KO_SECOND}]", _KO_NOT | _KO_WORDS, _ZH_GIVEN | _ZH_SURE, _ZH_NOT | _ZH_WORDS))
+    names |= set(called_by_name(text, f"[{_KO_FIRST}][{_KO_SECOND}]", _KO_NOT | _KO_WORDS, _ZH_GIVEN | _ZH_SURE, _ZH_NOT | _ZH_WORDS, _AR_GIVEN, get_names_database().is_first_name))
     known = sorted({*people, *names})
     # "Wang Yalin (王雅琳)": either one vouches for the other
     for pattern in (_LATIN_FIRST, _LATIN_LAST):

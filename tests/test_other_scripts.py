@@ -148,3 +148,28 @@ def test_first_name_where_only_a_person_fits(detector, text, name):
 ])
 def test_greetings_to_nobody_by_name_stay(detector, text):
     assert hidden(detector, text) == text
+
+
+@pytest.mark.parametrize("text, values", [
+    ("住在新竹市東區光復路二段101巷5弄12號3樓之1，電話是", ["新竹市東區光復路二段101巷5弄12號3樓之1"]),
+    ("分機 2207，市話 (04) 2233-9087", ["2207", "2233-9087"]),
+    ("IG帳號 moon.walker_22 昨天發文", ["moon.walker_22"]),
+    ("那個Monica的直播很好笑，我跟Brandon都笑翻了。", ["Monica", "Brandon"]),
+    ("與會者：曾國禎、范雅淇、詹博宇", ["曾國禎", "范雅淇", "詹博宇"]),
+    ("3. 羅振宏（男，55歲）", ["羅振宏"]),
+    ("淑惠阿姨住在二樓，文雄叔叔住三樓。", ["淑惠", "文雄"]),
+    ("민지야, 내일 봐. 친구 하윤, 그리고 동생 서준은", ["민지", "하윤", "서준"]),
+    ("회사: 경기도 수원시 영통구 삼성로 129번길 8", ["경기도 수원시 영통구 삼성로 129번길 8"]),
+    ("العنوان: 14 نهج الياسمين، صفاقس", ["14 نهج الياسمين", "صفاقس"]),
+    ("ابن عمي حازم يعمل هناك.", ["حازم"]),
+    ("हमारे पड़ोसी गजेंद्र कल आए थे।", ["गजेंद्र"]),
+])
+def test_everyday_ways_to_name_people_and_places(detector, text, values):
+    shown = hidden(detector, text)
+    assert [v for v in values if v in shown] == []
+
+
+def test_programs_and_products_are_no_names(detector):
+    text = "用Excel打開，再用Python處理，Windows版。"
+    assert hidden(detector, text) == text
+    assert "طابعة ليزر" in hidden(detector, "الاسم: طابعة ليزر X200 ملونة")

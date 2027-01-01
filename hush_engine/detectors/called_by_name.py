@@ -56,17 +56,39 @@ _JA_NOT = re.compile(r"(?:お|ご|皆|みな|みんな|神|奥|娘|息子|赤|�
 _JAPANESE = re.compile(rf"(?:(?<![{_H}])[{_H}]{{1,4}}|(?<![{_H}\u3041-\u309f])[\u3041-\u3096]{{2,4}}|(?<![\u30a1-\u30fc])[\u30a1-\u30fc]{{2,7}})(?=(?:さん|ちゃん|くん)(?!じゅう|ざん))")
 
 # Characters that first names are made of, beyond those that vouch for a name in running text
-_ZH_MORE = set("建国國华華桂英玉兰蘭凤鳳平红紅秀珍春梅小明志刚剛强強军軍勇文辉輝成龙龍海燕雪梅冬夏秋阳陽晨宇浩轩軒涵梓欣怡佳雅静靜婷婷丽麗敏洁潔莉莉倩倩丹丹帅帥帆磊鑫淼森林峰波涛濤鹏鵬飞飛博超杰傑俊豪健康宁寧安琪思雨若曦子墨一诺諾可馨诗詩语語嫣然美玲淑芬惠如慧颖穎芳芳霞云雲莹瑩晶瑞祥福贵貴金银銀宝寶荣榮富德仁义義礼禮智信永昌盛兴興旺")
+_ZH_MORE = set("嵐岚慈慕政敦景朗朋杉楓枫楚泰湘源溪滢漢汉炎炫烈熙爵玄盈禾秉程穆竣竹筠紀纪紫絲維维緯纬翠聖圣苓葉蒂藝艺裕豐丰迪逸鎮闊阔陶隆震霆頌颂麒淑惠佩芸雄豪家志明達达建国國华華桂英玉兰蘭凤鳳平红紅秀珍春梅小明志刚剛强強军軍勇文辉輝成龙龍海燕雪梅冬夏秋阳陽晨宇浩轩軒涵梓欣怡佳雅静靜婷婷丽麗敏洁潔莉莉倩倩丹丹帅帥帆磊鑫淼森林峰波涛濤鹏鵬飞飛博超杰傑俊豪健康宁寧安琪思雨若曦子墨一诺諾可馨诗詩语語嫣然美玲淑芬惠如慧颖穎芳芳霞云雲莹瑩晶瑞祥福贵貴金银銀宝寶荣榮富德仁义義礼禮智信永昌盛兴興旺")
 _ZH_ORDINARY = set("大家 朋友 老师 老師 同学 同學 各位 请问 請問 先生 女士 小姐 客服 我们 你们 他们 平安 健康 国家 國家 文明 海龙 红色 金银 春雨 小雨 明志 语文 語文 美国 英国 英语 英語 华语 中国 雨雪 安静 安靜 成龙 永福 福利 智能 礼金 林海 信义 银行 銀行 明天 今天 安康 富贵 小明 国安 荣幸 云海 晚安 宝宝 寶寶 思想 语言 語言 海军 海軍 国军 國軍 美女 帅哥 帥哥 可信 安宁 平静 平靜 森林 建文 文建 冬雪 春秋 夏日 海波 波涛 智慧 仁义 富强 强健 小林 小龙 子文".split()) - {"小明", "成龙", "小龙", "小林", "建文", "文建", "春雨", "冬雪", "小雨", "思雨", "永福", "林海", "海波", "智慧"}
 
+_ZH_KIN = (r"(?:阿姨|叔叔|伯伯|伯母|舅舅|舅妈|舅媽|姑姑|婶婶|嬸嬸|奶奶|爷爷|爺爺|外婆|外公|妈妈|媽媽|爸爸|哥哥|姐姐|姊姊|弟弟|妹妹|学长|學長|学姐|學姐|学弟|學弟|学妹|學妹|同学|同學|老师|老師|医师|醫師|"
+           r"的(?:妈妈|媽媽|爸爸|家长|家長|老公|老婆|先生|太太|儿子|兒子|女儿|女兒|哥哥|姐姐|弟弟|妹妹|手机|手機|电话|電話|生日|地址))")
 _CHINESE = [re.compile(p) for p in (
+    rf"(?<![{_H}])(?P<n>[{_H}]{{2}})(?={_ZH_KIN})", rf"(?<![{_H}])(?P<n>[{_H}]{{2}})(?=你好|您好)",
+    rf"(?:^|\n)[ ]?(?:致|给|給|亲爱的|親愛的)[ ]?(?P<n>[{_H}]{{2}})(?=[ ]?[:，,！!])", rf"(?i:hi|hello|dear)[ ](?P<n>[{_H}]{{2}})(?=[ ]?[,，!！:\n])",
+    rf"(?:敬上|敬啟|敬启|祝好|上)[，, ]?\n[ ]?(?P<n>[{_H}]{{2}})[ ]?(?=\n|$)", rf"(?:中文名字|名字|本名|小名|全名)(?:是|叫|为|為|:)[ ]?(?P<n>[{_H}]{{2}})(?![{_H}])", rf"[联聯][系絡络]人[ ]?:?[ ]?(?P<n>[{_H}]{{2}})(?![{_H}])",
     rf"(?:你好|您好|谢谢|謝謝|多谢|多謝|嗨|哈喽|哈囉|早安|晚安|亲爱的|親愛的|对不起|對不起|恭喜|拜拜|再见|再見)[，, ]?(?P<n>[{_H}]{{2}})(?=[，,。!！~？?\n]|[ ]?$)",
     rf"(?:和|跟|找|问|問|陪|约|約|给|給|帮|幫|昨天|今天|刚才|剛才|听|聽)(?P<n>[{_H}]{{2}})(?=一起|说|說|讲|講|打电话|打電話|聊|见面|見面|借|发(?:消息|微信)|發訊息|告诉|告訴)",
     rf"(?<![^。，,！!？?\n ])(?P<n>[{_H}]{{2}})(?=昨天|今天|明天|刚才|剛才|已经|已經|说他|說他|说她|說她|告诉我|告訴我|问我|問我)")]
 
 
-def called_by_name(text: str, korean_first: str, korean_not, chinese_given, chinese_not) -> Iterator[Span]:
+_KIN_KO = r"(?:엄마|아빠|어머니|아버지|할머니|할아버지|이모|삼촌|언니|오빠|형|누나|선배|학생|어머님|아버님)"
+_KIN_AR = (r"(?:ابن عمي|ابنة عمي|ابن خالي|بنت خالتي|خالي|عمي|صديقي|صديقتي|زميلي|زميلتي|جاري|جارتي|أخي|أختي|زوجي|زوجتي|ابني|ابنتي|والدي|والدتي|الطالبة?|الموظفة?|المريضة?|المعلمة?|الممرضة?|السائق|العميلة?|الطفلة?|السكرتيرة|المحاسبة?)")
+
+
+def _latin(text: str, is_first_name) -> Iterator[Span]:
+    """"Kevin昨天", "跟Monica說": an English first name that touches Chinese, Japanese or Korean writing."""
+    east = f"[{_H}{_K}{_G}]"
+    for m in re.finditer(r"(?<![A-Za-z0-9_@./\-])[A-Z][a-z]{2,11}(?:[ ][A-Z][a-z]{1,11})?(?![A-Za-z0-9_@./\-])", text):
+        if (re.match(east, text[m.end():m.end() + 1]) or re.search(east + "$", text[:m.start()][-1:])) and is_first_name(m.group().split(" ")[0]):
+            yield m.span()
+
+
+def called_by_name(text: str, korean_first: str, korean_not, chinese_given, chinese_not, arabic_given, is_first_name) -> Iterator[Span]:
+    if re.search(f"[{_H}{_K}{_G}]", text):
+        yield from _latin(text, is_first_name)
     if re.search(_A, text):
+        for m in re.finditer(rf"(?<!{_A}){_KIN_AR} (?P<n>{_A}{{3,10}})(?!{_A})", text):
+            if m["n"] in arabic_given:
+                yield m.span("n")
         for pattern in _ARABIC:
             for m in pattern.finditer(text):
                 if m["n"] not in _AR_NOT and not m["n"].startswith("ال") and not re.search(r"(?:ون|...ين|كم|نا|تك|ات)$", m["n"][1:]):
@@ -76,12 +98,21 @@ def called_by_name(text: str, korean_first: str, korean_not, chinese_given, chin
             for m in pattern.finditer(text):
                 if m["n"] not in _HI_NOT and not re.search(r"(?:ों|यों|ना|ता|ते|ती)$", m["n"]):
                     yield m.span("n")
+        for m in re.finditer(rf"(?<!{_D})(?P<n>{_D}{{2,8}}(?:ेंद्र|ेन्द्र|ांशु))(?!{_D})", text):
+            if m["n"] not in ("केंद्र", "केन्द्र", "उपकेंद्र", "राजकेंद्र"):
+                yield m.span("n")
     if re.search("[А-я]", text):
         for pattern in _RUSSIAN:
             for m in pattern.finditer(text):
                 if not _RU_NOT.match(m["n"]):
                     yield m.span("n")
     if re.search(f"[{_G}]", text):
+        for m in re.finditer(rf"(?<![{_G}])(?P<n>{korean_first})이?(?=[ ]{_KIN_KO}(?:은|는|이|가|을|를|의|도|와|과|랑|한테|께서|,|[.]|$))", text):
+            if m["n"] not in korean_not and m["n"] not in _KO_PEOPLE:
+                yield m.span("n")
+        for m in re.finditer(rf"(?<![{_G}])(?P<n>{korean_first})(?=네[ ](?:집|가족|엄마|아빠|부모)|야,)", text):
+            if m["n"] not in korean_not and m["n"] not in _KO_PEOPLE:
+                yield m.span("n")
         yield from _korean(text, korean_first, korean_not)
     if re.search(f"[{_K}]", text):
         for m in _JAPANESE.finditer(text):

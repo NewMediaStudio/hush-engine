@@ -14,7 +14,7 @@ _C, _A, _D = "\u0400-\u052f", "\u0620-\u065f\u0670-\u06d3\u06fa-\u06ff", "\u0900
 _ALL = _H + _K + _G + _C + _A + _D
 
 # Characters that are common in Chinese given names, simplified and traditional
-_ZH_GIVEN = set("伟偉芳娜秀英敏静靜丽麗强強磊军軍洋勇艳艷杰傑娟涛濤明超兰蘭霞平刚剛桂华華建国國红紅玉梅辉輝玲鹏鵬飞飛婷雪慧颖穎倩琳晶欣怡佳嘉俊豪浩宇轩軒子涵梓萱思远遠雅琪瑶瑤诗詩雨晨阳陽旭东東海波斌彬凯凱龙龍健康志誌文武德福荣榮贵貴淑珍珠莉萍燕春夏秋冬晓曉小光亮辰泽澤博睿哲瀚然昊天翔毅峰锋鋒"
+_ZH_GIVEN = set("禎祯淇筑築蕙韋韦貞贞奕瑄嬌娇嶸崑弘懿昀昇晉晋晏晟栩灝玟珉珣瑛綺绮綸纶蔓蔚薏頤颐顥颢馥麟黛韻韵靈灵謙谦睦伟偉芳娜秀英敏静靜丽麗强強磊军軍洋勇艳艷杰傑娟涛濤明超兰蘭霞平刚剛桂华華建国國红紅玉梅辉輝玲鹏鵬飞飛婷雪慧颖穎倩琳晶欣怡佳嘉俊豪浩宇轩軒子涵梓萱思远遠雅琪瑶瑤诗詩雨晨阳陽旭东東海波斌彬凯凱龙龍健康志誌文武德福荣榮贵貴淑珍珠莉萍燕春夏秋冬晓曉小光亮辰泽澤博睿哲瀚然昊天翔毅峰锋鋒"
                 "宁寧安宏洪庆慶祥瑞云雲霖森林柏松楠桐彤薇蕾莹瑩洁潔冰清爱愛美惠芬芝菊莲蓮凤鳳鸣鳴仁义義礼禮智信忠孝廷威翰维維伦倫恩承彦彥廷孟君昕妍妮媛姗珊珮佩佑祐育成立正中长長永世家进進学學友新元立辛启啟航舟帆江河川山岩石磊坤乾鑫钰鈺铭銘锦錦钧鈞银银金铁鑫利权權全胜勝生良善诚誠真心志怀懷念恒恆久远昌盛兴興旺发發财"
                 "富宝寶贝贝乐樂欢歡喜笑月星辰曦旻晖暉晔曄琴棋书書画畫墨砚雯雁鹤鶴莺鶯燕虎彪豹骏駿驰馳腾騰跃躍奇才俊贤賢达達通理道宗祖先绍紹继繼承耀庭启良树樹根茂盛芸芷若蓉芙蕊菲茜茹荷菁蓓璐琦瑾瑜琛珂玮瑋琼瓊璇玥珏岚嵐巍峻崇嵩邦郁芮苒悦悅忆憶依伊可凡亦如果之一以心语語言笙歌舒畅暢顺順和谐宜修身齐齊治益民族大宥妤柔萌恺愷乔喬冠宸芯蓁甫皓品丞勳勋沛筱均羽昱劭祺亭庭苡晴霏煜珩鴻鸿鼎霄骁骅锐銳敬聪聰颢灏璟烨燁煒炜炳坚堅雄碧霞素卿碩硕欽钦雷宜月仙珠香桃枝茵菡桦樺柱铃鈴璋琮玺璽朔峥崢沁澄淳渊淵泓渝洲津潮浦滨濱")
 _ZH_TOPS = "王李张張刘劉陈陳杨楊赵趙黄黃周吴吳徐孙孫胡朱高林何郭马馬罗羅梁宋郑鄭谢謝韩韓唐冯馮于董萧蕭程曹袁邓鄧许許傅沈曾彭吕呂苏蘇卢盧蒋蔣蔡贾賈丁魏薛叶葉阎余潘杜戴夏钟鍾汪田任姜范方石姚谭譚廖邹鄒熊金陆陸郝孔白崔康毛邱秦江史顾顧侯邵孟龙龍万段雷钱汤尹黎易常武乔贺赖賴龚文庞樊兰殷施陶洪翟安颜倪严牛温芦季俞章鲁葛韦申尤毕聂焦向柳邢岳齐梅莫庄莊辛管祝左涂谷时舒耿牟卜路詹关苗凌费纪靳盛童欧甄项曲成游阳裴席卫查屈鲍霍翁隋甘景单柯阮桂褚闵閔簡简巫鄔"
@@ -251,8 +251,24 @@ def _hindi(text: str) -> Iterator[Span]:
                 yield a, m.end("name")
 
 
+_ZH_LIST = re.compile(rf"(?<![{_H}])[{_H}]{{2,4}}(?:[、][{_H}]{{2,4}}){{1,20}}(?![{_H}])")
+_ZH_FIELD = re.compile(rf"(?:[与與]会者|[与與]會者|出席者?|签收人|簽收人|经手人|經手人|承办人|承辦人|负责人|負責人|联络人|聯絡人|紧急联系人|緊急聯絡人|家长|家長|推荐人|推薦人|保证人|保證人|介绍人|介紹人|撰写人|撰寫人|审核人|審核人)[ ]?[:]?[ ]?(?P<name>[{_ZH_TOPS}][{_H}]{{2}})(?![{_H}])")
+
+
+def _listed(text: str) -> Iterator[Span]:
+    """People in a row: once two of them have the shape of a name, the others with a last name are people too."""
+    for m in _ZH_LIST.finditer(text):
+        items = [(m.start() + x.start(), m.start() + x.end(), x.group()) for x in re.finditer(f"[{_H}]+", m.group())]
+        sure = sum(zh_name(w) for *_, w in items)
+        if sure >= 2 or sure and len(items) == 2:
+            yield from ((a, b) for a, b, w in items if zh_name(w) or len(w) == 3 and w[0] in _ZH_TOPS and not _UNIT.search(w) and w not in _ZH_NOT and w[:2] not in _ZH_NOT)
+    for m in _ZH_FIELD.finditer(text):
+        if not not_a_person(m["name"]) and m["name"][:2] not in _ZH_NOT:
+            yield m.span("name")
+
+
 def names_in(text: str, ja_last: str) -> Set[Span]:
-    found: Set[Span] = set(speakers(text))
+    found: Set[Span] = set(speakers(text)) | set(_listed(text))
     if re.search(f"[{_K}{_H}]", text):
         found |= set(_japanese(text, ja_last))
     if re.search(f"[{_H}]", text):
