@@ -6,7 +6,7 @@
     python -m evaluation.languages FILE --part read --only DE --covered 30
 
 FILE has one JSON document a line: id, language, text, spans, part, and "neutral": text that may be
-covered or not. Misses and needless covering are only shown for documents that may be read.
+covered or not, and dates, times and amounts do not count as needless. Misses and needless covering are only shown for documents that may be read.
 """
 
 import argparse
@@ -25,12 +25,17 @@ def _run(row):
     return row["id"], found
 
 
+# Dates, times and amounts are hidden on purpose, so they are not needless
+WANTED = ("DATE_TIME", "FINANCIAL")
+
+
 def measure(row, found):
     text, spans = row["text"], [_span(s) for s in row["spans"]]
     score = score_document(Document(str(row["id"]), text, spans, "study", ["study"]), [f[:3] for f in found])
     hidden, free = set(), set(range(len(text)))
-    for a, b, *_ in found:
-        hidden.update(range(a, b))
+    for a, b, kind, _ in found:
+        if kind not in WANTED:
+            hidden.update(range(a, b))
     for a, b, _ in [*spans, *map(_span, row.get("neutral", []))]:
         free.difference_update(range(a, b))
     free = {i for i in free if text[i].isalnum()}
@@ -68,7 +73,7 @@ def main():
             kinds[kind][1] += ok
         marked = {i for a, b, _ in [*map(_span, row["spans"]), *map(_span, row.get("neutral", []))] for i in range(a, b)}
         for a, b, kind, rule in found[row["id"]]:
-            if not marked & set(range(a, b)):
+            if kind not in WANTED and not marked & set(range(a, b)):
                 covered[lang][kind, rule, text[a:b].replace("\n", "/")[:60], text[max(0, a - 20):a].replace("\n", "/")] += 1
         hidden = {i for a, b, *_ in found[row["id"]] for i in range(a, b)}
         for a, b, kind in map(_span, row["spans"]):
