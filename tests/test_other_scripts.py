@@ -138,3 +138,25 @@ def test_parts_that_used_to_stay_visible(detector, text, value):
 ])
 def test_times_and_dates_that_are_no_birthday_stay(detector, text):
     assert hidden(detector, text) == text
+
+
+@pytest.mark.parametrize("text, name", [
+    ("مرحبا تالين، كيف حالك اليوم؟", "تالين"),
+    ("قال لقمان إنه سيحضر غدا.", "لقمان"),
+    ("नमस्ते ओजस, आप कैसे हैं?", "ओजस"),
+    ("Мы с Эльзой обсудили договор.", "Эльзой"),
+    ("Вчера Гурген сказал, что приедет.", "Гурген"),
+    ("어제 소율한테 전화했어요.", "소율"),
+    ("美咲さん、お疲れ様です。", "美咲"),
+    ("你好梓涵，最近怎么样？", "梓涵"),
+])
+def test_first_name_where_only_a_person_fits(detector, text, name):
+    assert name not in hidden(detector, text)
+
+
+@pytest.mark.parametrize("text", [
+    "مرحبا جميعا، نبدأ الآن.", "नमस्ते दोस्तों, कैसे हैं आप?", "Спасибо, коллеги. Привет, Друзья!", "고객에게 안내문을 보냈습니다.",
+    "お客さん、お母さん、皆さん、こちらへどうぞ。", "谢谢大家，再见。",
+])
+def test_greetings_to_nobody_by_name_stay(detector, text):
+    assert hidden(detector, text) == text

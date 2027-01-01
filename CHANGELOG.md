@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Whole documents in Chinese (simplified and traditional), Japanese, Korean, Russian, Arabic and Hindi: names, home and work addresses, dates of birth, chat names, passwords behind a label, and phone numbers with their extension. Names are told by what they are made of and where they stand: who speaks in a chat, a form label, a title, the line under a closing formula.
+- Whole documents in Chinese (simplified and traditional), Japanese, Korean, Russian, Arabic and Hindi: names, home and work addresses, dates of birth, chat names, passwords behind a label, and phone numbers with their extension. Names are told by what they are made of and where they stand: who speaks in a chat, a form label, a title, the line under a closing formula. First names alone are found where only a person fits: after a greeting, in "X said that", before さん or 한테.
 - Digits in Arabic, Persian, Hindi and Thai writing count as 0 to 9 for every detector, and a number or email address that touches Chinese, Japanese or Korean letters is found.
 - Names and home addresses in Chinese, Japanese, Korean, Cyrillic, Arabic, Thai, Greek, Hebrew and Hindi writing inside English documents: after a label, beside the same name in Latin letters, in the shape of a name, and at every later mention.
 - **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of
