@@ -1,5 +1,18 @@
 # Status of the engine work
 
+## Next version (branch engine-1.16-beat-gpt, 1 January 2027, not released)
+Aim: leave less showing than GPT-6.2 Sol, which runs online. New: `detectors/known_words.py` (countries, regions, cities, known names, values after one label), and the word model decides sooner in texts of 30 words or more.
+
+| | 1.15.0 | Now | GPT-6.2 Sol |
+|---|---|---|---|
+| 1,633 documents: still showing something | 3.1% | 2.0% | 1.5% |
+| Ordinary text covered | 1.55% | 1.65% | 2.2% |
+| 534 harder documents: still showing something | 12.3% | 11.6% | 7.2% |
+| 150 essays: false alarms per essay | 3.6 | 4.7 | not run |
+
+The gap to GPT on the 1,633 is 0.5 points, between -0.3 and 1.2, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
+Tried without gain: still lower limits, and training the word model for four rounds on all documents. More than half of what is left on the Nemotron practice documents is labelled wrongly.
+
 ## 1.15.0: the last test (1 January 2027)
 1,633 outside documents that nobody had used, one run, with rules fixed before it: 833 by Gretel and 800 held back from Nemotron-PII. The engine at dd6937f leaves 3.1% of them showing something,
 Gemma 4 12B with the same list of what to hide 6.0%. The difference is 2.9 points, between 1.7 and 4.3. Details are in the [README](../README.md#beside-a-language-model).
