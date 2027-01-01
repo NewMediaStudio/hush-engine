@@ -93,7 +93,7 @@ class DetectionConfigRoundtripTests(unittest.TestCase):
         self.assertEqual(self.cfg.get_privacy_filter_contested_band(), [0.45, 0.75])
 
     def test_default_excluded_entities_has_phone(self):
-        # Default ships with PHONE_NUMBER excluded because the Kaggle ablation
+        # Default ships with PHONE_NUMBER excluded because the 2026-04-23 ablation
         # showed PF regressing phone F1 by 5.71 pp.
         excluded = self.cfg.get_privacy_filter_excluded_entities()
         self.assertIn("PHONE_NUMBER", excluded)

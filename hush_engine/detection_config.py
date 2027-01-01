@@ -142,7 +142,7 @@ DEFAULT_PRIVACY_FILTER_MODE = ""
 DEFAULT_PRIVACY_FILTER_CONTESTED_BAND = [0.45, 0.75]
 
 # Default entity-type exclude list for Privacy Filter's non-PERSON output.
-# Rationale: the 2026-04-23 ablation on 1,000 Kaggle samples showed PF dropping
+# Rationale: the 2026-04-23 ablation showed PF dropping
 # PHONE_NUMBER F1 by 5.71 pp because its phone spans disagree with Hush's
 # libphonenumber-validated ones. Hush's validators are authoritative for
 # numeric IDs, so we default-exclude PHONE. Users can empty the list to let

@@ -9,8 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Not released yet: this version is ready and waits for its release.
 
-Documents that still show something private, from 1.13.1 to this version: generated documents of our own, held back, 9.2% to 0.0%; real essays 2.7% to 0.7%,
-with 3.2 false alarms per essay instead of 5.0; real essays in lower case 94% to 2.0%. On documents made by others that nobody had used before: 3.2 and 3.3%,
+Documents that still show something private, from 1.13.1 to this version: generated documents of our own, held back, 9.2% to 0.0%. On documents made by others that nobody had used before: 2.6 and 3.0%,
 see the README.
 
 ### Added
@@ -103,6 +102,7 @@ see the README.
 - **Letopis (optional):** it works with tokenizers 1.0, released on 15 December 2026, which new installs on Python 3.11 and later get. Before, the model did not load and scans ran without it. Version 1.0 no longer says where in the text a token is, so the engine works that out itself, with the same results as before.
 
 ### Removed
+- The tests, tools and results that used student essays from a Kaggle competition. Its rules allow no commercial use. The word and name lists that were counted from them stay
 - The five small LightGBM models from February 2026 (names, places, firms, addresses, dates) and the tools that trained them. The address and company checks keep their written rules, and the engine's own word model does the rest.
   The setting `lgbm_ner` no longer does anything, and the `lightgbm` package is not needed for the tests or to work on the engine
 - `hush_engine.calibration`, which nothing started

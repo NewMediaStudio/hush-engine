@@ -19,8 +19,6 @@ from .documents import (
     fingerprint,
     golden,
     held_back,
-    kaggle,
-    kaggle_clean,
     practice,
     stressed,
     synthetic,
@@ -43,21 +41,16 @@ from .runner import COMPONENTS, evaluate
 from .scoring import LOWER_IS_BETTER, METRICS, DocScore, by_type, paired_change, summarize
 
 ROOT = Path(__file__).parent.parent
-KAGGLE = ROOT / "tests/data/pii-detection-removal-from-educational-data/train.json"
-GOLDEN = {"golden-synthetic": "synthetic_golden.json", "golden-kaggle": "kaggle_golden_1000.json"}
+GOLDEN = {"golden-synthetic": "synthetic_golden.json"}
 
 
-SPLITS = ["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN, *PRACTICE, *ID_SPLITS, *ID_SPLITS_2, *ID_SPLITS_3, *ID_SPLITS_4, *PLACES, *SURNAMES, *WORLD, *SCRIPTS, *LANGUAGES]
+SPLITS = ["dev", "test", "filters", *GOLDEN, *PRACTICE, *ID_SPLITS, *ID_SPLITS_2, *ID_SPLITS_3, *ID_SPLITS_4, *PLACES, *SURNAMES, *WORLD, *SCRIPTS, *LANGUAGES]
 
 
 def load(args):
-    """The documents that --split or --docs, --limit, --per-template and --stress ask for."""
+    """The documents that --split or --docs, --per-template and --stress ask for."""
     if args.docs:
         docs = practice(args.docs)
-    elif args.split == "kaggle":
-        docs = kaggle(KAGGLE, args.limit)
-    elif args.split == "kaggle-clean":
-        docs = kaggle_clean(KAGGLE, min(args.limit, 100))
     elif args.split == "filters":
         docs = filters()
     elif args.split in PRACTICE:
@@ -92,7 +85,6 @@ def main():
     ap.add_argument("--split", choices=SPLITS, default="dev")
     ap.add_argument("--docs", type=Path, help="your own practice documents instead of a split")
     ap.add_argument("--per-template", type=int, default=12)
-    ap.add_argument("--limit", type=int, default=150, help="documents to sample from kaggle")
     ap.add_argument("--workers", type=int, default=min(6, max(1, (os.cpu_count() or 2) // 2)))
     ap.add_argument("--save", type=Path, help="write scores for a later --compare")
     ap.add_argument("--compare", type=Path, help="scores saved from an earlier run on the same documents")

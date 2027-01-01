@@ -157,8 +157,6 @@ def find_datasets() -> dict:
         "sample_3000.json",
         "synthetic_golden.json",
         "golden_test_set.json",
-        "kaggle_golden_1000.json",
-        "kaggle_pii.json",
         "holdout_test_set.json",
         "pii_dataset_2.parquet",
     ]
