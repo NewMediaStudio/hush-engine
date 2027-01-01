@@ -255,6 +255,19 @@ except (ImportError, FileNotFoundError, Exception):
     find_companies = None
 
 
+def without_sentence_marks(address: str) -> str:
+    """A web address without the full stop, comma or bracket of the sentence around it.
+
+    "https://example.com/a_(b)" keeps its bracket, because that one was opened inside the address.
+    """
+    while address:
+        if address[-1] in ".,;:!?'\"*\u2019\u201d\u2026" or (address[-1] in ")]" and address.count(address[-1]) > address.count("([" [")]".index(address[-1])])):
+            address = address[:-1]
+        else:
+            break
+    return address
+
+
 @dataclass
 class PIIEntity:
     """
@@ -7930,17 +7943,14 @@ class PIIDetector:
 
             # Filter URL false positives
             if entity.entity_type == "URL":
-                # Skip if it's an email address (contains @)
-                if '@' in entity_text:
+                # Skip if it's an email address. A page can hold an @ too: https://medium.com/@name
+                if '@' in entity_text and not entity_text.lower().startswith(('http://', 'https://', 'www.')):
                     continue
                 # Skip if it's just a domain without protocol (likely email domain)
                 if not entity_text.startswith(('http://', 'https://', 'www.')):
                     # Check if it's a bare domain (no path)
                     if re.match(r'^[a-z]+\.[a-z]{2,4}$', entity_text.lower()):
                         continue
-                # Skip truncated/incomplete URLs
-                if entity_text.endswith('.') or entity_text.endswith('/'):
-                    continue
                 # Skip URLs with OCR artifacts (double dots, spaced dots)
                 if re.search(r'\.\.+|\s+\.\s+', entity_text):
                     continue
@@ -9167,6 +9177,10 @@ class PIIDetector:
             if e.entity_type in ("COMPANY", "LOCATION") and (e.recognition_metadata or {}).get("recognizer_name") != "LabeledPIIDetector":
                 if span := tidy_place_or_firm(text, e.start, e.end, e.entity_type):
                     tidied.append(replace(e, text=text[slice(*span)], start=span[0], end=span[1]))
+                continue
+            if e.entity_type == "URL":
+                address = without_sentence_marks(e.text)
+                tidied.append(replace(e, text=address, end=e.start + len(address)))
                 continue
             if e.entity_type != "PERSON":
                 tidied.append(e)

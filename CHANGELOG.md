@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Web addresses at the end of a sentence** are hidden. A full stop, a closing bracket or a "/" after the address used to leave all of it readable.
 - **Names inside file names, logins and codes:** a name found once is hidden in "Vossk_1040.pdf", "scan-vossk-2.png" and "LunaraVossk7" too. In pictures, PDFs and
   spreadsheets this also works when the name stands in another block of text, on another page or in another column.
 
