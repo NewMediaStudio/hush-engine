@@ -275,7 +275,7 @@ def not_a_name(entity, text: str) -> bool:
         # Bold text is a heading more often than a person. "**Grant Research**", "**Price**:"
         return any(known) or len(parts) == 1 or bool(re.match(r"\s*\*\*\s*:|:", text[entity.end:entity.end + 5]))
     source = str((entity.recognition_metadata or {}).get("detection_source", ""))
-    if (len(parts) == 1 and source in ("lgbm", "names_db", "nltagger") and not _NAME_FIELD.search(before)
+    if (len(parts) == 1 and source in ("names_db", "nltagger") and not _NAME_FIELD.search(before)
             and not names.is_first_name(parts[0].capitalize()) and (not named[0] or parts[0].lower() in _SURNAME_AND_WORD)):
         # One detector's guess at a word that stands alone as a label: "| Price |", "**Repairs**"
         after = _LABEL_AFTER.match(text, entity.end)

@@ -25,7 +25,7 @@ About 30 types out of the box: names, emails, phone numbers, SSN, credit cards, 
 A 9 MB model, built in and on by default, reads the text word by word. It hides what the rules leave readable, and drops weak guesses in English text. It needs no other package and no network. See [evaluation](evaluation/README.md#the-word-model).
 
 **NER stack**
-LightGBM classifiers handle token-level PERSON, LOCATION, ORGANIZATION, DATE_TIME, and ADDRESS at ~10MB total. A 7,500-name curated database across 54 locales provides fallback coverage. Optional heavyweight models (Flair, Transformers/BERT, GLiNER, OpenAI Privacy Filter) slot into the cascade for workloads where recall matters more than throughput.
+Apple's name finder and our rules come first. A 7,500-name curated database across 54 locales provides fallback coverage. Optional heavyweight models (Flair, Transformers/BERT, GLiNER, OpenAI Privacy Filter) slot into the cascade for workloads where recall matters more than throughput.
 
 **Languages**
 English first. Whole documents in Spanish, French, German, Portuguese, Italian, Dutch, Russian, Chinese, Japanese, Korean, Arabic and Hindi work too, but [more is missed there](#other-languages).
@@ -123,20 +123,20 @@ See [docs/PII_REFERENCE.md](docs/PII_REFERENCE.md) for an example of each type, 
 |---|---|
 | `FileRouter` | Entry point for file-level processing |
 | `PIIDetector` | Presidio analyzer with 50+ custom recognizers |
-| `PersonRecognizer` | NER cascade: NLTagger → LightGBM → name database → (optional) spaCy/Flair/Transformers/GLiNER |
+| `PersonRecognizer` | NER cascade: NLTagger → name database → (optional) spaCy/Flair/Transformers/GLiNER |
 | `word_model` | Our own small language model: adds what the rules miss, drops weak guesses |
 | `VisionOCR` | Apple Vision wrapper at 400 DPI |
 | `PDFProcessor` | PDF-to-image with parallel page processing |
 | `TableDetector` | Context-aware detection for spreadsheets and tables |
 | `ImageAnonymizer`, `SpreadsheetAnonymizer` | Redaction output |
 | `FaceDetector` | Apple Vision, or OpenCV where it is missing |
-| `AddressVerifier`, `CompanyVerifier`, `CredentialEntropy`, `HeuristicVerifier` | Precision verifiers |
+| `CredentialEntropy`, `HeuristicVerifier` | Precision verifiers |
 | `DetectionConfig` | Runtime thresholds and toggles |
 
 ### PERSON cascade
 
 ```
-pattern match → LightGBM NER → NLTagger → names database → [spaCy] → [Flair] → [Transformers] → [GLiNER] → [Privacy Filter]
+pattern match → NLTagger → names database → [spaCy] → [Flair] → [Transformers] → [GLiNER] → [Privacy Filter]
 ```
 
 Lightweight engines run first. The cascade exits early when a high-confidence match is found. Heavy engines are skipped unless installed and explicitly enabled.
@@ -169,7 +169,7 @@ config.set_enabled_entity("FACE", False)
 config.set_enabled_integration("flair", False)
 ```
 
-Thresholds persist to `~/.hush/detection_config.json`. Integrations: `lgbm_ner`, `spacy`, `flair`, `transformers`, `gliner`, `name_dataset`, `libpostal`, `urlextract`, `phonenumbers`, `openai_privacy_filter`, `openai_privacy_filter_authoritative`, `word_model`, `word_model_cuts`. The last two are our own model and its right to drop weak guesses; both are on.
+Thresholds persist to `~/.hush/detection_config.json`. Integrations: `spacy`, `flair`, `transformers`, `gliner`, `name_dataset`, `libpostal`, `urlextract`, `phonenumbers`, `openai_privacy_filter`, `openai_privacy_filter_authoritative`, `word_model`, `word_model_cuts`. The last two are our own model and its right to drop weak guesses; both are on.
 
 ## Add-on model: Letopis
 
@@ -206,7 +206,7 @@ cfg.set_enabled_integration("openai_privacy_filter_authoritative", False)
 
 Two gating modes:
 
-- **candidate** (default when enabled): Privacy Filter votes in the ensemble alongside LightGBM, spaCy, Flair, Transformers. The cascade's early-exit threshold still applies, so it runs only when lighter engines haven't produced a high-confidence hit.
+- **candidate** (default when enabled): Privacy Filter votes in the ensemble alongside spaCy, Flair, Transformers. The cascade's early-exit threshold still applies, so it runs only when lighter engines haven't produced a high-confidence hit.
 - **authoritative**: Privacy Filter's PERSON decision replaces the cascade output. Verifiers skip.
 
 Privacy Filter covers 8 span categories: `private_person`, `private_email`, `private_phone`, `private_address`, `private_url`, `private_date`, `account_number`, `secret`. The 6 non-PERSON categories register as a Presidio recognizer that feeds into Hush's standard entity-type pipeline. To load weights from disk instead of HuggingFace Hub, set `HUSH_PRIVACY_FILTER_MODEL=/path/to/dir`.
@@ -235,7 +235,7 @@ OpenAI publishes five ONNX variants in the repo: `model.onnx` (full), `model_fp1
 | Mode | Trigger | Action |
 |---|---|---|
 | `off` (default) | — | Skip PF entirely. |
-| `candidate` | Cascade didn't hit the early-exit confidence | PF votes in the ensemble alongside LightGBM, spaCy, Flair, Transformers. |
+| `candidate` | Cascade didn't hit the early-exit confidence | PF votes in the ensemble alongside spaCy, Flair, Transformers. |
 | `authoritative` | Always | PF's PERSON verdict short-circuits the cascade; verifiers skip. |
 | `tiebreaker` | Any ensemble span in `privacy_filter_contested_band` (default `[0.45, 0.75]`) and no early-exit winner | PF runs once. Matching spans get boosted; PF-only spans are added. |
 | `veto` | Every Hush detection with score < 0.75 | PF scans the document. Hush spans PF doesn't corroborate are dropped (unless an arbiter keeps them). |
@@ -284,11 +284,11 @@ Version 1.15, on a Mac with default settings, scored letter by letter. 1.15.0 is
 
 | Documents | With a leak | False alarms per document |
 |---|---|---|
-| 833 generated documents by Gretel, in many fields, that nobody had used before this test | 2.9% | 0.67 |
-| 800 generated documents by NVIDIA (Nemotron-PII), held back from the people and the model that learned from this source | 3.3% | 0.85 |
+| 833 generated documents by Gretel, in many fields, that nobody had used before this test | 3.2% | 0.63 |
+| 800 generated documents by NVIDIA (Nemotron-PII), held back from the people and the model that learned from this source | 3.3% | 0.77 |
 | 340 generated forms, letters and records of our own that no rule was tuned on | 0.0% | 0.15 |
-| 150 real student essays (Kaggle), used while improving the rules | 0.7% | 3.6 |
-| The same essays in lower case | 2.0% | 2.3 |
+| 150 real student essays (Kaggle), used while improving the rules | 0.7% | 3.2 |
+| The same essays in lower case | 2.0% | 2.9 |
 
 In the NVIDIA documents, general words such as job titles, company names, plain dates and religion count neither way.
 All but the essays were made by a computer, so expect more misses on yours, and check the result before you share it.
@@ -297,32 +297,33 @@ Reproduce the last three rows with `python -m evaluation`; see [evaluation](eval
 ### Beside language models
 
 Three language models got the same 1,633 documents, the same list of what to hide and the same scoring. We wrote down what would count as winning against Gemma
-before the engine ran, and ran it once. Qwen and GPT came later.
+before the engine ran, and ran it once. Qwen and GPT came later. The engine's numbers here are from a second run: after the first we took out five old models,
+and changed nothing else. The first run left 3.1% showing something, with an exact-span F1 of 0.898.
 
 | 1,633 documents | Hush Engine 1.15.0 | Gemma 4 12B | Qwen 3.5 9B | GPT-6.2 Sol |
 |---|---|---|---|---|
-| Documents still showing something | 3.1% (2.3 to 3.9) | 6.0% (4.9 to 7.3) | 15.1% (13.5 to 16.6) | 1.5% (0.9 to 2.2) |
-| Private values fully covered | 99.1% (98.8 to 99.4) | 98.2% (97.6 to 98.6) | 94.5% (93.3 to 95.4) | 99.6% (99.4 to 99.8) |
-| Ordinary text covered by mistake | 1.55% (1.4 to 1.8) | 1.60% (1.4 to 1.9) | 1.15% (1.0 to 1.3) | 2.20% (1.9 to 2.5) |
-| False alarms per document | 0.76 | 0.87 | 0.52 | 1.14 |
-| Exact-span precision | 0.844 | 0.821 | 0.859 | 0.788 |
-| Exact-span recall | 0.958 | 0.970 | 0.916 | 0.984 |
-| **Exact-span F1** | 0.898 (0.888 to 0.909) | 0.890 (0.877 to 0.903) | 0.887 (0.875 to 0.900) | 0.875 (0.861 to 0.889) |
-| Exact-span F1, pieces not joined | 0.798 | 0.793 | 0.784 | 0.777 |
-| Character F1 | 0.949 | 0.940 | 0.930 | 0.932 |
-| Median time per document | 0.03 s | 1.9 s | 0.9 s | 1.2 s |
-| Cost per 1,000 documents | none | none | none | $2.24 |
+| Documents still showing something | 3.3% (2.5 to 4.2) | 6.0% (4.9 to 7.3) | 15.1% (13.5 to 16.6) | **1.5%** (0.9 to 2.2) |
+| Private values fully covered | 99.1% (98.7 to 99.3) | 98.2% (97.6 to 98.6) | 94.5% (93.3 to 95.4) | **99.6%** (99.4 to 99.8) |
+| Ordinary text covered by mistake | 1.44% (1.2 to 1.7) | 1.60% (1.4 to 1.9) | **1.15%** (1.0 to 1.3) | 2.20% (1.9 to 2.5) |
+| False alarms per document | 0.70 | 0.87 | **0.52** | 1.14 |
+| Exact-span precision | 0.854 | 0.821 | **0.859** | 0.788 |
+| Exact-span recall | 0.959 | 0.970 | 0.916 | **0.984** |
+| Exact-span F1 | **0.904** (0.894 to 0.915) | 0.890 (0.877 to 0.903) | 0.887 (0.875 to 0.900) | 0.875 (0.861 to 0.889) |
+| Exact-span F1, pieces not joined | **0.804** | 0.793 | 0.784 | 0.777 |
+| Character F1 | **0.952** | 0.940 | 0.930 | 0.932 |
+| Median time per document | **0.02 s** | 1.9 s | 0.9 s | 1.2 s |
+| Cost per 1,000 documents | **none** | **none** | **none** | $2.24 |
 | Where it reads the text | on the Mac | on the Mac | on the Mac | OpenAI's servers |
 
-In brackets: 95% intervals. What to know about it:
+Bold is the best in each row. In brackets: 95% intervals. What to know about it:
 
 - GPT misses the least, and covers more ordinary text than the others.
-- The engine's exact-span F1 is higher than GPT's by 0.022 (0.013 to 0.032). Its lead over Gemma and Qwen there can be chance. Exact spans punish
+- The engine's exact-span F1 is higher than GPT's by 0.028 (0.019 to 0.037), Qwen's by 0.016 (0.006 to 0.028) and Gemma's by 0.014 (0.005 to 0.023). Exact spans punish
   a find that is one word too long, even though nothing private shows, so read them beside the first two rows.
-- Ordinary text is a tie with Gemma. Without amounts of money, which we hide on purpose, it is 1.20% against Gemma's 1.15%.
-- Our word model was trained on other documents of the NVIDIA set, which helps it there. On Gretel's documents alone the engine leaves 2.9% showing something,
-  Gemma 4.4%, Qwen 11.6% and GPT 0.6%. The gap with Gemma there can be chance, and Gemma covers less ordinary text (4.3% against 4.8%).
-- On 534 harder documents from REDACT (Vats et al., EMNLP 2026), 12.3% still show something with the engine, 18.2% with Gemma and 7.2% with GPT, with 20.6, 17.1
+- The engine covers a little less ordinary text than Gemma, by 0.16 points (0.01 to 0.34). Without amounts of money, which we hide on purpose, it is 1.09% against Gemma's 1.15%.
+- Our word model was trained on other documents of the NVIDIA set, which helps it there. On Gretel's documents alone the engine leaves 3.2% showing something,
+  Gemma 4.4%, Qwen 11.6% and GPT 0.6%. The gap with Gemma there can be chance, and Gemma covers less ordinary text (4.3% against 4.6%).
+- On 534 harder documents from REDACT (Vats et al., EMNLP 2026), 12.7% still show something with the engine, 18.2% with Gemma and 7.2% with GPT, with 19.8, 17.1
   and 25.8 false alarms per document. We checked our scores on that set while improving the engine.
 - All of it is made-up English text, without pictures. Other instructions could change the models' results.
 
@@ -384,16 +385,6 @@ Bootstrap 95% confidence intervals:
 
 ```bash
 python tools/bootstrap_ci.py --dataset tests/data/synthetic_golden.json
-```
-
-### Training LightGBM classifiers
-
-Training needs `pip install -e ".[dev]"` and `brew install libomp`. The engine reads the trained models without LightGBM.
-
-```bash
-python tools/train_lgbm_ner.py --entity-type PERSON --samples 5000
-python tools/train_lgbm_ner.py --all --ai4privacy --augment --samples 10000
-python tools/train_lgbm_ner.py --entity-type PERSON --custom-dataset path/to/data.json
 ```
 
 ### Kaggle dataset (optional)

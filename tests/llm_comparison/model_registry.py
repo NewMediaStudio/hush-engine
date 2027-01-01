@@ -5,7 +5,7 @@
 MODELS = {
     "hush_engine": {
         "display_name": "Hush Engine v1.12.0",
-        "family": "Rule-based + LightGBM",
+        "family": "Rule-based + own word model",
         "params_b": 0,
         "disk_size_mb": 15,
         "ram_estimate_mb": 200,

@@ -108,14 +108,14 @@ Final Score: 0.990
 
 Decision Details:
   Recognizer: PersonRecognizer
-  Pattern Name: person_ensemble_pattern+spacy+lgbm
+  Pattern Name: person_ensemble_pattern+spacy+names_db
   Original Score: 0.990
   Context Boost: +0.000
   Explanation: Multi-engine ensemble detection
 
 Recognition Metadata:
   recognizer_name: PersonRecognizer
-  detection_source: pattern+spacy+lgbm
+  detection_source: pattern+spacy+names_db
   engine_count: 3
 ```
 
