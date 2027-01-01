@@ -17,7 +17,8 @@ from hush_engine.data.names_database import get_names_database
 from .names_addresses import _MONTH, _REGIONS, _STATE_NAMES, _everyday_words
 from .structured import Match
 
-_UP = "A-ZÀ-ÖØ-ÞŁŚŻŹĆŃŐŰČŠŽĐİ"
+# Every capital letter of the Latin alphabets: Łukasz, Đặng, Özgür, Čapek
+_UP = "A-Z" + "".join(c for c in map(chr, [*range(0xC0, 0x250), *range(0x1E00, 0x1F00)]) if c.isupper())
 _CAP = rf"[{_UP}][^\W\d_]*(?:['’\-.][^\W\d_]+){{0,6}}"
 _WORD = rf"[{_UP}][^\W\d_]*"
 _NUMBER = r"(?:\d{1,6}(?:[ ]?[A-Za-z](?![\w'’.]))?(?:[ ]?[-/–][ ]?\d{1,5}[A-Za-z]?){0,2}(?:[ ](?:½|1/2))?(?![\w.%°]|,\d))"
@@ -34,7 +35,7 @@ _RARE = (r"(?:Annex|Arcade|Bayou|Beach|Bend|Bluffs?|Bottom|Branch|Bridge|Brooks?
          r"Overpass|Parks?|Parkways|Pass|Passage|Paths?|Pikes?|Pines?|Plains?|Plazas?|Points?|Ports?|Prairie|Radial|Ramp|Ranch|Rapids?|Rest|Ridges?|River|Roads|"
          r"Route|Rue|Run|Shoals?|Shores?|Skyway|Springs?|Spurs?|Squares|Station|Stravenue|Stream|Streets|Summit|Trace|Tracks?|Trafficway|Trailer|Tunnel|"
          r"Underpass|Unions?|Valleys?|Viaduct|Views?|Villages?|Ville|Vista|Via|Walks?|Wall|Ways|Wells?|Rise|Side|Parade|Bank|Drove|End|Yard|Wharf|Croft|Chase|"
-         r"Circuit|Promenade|Broadway|Embankment|Approach|View|Hill|Park|Marg|Nagar|Salai|Chowk)")
+         r"Circuit|Promenade|Broadway|Embankment|Approach|Lookout|Stairs|Riverway|View|Hill|Park|Marg|Nagar|Salai|Chowk)")
 _RARE_CAPITALS = _RARE.upper()
 _NAME_WORD = rf"(?:\d{{1,3}}(?:st|nd|rd|th|ST|ND|RD|TH)|{_CAP}\.?|of|the|and|de|la|du|des|del|y)"
 _UNIT = (r"(?:(?i:Apt|Apartment|Suite|Ste|Unit|Floor|Fl|Flat|Room|Rm|Studio|Bldg|Building|Tower|Block|Level|Lot|Trlr|Trailer|Penthouse|PO Box|P\.O\. Box|Box|"
@@ -90,7 +91,7 @@ _BEFORE_CODE = re.compile(rf"(?<![\w\-]){_CAP}(?:[ ]{_CAP}){{0,2}}[ ]\d{{1,3}}(?
 _HOUSE_NUMBER = re.compile(rf"{_NUMBER}[ ]")
 
 # What can follow a street
-_PLACE = (rf"{_CAP}\.?(?:[ \-](?:(?:of|on|upon|de|del|della|la|le|les|sur|the|under|am|an|der|den|en|i|do|da|in|by|next)[ \-]){{0,2}}{_CAP}\.?){{0,5}}"
+_PLACE = (rf"{_CAP}(?:(?<=St)\.|(?<=[MF]t)\.)?(?:[ \-](?:(?:of|on|upon|de|del|della|la|le|les|sur|the|under|am|an|der|den|en|i|do|da|in|by|next)[ \-]){{0,2}}{_CAP}\.?){{0,5}}"
           r"(?<=[^\W\d_.])")
 _CODE = (r"(?:\d{5}-\d{3,4}|\d{4}-\d{3}|\d{2}-\d{3}|\d{3}-\d{4}|\d{5,6}|\d{3}[ ]\d{2,3}|\d{4}[ ]?[A-Z]{2}|[A-Z]{1,2}-\d{4,5}|[A-Z]{1,2}\d[A-Z\d]?[ ]?\d[A-Z]{2}|"
          r"[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d|\d{4})(?![\w%]|[.,/]\d)")
@@ -98,7 +99,7 @@ _COUNTRY = (r"(?:USA|U\.S\.A\.|U\.S\.|US|UK|U\.K\.|United States(?: of America)?
             r"New Zealand|Germany|Deutschland|France|Spain|España|Italy|Italia|Portugal|Netherlands|The Netherlands|Nederland|Belgium|Belgique|Switzerland|Schweiz|Suisse|Austria|"
             r"Österreich|Sweden|Sverige|Norway|Norge|Denmark|Danmark|Finland|Poland|Polska|Czech Republic|Mexico|México|Brazil|Brasil|Argentina|Chile|Colombia|Peru|India|"
             r"Pakistan|Singapore|Malaysia|Philippines|Indonesia|Japan|China|South Africa|Nigeria|Kenya|Israel|Turkey|Greece|Hungary|Romania)(?!\w)")
-_REGION = r"(?:(?:" + "|".join(_REGIONS.split()) + r"|CDMX|WALES|ENGLAND)(?!\w)|(?i:" + _STATE_NAMES + r"|New South Wales|Queensland|Victoria|Tasmania|South Australia|Western Australia)(?!\w))"
+_REGION = r"(?:(?:" + "|".join(_REGIONS.split()) + r"|CDMX|WALES|ENGLAND)(?!\w)|(?i:" + _STATE_NAMES + r"|New South Wales|Queensland|Victoria|Tasmania|South Australia|Western Australia|Australian Capital Territory|Northern Territory)(?!\w))"
 _GAP = re.compile(r"[ ]*,[ ]*\n?[ \t]*|[ ]*\n[ \t]*|[ ]+[-–][ ]+|[ ]+")
 _PARTS = [(kind, re.compile(pattern)) for kind, pattern in [
     ("unit", _UNIT),

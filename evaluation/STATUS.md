@@ -252,3 +252,51 @@ Rules for places, streets, names and times were written after reading misses in 
 Round two: every part of an address (`rest_of_addresses`) and last names alone (`detectors/same_person.py`). On our own invented layouts, addresses hidden to the last part went from 47% to 96%, and lone last names from 54% to 86%. A last name that is also a word needs a known first name beside it in the full name; after a first name that is a word too ("Grace Stone") it can stay readable.
 
 Merged with the third round on IDs and secrets and the second on false alarms. The filter that keeps headings and table labels readable leaves names alone that the document itself proves (`_PROVEN` in `ordinary_text.py`); without that, "Fields" after "Peter Fields" and last names in a column were readable again.
+
+## Other languages
+
+`other_scripts.py` finds names and addresses in other writing systems, `own_language.py` names and dates in documents written in them. Practice halves: 12% of `languages-check` documents still show something, down from 88%; `scripts-check` 0.8%, down from 95%. The word lists and the `scripts` names were written by the same hand, so that second number flatters. The names in `languages` come from Faker.
+
+`written_facts.py` hides dates, times and amounts there as in English; `tests/test_same_in_every_language.py` holds all languages to the same list. Count needless finds without dates and amounts.
+
+Still open: Arabic and Hindi names whose parts are not in the lists, two-character Chinese names inside a sentence, a Korean or Chinese first name alone in running text, and last names in Chinese that are also words (高, 安, 方).
+
+## Names and addresses, the rare misses (31 December 2026, unreleased)
+One readable value spoils a document, so this round counts documents, with all optional models off. On half of an outside set whose misses were not read, documents that
+still show a name or address went from 13.9% to 5.4% (half that was read: 13.5% to 2.1%), with about 2% more false alarms.
+- New: `detectors/whole_names.py` (all parts of a name, nicknames, later mentions), `detectors/told_addresses.py` (addresses after words that announce one), and
+  `NamesOfADocument` in `same_person.py` (a name in file names and codes, across blocks, pages and columns).
+- Invented names from 20 groups of languages in 54 layouts: part of a name still shows in 7.1% of cases, from 28%. Composed and decomposed accents give the same result.
+- Still open: two unlisted names without accents at the start of a sentence ("Fiorenza Colantuoni paid"), unlisted names in small letters, a lone unlisted first name, lone towns after "in".
+
+## Names that are also words
+`detectors/word_names.py` decides by the words around a name such as Hope, Mark, Price or Banks. Its word lists were put together from word fields (flowers, trades, colours), not from data.
+
+| | Before | Now |
+|---|---|---|
+| `names_that_are_words`, part read | 69.1% | 94.1% |
+| the same, part check | 68.1% | 95.3% |
+| `practice_word_names`, names hidden / words readable | 84.2% / 61.5% | 100% / 89.4% |
+| the same with `--later`, written after the rules | 75.9% / 69.9% | 93.7% / 78.5% |
+
+The two parts of `names_that_are_words` share their fifty wordings, so part check says little about new wordings. `--later` is the better guide.
+Left alone on purpose: one such word alone in bold, "King signed the form", "Cash" as a customer. Still hidden without need: plants and stones in product tables and lists.
+
+## Names and addresses in other languages
+`detectors/names_abroad.py` decides by position: fields, columns, lists, family words, titles and the words beside a name. Every later mention follows from the first. Lists of given names (Russian, Arabic) and name characters (Chinese) were written by hand, and some entries were added after misses in the Faker sentences. So the wordings of "unseen" are new, but its names come from the same pool, and it flatters Arabic and Chinese a little.
+
+Names fully hidden by `evaluation.names_abroad`, before / now. "Unseen" was written after the rules. It was counted a second time after some rules were made stricter against needless finds, and its misses were never read:
+
+| | check | unseen |
+|---|---|---|
+| Chinese | 75.4% / 90.2% | 43.3% / 56.7% |
+| Japanese | 76.1% / 96.2% | 61.5% / 94.2% |
+| Russian | 79.4% / 95.8% | 71.7% / 90.0% |
+| Arabic | 57.5% / 83.0% | 21.7% / 51.7% |
+| Portuguese (Portugal) | 99.3% / 99.3% | 100% / 100% |
+| Portuguese (Brazil) | 97.4% / 98.7% | 98.3% / 98.3% |
+| Dutch | 95.4% / 98.0% | 98.3% / 98.3% |
+
+Weak spots: two-character Chinese names and rare Arabic names in the middle of a sentence. Rules by wording do not reach them; they need a word list or a model that reads these languages.
+
+Tried and dropped: any Arabic word before one that starts with ال and ends in ي (half as many needless finds again), Arabic words after any role word.

@@ -14,8 +14,10 @@ from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
+from .address_runs import address_runs
 from .addresses import whole_addresses
 from .context_evidence import find_by_context, places_again, rest_of_addresses
+from .free_codes import find_free_codes, rest_of_codes, same_again
 from .labelled_ids import find_columns, find_labelled_ids, whole_code
 from .lower_case import lower_case_names, lower_case_places
 from .name_evidence import (
@@ -26,6 +28,7 @@ from .name_evidence import (
     names_by_position,
     numbers_and_usernames,
 )
+from .names_abroad import find_people_columns, names_abroad
 from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
 from .ordinary_text import (
     QuickContextEnhancer,
@@ -35,14 +38,28 @@ from .ordinary_text import (
     respect_capitals,
     without_labels,
 )
+from .numbers_by_place import numbers_by_place, ordinary_code_here
+from .other_scripts import other_scripts
 from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
+from .national_numbers import find_national_numbers
+from .own_words import find_in_own_language, language_of, ordinary_here
+from .spoken_values import find_spoken_values
 from .structured import find_structured
+from .told_addresses import told_addresses
+from .whole_names import whole_names
+from .last_gaps import gaps
+from .tidy_finds import tidy
+from .word_model import find_unseen, mere_guesses, read
+from .written_facts import written_facts
+from .word_names import find_word_columns, word_names
 
 # Phone number validation using Google's libphonenumber
 try:
     import phonenumbers
     from phonenumbers import NumberParseException
+    # Without this it compiles the same patterns for every number in a document: about a fifth of the whole time
+    getattr(phonenumbers, "enable_pattern_cache", lambda: None)()
     PHONENUMBERS_AVAILABLE = True
 except ImportError:
     PHONENUMBERS_AVAILABLE = False
@@ -250,6 +267,19 @@ except (ImportError, FileNotFoundError, Exception):
     find_companies = None
 
 
+def without_sentence_marks(address: str) -> str:
+    """A web address without the full stop, comma or bracket of the sentence around it.
+
+    "https://example.com/a_(b)" keeps its bracket, because that one was opened inside the address.
+    """
+    while address:
+        if address[-1] in ".,;:!?'\"*\u2019\u201d\u2026" or (address[-1] in ")]" and address.count(address[-1]) > address.count("([" [")]".index(address[-1])])):
+            address = address[:-1]
+        else:
+            break
+    return address
+
+
 @dataclass
 class PIIEntity:
     """
@@ -350,6 +380,9 @@ CREDENTIAL_ENTROPY_MIN = 3.0  # Minimum entropy for secrets
 CREDENTIAL_ENTROPY_MAX = 6.5  # Maximum entropy (theoretical max ~6.0 for base64)
 
 
+_NAME_FINDERS = {"nltagger", "lgbm", "names_db", "spacy"}      # sources of PersonRecognizer that guess from a list or from the look of a word
+
+
 class PIIDetector:
     """
     Detects PII and technical secrets in text and structured data
@@ -448,6 +481,7 @@ class PIIDetector:
         self._remove_default_person_recognizers()
         self._remove_default_ssn_recognizers()
         self._use_offline_email_recognizer()
+        self._first_recognizers = {r.id for r in self.analyzer.registry.recognizers}
 
     def _use_offline_email_recognizer(self):
         """Replace Presidio's EmailRecognizer, which downloads a domain list."""
@@ -465,6 +499,7 @@ class PIIDetector:
         if self._extended_loaded:
             return
         self._extended_loaded = True
+        added_before = {r.id for r in self.analyzer.registry.recognizers}
 
         self._add_location_recognizers()
         self._add_company_recognizers()
@@ -485,6 +520,10 @@ class PIIDetector:
         # libpostal address detection (slowest recognizer)
         if self._enable_libpostal_deferred:
             self._add_libpostal_recognizer()
+        self._our_recognizers = self._first_recognizers | {r.id for r in self.analyzer.registry.recognizers} - added_before
+        # A recognizer that somebody else adds, before this or after, is not ours to doubt
+        self._own_patterns = {r.id for r in self.analyzer.registry.recognizers
+                              if r.id not in added_before and r.name == "PatternRecognizer" and set(r.supported_entities) <= {"COMPANY", "LOCATION"}}
 
         # Denylist of common words that should not be detected as PII
         # These are often document headers (e.g. "Email:", "Phone:")
@@ -7925,17 +7964,14 @@ class PIIDetector:
 
             # Filter URL false positives
             if entity.entity_type == "URL":
-                # Skip if it's an email address (contains @)
-                if '@' in entity_text:
+                # Skip if it's an email address. A page can hold an @ too: https://medium.com/@name
+                if '@' in entity_text and not entity_text.lower().startswith(('http://', 'https://', 'www.')):
                     continue
                 # Skip if it's just a domain without protocol (likely email domain)
                 if not entity_text.startswith(('http://', 'https://', 'www.')):
                     # Check if it's a bare domain (no path)
                     if re.match(r'^[a-z]+\.[a-z]{2,4}$', entity_text.lower()):
                         continue
-                # Skip truncated/incomplete URLs
-                if entity_text.endswith('.') or entity_text.endswith('/'):
-                    continue
                 # Skip URLs with OCR artifacts (double dots, spaced dots)
                 if re.search(r'\.\.+|\s+\.\s+', entity_text):
                     continue
@@ -9163,6 +9199,10 @@ class PIIDetector:
                 if span := tidy_place_or_firm(text, e.start, e.end, e.entity_type):
                     tidied.append(replace(e, text=text[slice(*span)], start=span[0], end=span[1]))
                 continue
+            if e.entity_type == "URL":
+                address = without_sentence_marks(e.text)
+                tidied.append(replace(e, text=address, end=e.start + len(address)))
+                continue
             if e.entity_type != "PERSON":
                 tidied.append(e)
                 continue
@@ -9199,7 +9239,13 @@ class PIIDetector:
                           confidence=m.score, pattern_name=m.kind, recognition_metadata={"recognizer_name": "Letopis"})
                 for m in find_with_letopis(text))
 
-        entities = [e for e in entities if not not_a_name(e, text)]
+        entities = [e for e in entities if not not_a_name(e, text)
+                    # "Sobrenome: Nascimento": a field or column for names proves a name that is also a word
+                    and (e.pattern_name == "name_abroad" or not ordinary_here(e, text))
+                    and not ordinary_code_here(e, text)]
+
+        # What is more than a guess: labelled values, exact formats, proven names and everything a user added
+        spoken_for = [e for e in entities if not self._is_weak(e)]
 
         # Types the user switched off go first, so they cannot absorb a match that is wanted
         settings = get_config()
@@ -9287,6 +9333,37 @@ class PIIDetector:
                 e.start, e.end = whole_code(text, e.start, e.end, e.entity_type)
                 e.text = text[e.start:e.end]
 
+        switches = settings.get_enabled_integrations()
+        # The model learned English only. In Spanish or German text it takes ordinary words for private ones
+        # One Chinese or Korean letter says as much as three Latin ones
+        english = not language_of(text)
+        if english and not text.isascii():
+            letters = [1 if ord(c) < 0x250 else -3 if ord(c) > 0x3000 else -1 for c in text if c.isalpha()]
+            english = -sum(x for x in letters if x < 0) * 3 <= sum(x for x in letters if x > 0)
+        reading = read(text) if english and (switches.get("word_model") or switches.get("word_model_cuts")) else None
+        # The learned model drops guesses that only one weak source made, if it is certain they are ordinary English
+        if english and switches.get("word_model_cuts"):
+            weak = [e for e in entities if self._only_a_guess(e, spoken_for)]
+            drop = {id(e) for e, gone in zip(weak, mere_guesses(text, [(e.start, e.end) for e in weak], reading)) if gone}
+            entities = [e for e in entities if id(e) not in drop]
+        # Words of the sentence or the form that a find took along, labels taken for places, product codes taken for users
+        entities = tidy(text, entities, self._is_ours)
+        # Last, it adds what is still readable
+        if english and switches.get("word_model"):
+            seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
+            more = [PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score,
+                              pattern_name=m.kind, recognition_metadata={"recognizer_name": "WordModel"})
+                    for m in find_unseen(text, seen, reading=reading)]
+            entities.extend(e for e in tidy(text, more, self._is_ours) if settings.is_enabled(e.entity_type) and e.confidence >= (settings.user_threshold(e.entity_type) or 0)
+                            and not any(a < e.end and e.start < b for a, b in left_alone)
+                            and not implausible(e, text, lower) and not only_ordinary_words(e, text) and not not_a_name(e, text))
+
+        seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
+        entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
+                                  recognition_metadata={"recognizer_name": "LastGaps"})
+                        for m in gaps(text, seen) if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
+                        and not any(x < m.end and m.start < y for x, y in left_alone))
+
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width
         # character lands on the wrong characters.
@@ -9298,10 +9375,31 @@ class PIIDetector:
 
         return entities
 
+    def _is_ours(self, e: PIIEntity) -> bool:
+        """Not from a recognizer that a user added, nor from encoded text, where the positions are not those of the words."""
+        found_by = (e.recognition_metadata or {}).get("recognizer_identifier")
+        return (found_by is None or found_by in self._our_recognizers) and not (e.pattern_name or "").startswith("encoded_")
+
+    def _is_weak(self, e: PIIEntity) -> bool:
+        """From the name finder, or from our own patterns for firms, places and headings in bold."""
+        about = e.recognition_metadata or {}
+        if e.entity_type == "PERSON" and about.get("recognizer_name") == "PersonRecognizer":
+            return set(str(about.get("detection_source", "")).split("+")) <= _NAME_FINDERS
+        if e.entity_type == "PERSON":
+            return e.pattern_name == "labeled_bold_name"
+        return e.entity_type in ("COMPANY", "LOCATION") and about.get("recognizer_identifier") in self._own_patterns
+
+    def _only_a_guess(self, e: PIIEntity, spoken_for: List[PIIEntity]) -> bool:
+        if not self._is_weak(e):
+            return False
+        words = set(re.findall(r"[^\W_]{2,}", e.text.lower()))
+        return not any(x.start < e.end and e.start < x.end
+                       or x.entity_type == "PERSON" and words & set(re.findall(r"[^\W_]{2,}", x.text.lower())) for x in spoken_for)
+
     @staticmethod
     def _column_matches(original_text: str, offsets) -> List:
         # Tabs and rows of spaces are gone from the normalized text, and they hold a table together
-        found = find_columns(original_text) + find_place_columns(original_text)
+        found = find_columns(original_text) + find_place_columns(original_text) + find_word_columns(original_text) + find_people_columns(original_text)
         if offsets is None:
             return found
         spans = [(m, *offsets.to_normalized(m.start, m.end)) for m in found]
@@ -9309,14 +9407,26 @@ class PIIDetector:
 
     @staticmethod
     def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
-        exact = find_structured(text) + list(password_hashes(text)) + find_labelled_ids(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + find_place_parts(text) + list(numbers_and_usernames(text))
+        exact = find_structured(text) + list(password_hashes(text)) + find_labelled_ids(text) + find_free_codes(text) + find_spoken_values(text) + find_national_numbers(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + find_place_parts(text) + list(numbers_and_usernames(text))
+        exact += rest_of_codes(text, [*entities, *exact])
+        exact += same_again(text, [*entities, *exact])
         exact += find_by_context(text, [(x.start, x.end) for x in [*entities, *exact] if x.entity_type == "DATE_TIME"])
+        exact += told_addresses(text)
         exact += rest_of_addresses(text, exact)
         exact += places_again(text, exact)
+        exact += address_runs(text, [*entities, *exact])
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
+        known += written_facts(text)
+        known += numbers_by_place(text, [*entities, *exact, *known])
+        known += other_scripts(text, [(x.start, x.end) for x in [*people, *known]])
+        known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])
         known += last_names_alone(text, {(x.start, x.end, getattr(x, "kind", None) or getattr(x, "pattern_name", None) or "") for x in [*people, *known]})
-        return exact + known + list(complete_names(text, people + known)) + [
+        known += word_names(text, [*people, *known])
+        known += complete_names(text, people + known)
+        known += find_in_own_language(text, [(x.start, x.end) for x in [*people, *known]], [x.end for x in [*entities, *exact] if x.entity_type == "PHONE_NUMBER"])
+        known += names_abroad(text, [(x.start, x.end) for x in [*people, *known] if x.entity_type == "PERSON"], [(x.start, x.end) for x in [*entities, *exact, *known] if x.entity_type == "LOCATION"])
+        return exact + known + [
             *lower_case_names(text), *lower_case_places(text)]
 
     def _deduplicate_entities(self, entities: List[PIIEntity]) -> List[PIIEntity]:

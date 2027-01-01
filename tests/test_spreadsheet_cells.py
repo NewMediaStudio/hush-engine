@@ -126,3 +126,12 @@ def test_names_in_the_first_row(tmp_path, detector, rows, gone, stays):
     spreadsheet.scrub(tmp_path / "in.csv", tmp_path / "out.csv", detector)
     out = (tmp_path / "out.csv").read_text()
     assert not [x for x in gone if x in out] and all(x in out for x in stays)
+
+
+def test_a_name_from_one_column_is_hidden_in_the_others(tmp_path, detector):
+    path = tmp_path / "files.csv"
+    path.write_text("first name,last name,file\nLunara,Vossk,Vossk_1040.pdf\nPeter,Keohane,rates.pdf\nIvo,Marrick,terms.pdf\nJana,Oldrey,prices.pdf\nAnna,Tilling,scan-tilling-2.pdf\n")
+    out = tmp_path / "out.csv"
+    spreadsheet.scrub(path, out, detector)
+    left = out.read_text()
+    assert "Vossk" not in left and "tilling" not in left and "rates.pdf" in left

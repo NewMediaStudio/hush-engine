@@ -277,13 +277,16 @@ Version 1.15, on a Mac with default settings, scored letter by letter:
 
 | Documents | With a leak | False alarms per document |
 |---|---|---|
-| 340 generated forms, letters and records that no rule was tuned on | 1.8% | 0.15 |
-| 150 real student essays (Kaggle), used while improving the rules | 2.0% | 3.5 |
-| The same essays in lower case | 8.7% | 2.0 |
+| 833 generated documents by Gretel, in many fields, that nobody had used before this test | 2.9% | 0.67 |
+| 800 generated documents by NVIDIA (Nemotron-PII), held back from the people and the model that learned from this source | 3.3% | 0.85 |
+| 340 generated forms, letters and records of our own that no rule was tuned on | 0.0% | 0.15 |
+| 150 real student essays (Kaggle), used while improving the rules | 0.7% | 3.6 |
+| The same essays in lower case | 2.0% | 2.3 |
 
-The same people wrote the rules and the generated documents, so expect more misses on yours, and check the result before you
-share it. Most of what is missed is names and unusual addresses. Reproduce with `python -m evaluation --split test`; see
-[evaluation](evaluation/README.md).
+In the NVIDIA documents, general words such as job titles, company names, plain dates and religion count neither way.
+All but the essays were made by a computer, so expect more misses on yours, and check the result before you share it. Other
+languages miss more than English: Italian, French and German least, Arabic, Brazilian Portuguese and simplified Chinese most.
+Reproduce the last three rows with `python -m evaluation`; see [evaluation](evaluation/README.md).
 
 ## Development
 
