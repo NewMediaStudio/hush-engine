@@ -13,6 +13,8 @@ from typing import Dict, FrozenSet, Iterable, Iterator, List, NamedTuple, Option
 
 import hush_engine.data
 
+from .addresses import _everyday
+from .national_numbers import access_cards
 from .structured import Match
 
 _UP = "A-ZÀ-ÖØ-ÞĀĂĄĆČĎĐĒĘĚĞĢĪİĶŁĽĻŃŇŅŌŐŒŘŚŠŞȘŤȚŪŮŰŲŴŶŹŽŻ"
@@ -40,12 +42,13 @@ class Language(NamedTuple):
     extension: Pattern
     things: Pattern
     call: Pattern
+    more: List[Tuple[str, str, Pattern]]
     sample: str  # Small words that make a text this language, for tests
 
 
 def _signs(words: str) -> str:
     """The text was normalized: "n.º" has become "n.o"."""
-    return words.replace("º", "[ºo°]").replace("ª", "[ªa]")
+    return re.sub(r"(?<![\[°])º(?![\]°])", "[ºo°]", words.replace("[°º]", "[ºo°]").replace("[ºo°]", "\0")).replace("\0", "[ºo°]").replace("ª", "[ªa]")
 
 
 # --- Numbers after a label --------------------------------------------------------------------
@@ -63,8 +66,18 @@ _USER = re.compile(r"(?<![^\W_])(?i:usuari[oa]|utilizador[a]?|usuári[oa]|utilis
 # "o chamado 482913 foi fechado": a noun for something with a number, and a number that is no amount, year or date
 _THING_NUMBER = (r"(?:[ ](?:n\.?[ºo°r]\.?|n[°º]|num\.?|nummer|número|numero|numéro|nr\.?|de|é|es|è|ist|is|est|#))?[ ]?[:#]?[ ]?(?P<value>(?=(?:[^\s\d]{0,6}\d){LEAST})[A-Z0-9][A-Z0-9./\-]{3,30}(?<![./\-]))"
                  r"(?![\w%€$£]|[.,/\-]\w|[ ]?(?:%|€|\$|£|R\$|EUR|USD|BRL|CHF|(?:euro|reai|real|peso|dól|dol|franc|mil|unid|unit|stuk|stück|pessoa|persona|person|client|hora|heure|ore|stunden|uur|dia|día|jour|giorn|tag|dag|km|kg|metr|mètr|pont|point|punt)))")
+# After a label or inside a sentence: "placa: RKT4B17", "inscrita na OAB sob nº 61.382/CE"
+_THEN = (r"[\"'”]?(?:" + _MARKS + r"|[ ]?[#][ ]?|[ ](?:(?:sob |de |con |com |avec |con il |mit der |met )?(?:o |el |il |le |la |het )?(?:n\.?[ºo°r]\.?|n[°º]|num\.?|nummer|número|numero|numéro|nr\.?)|é|es|è|ist|is|est)[ ]|[ ])[\"'“]?[ ]?"
+         r"(?:(?:n\.?[ºo°r]\.?|n[°º]|nr\.?)[ ]?)?")
+_MORE = (("plate", "VEHICLE", "labelled_plate", r"(?=[A-Z\d \-]{0,8}\d)(?=[\d \-]{0,8}[A-Z])[A-Z\d]{1,4}(?:[ \-]?[A-Z\d]{1,4}){1,2}|(?=[A-Z]*\d)[A-HJ-NPR-Z\d]{17}|\d{9,11}"),
+         ("licence", "ID", "labelled_licence", r"/?(?:[A-Z]{2}[ \-]?)?\d{1,3}\.\d{3}(?:[ ]?[/\-][ ]?[A-Z]{2})?|/?(?:[A-Z]{2}[ \-]?)?\d{4,11}(?:[ ]?[/\-][ ]?[A-Z]{1,2})?"),
+         ("health", "ID", "labelled_health_number", r"[A-Z]{0,4}[ \-]?\d[\dA-Z .\-]{3,24}\d"),
+         ("account", "BANK_NUMBER", "labelled_account", r"\d[\d.]{2,14}-[\dXx]|(?<=[\"':=| ])\d{6,20}"))
 _AMOUNT = re.compile(r"\d{1,3}(?:[.]\d{3})+|\d{1,4}([./\-])\d{1,2}\1\d{1,4}")
 _A_PHONE = r"(?P<value>(?:\+|00)?\(?\d[\d ()./\-]{6,18}\d)(?![\w]|[.,/\-]\d)"
+_DAY_OR_YEAR = re.compile(r"(?:19|20)\d\d|\d{1,4}([./\- ])\d{1,2}\1\d{1,4}")
+_LOGIN = re.compile(r"(?<![^\W_])(?i:login|usuari[oa]|utilizador[a]?|usuári[oa]|nome de usuário|nombre de usuario|utilisateur|nom d['’]utilisateur|utente|nome utente|benutzer(?:name)?|gebruiker(?:snaam)?|identifiant|inlognaam|anmeldename|username)"
+                    r"[\"']?[ ]?(?:\*\*|[:=|>]){1,3}[ ]?[\"'“]?(?P<value>[a-z][a-z0-9_.\-]{3,30}(?<![.\-]))(?![\w@ ]|[.\-]\w)")
 # German and Italian courts: "138 Js 6138/23", "1138/2023 RGNR"
 _COURT_FILE = re.compile(r"(?<![\w./\-])(?:\d{1,4}[ ][A-Z][A-Za-z]{0,3}[ ]\d{1,6}/\d\d(?:\d\d)?|\d{1,6}/(?:19|20)\d\d[ ](?:RGNR|R\.G\.N\.R\.|R\.?G\.?)|C/\d\d/\d{5,7}(?:[ ]/[ ]\w{2}[ ]\w{2}[ ][\d\-]{4,8})?)(?![\w/])")
 
@@ -127,6 +140,7 @@ def _languages() -> Dict[str, Language]:
             re.compile(rf"[ ]?[,/(]?[ ]?(?:{d['extension']})[ ]?[:#]?[ ]?\d{{2,6}}\)?(?!\d)", re.IGNORECASE),
             re.compile(rf"(?<![^\W_])(?:(?P<staff>(?i:{d['people_numbers']}))|(?i:{d['things']}))" + _THING_NUMBER.replace("LEAST", "4")),
             re.compile(rf"(?<![^\W_])(?:{d['call']})(?![^\W\d_])[^\d\n]{{0,25}}?" + _A_PHONE, re.IGNORECASE),
+            [(kind, name, re.compile(rf"(?<![^\W_])(?i:{_signs(d[key])})" + _THEN + f"(?P<value>{value})(?![\\w]|[.,/\\-]\\d)")) for key, kind, name, value in _MORE],
             " ".join([w for w in d["common"].split() if w not in _ALSO_ENGLISH] * 40))
     return out
 
@@ -146,6 +160,11 @@ def language_of(text: str) -> Optional[Language]:
         hits = [w for w in words if (w in language.small and w not in _ALSO_ENGLISH) or (len(w) > 3 and w in language.ordinary and w not in english)]
         if len(hits) > most and len(set(hits)) >= 3 and len(hits) >= max(3, len(words) * (0.012 if len(set(hits)) >= 7 else 0.03)):
             best, most = language, len(hits)
+        elif len(hits) > most and len(words) < 60 and len(set(hits)) >= 2:
+            # A short text: two words of its own, and every third word is a small word of the language
+            small = [w for w in words if w in language.small]
+            if len(set(small)) >= 3 and len(small) * 3 >= len(words):
+                best, most = language, len(hits)
     return best
 
 
@@ -335,6 +354,14 @@ def find_in_own_language(text: str, people: Iterable[Tuple[int, int]], phones: I
         value, digits = m["value"], sum(c.isdigit() for c in m["value"])
         if not _AMOUNT.fullmatch(value) and digits >= (4 if m["staff"] and not re.fullmatch(r"(?:19|20)\d\d", value) else 5):
             out.append(Match(m.start("value"), m.end("value"), "EMPLOYEE_ID" if m["staff"] else "ID", 0.85, "numbered_thing"))
+    out += access_cards(text)
+    for kind, name, pattern in language.more:
+        for m in pattern.finditer(text):
+            if not _AMOUNT.fullmatch(m["value"]) and not _DAY_OR_YEAR.fullmatch(m["value"]) or name == "labelled_licence" and re.search("[:/]", text[m.start():m.start("value")]):
+                out.append(Match(m.start("value"), m.end("value"), kind, 0.9, name))
+    for m in _LOGIN.finditer(text):
+        if not _plain_word(language, m["value"]) and not _everyday(m["value"]):
+            out.append(Match(m.start("value"), m.end("value"), "USERNAME", 0.9, "labelled_username"))
     for m in language.call.finditer(text):
         if 7 <= sum(c.isdigit() for c in m["value"]) <= 14 and not _AMOUNT.fullmatch(m["value"]):
             out.append(Match(m.start("value"), m.end("value"), "PHONE_NUMBER", 0.9, "phone_after_word"))

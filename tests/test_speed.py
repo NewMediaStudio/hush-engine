@@ -23,7 +23,7 @@ from hush_engine.detectors.word_model import find_unseen
 SIZE = 5000
 _UNITS = {
     "one long word": "a", "digits": "1234567890", "at signs": "a@", "apostrophes": "'", "newlines": "\n", "commas": ",", "tabs": "\t", "json": '{"a": "b", "city": 12}, ',
-    "csv": "Dana Whitlock,Port Ulwick,Called back late\n", "password": "password ", "capital words": "Aaa Bbb ", "all capitals": "AAA BBB ", "joined capitals": "Aaa-Bbb-", "house numbers": "12 Aaa, ", "flats": "Flat 2, ", "passphrase": "password is aaa bbb ccc ", "birth": "born on the ", "network": "1.2.3.4,", "colons": "ab:", "номер": "дело номер ", "案号": "案号", "رقم": "القضية رقم ", "번호": "사건 번호 ", "email": "a.b@c.d.", "brazil": "Vila Rosa, 32, 61382-177 Lago / CE ", "calle": "Calle de la Paz ", "straat": "Aaastraat ", "number field": "número de ", "titles": "Dr. ",
+    "csv": "Dana Whitlock,Port Ulwick,Called back late\n", "password": "password ", "capital words": "Aaa Bbb ", "all capitals": "AAA BBB ", "joined capitals": "Aaa-Bbb-", "house numbers": "12 Aaa, ", "flats": "Flat 2, ", "passphrase": "password is aaa bbb ccc ", "birth": "born on the ", "network": "1.2.3.4,", "colons": "ab:", "номер": "дело номер ", "案号": "案号", "رقم": "القضية رقم ", "번호": "사건 번호 ", "email": "a.b@c.d.", "brazil": "Vila Rosa, 32, 61382-177 Lago / CE ", "card": "HID Card ", "digits card": "HID 123 ", "calle": "Calle de la Paz ", "straat": "Aaastraat ", "number field": "número de ", "titles": "Dr. ",
     "chat": "[10:00] Abc: hi\n",
 }
 TEXTS = {name: (unit * (SIZE // len(unit) + 1))[:SIZE] for name, unit in _UNITS.items()}

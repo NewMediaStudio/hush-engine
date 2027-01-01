@@ -123,6 +123,31 @@ _CHINESE_PASSPORT = re.compile(_L + r"(?:[EGDSP]\d{8}|E[A-HJ-NP-Z]\d{7})" + _R)
 _LICENCE_PREFIX = re.compile(r"(?<![A-Za-z0-9])DL[ ]?#[ ]?[A-Z]?\d{6,12}(?![A-Za-z0-9])")
 
 
+# "HID iCLASS: FC 212 — Card 61382; Wiegand: 0213861382"
+_KEY = r"(?:HID|iCLASS|Seos|MIFARE|DESFire|Prox(?:Card)?|Wiegand|RFID|NFC|CSN|Facility Code|(?:Apple|Google|Samsung) (?:Wallet|Pay)|Mobile Access)"
+_ACCESS = re.compile(rf"(?<![\w])(?:{_KEY}|FC(?=[ ]?\d{{2,4}}\W{{1,5}}(?:Card|CN)))(?![a-z])")
+_ACCESS_PART = re.compile(rf"[ #:—–;,/()\-.]{{0,4}}(?:(?:{_KEY}|Card|Badge|UID|ID|FC|CN|No|credencial|tarjeta|cartão|carte|Karte|pas)(?![a-z])|배지|카드|徽章|卡|карта|пропуск|بطاقة|[A-Z]{{0,4}}-?\d[\dA-Fa-f:\-]{{1,30}}(?!\w))")
+
+
+def access_cards(text: str) -> Iterator[Match]:
+    """Cards of a building, with the words of their maker. Only for documents in other languages."""
+    done = 0
+    for m in _ACCESS.finditer(text):
+        if m.start() < done:
+            continue
+        end = at = m.end()
+        for _ in range(10):
+            part = _ACCESS_PART.match(text, at)
+            if not part:
+                break
+            at = part.end()
+            if text[at - 1].isdigit() or sum(c.isdigit() for c in part.group()) > 2:
+                end = at
+        done = at
+        if sum(c.isdigit() for c in text[m.end():end]) >= 4:
+            yield Match(m.start(), end, "ID", 0.9, "access_card")
+
+
 def _taiwan(value: str) -> bool:
     n = _LETTER[value[0]]
     return (n // 10 + n % 10 * 9 + sum(int(d) * w for d, w in zip(value[1:], (8, 7, 6, 5, 4, 3, 2, 1, 1)))) % 10 == 0
@@ -149,6 +174,7 @@ def _find(text: str) -> Iterator[Match]:
     if not _OTHER_SCRIPT.search(text):
         return
     yield from _with_labels(text)
+    yield from access_cards(text)
     for entity, kind, pattern in _OTHER_SHAPES:
         for m in pattern.finditer(text):
             a, b = m.span("value") if "value" in pattern.groupindex else m.span()

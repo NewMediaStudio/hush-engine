@@ -12,6 +12,7 @@ import os
 import random
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 
 LOCALES = {"pt": "pt_BR", "nl": "nl_NL", "ru": "ru_RU", "ar": "ar_AA", "zh": "zh_CN"}
@@ -28,6 +29,14 @@ RECORDS = {
         "email": ("E-mail;Email|E-mail para contato;Correio eletrônico", "manda para _ por favor|respondam em _ até sexta"),
         "customer": ("Nº do pedido;Código do cliente;Protocolo;Contrato nº|Número da apólice;Ordem de serviço;Chamado;Nº do processo interno", "o protocolo é _, guarde;abri o chamado _ ontem;pedido _ enviado|o sinistro _ foi aberto;a proposta _ está em análise;boleto do contrato _ vencido"),
         "staff": ("Matrícula;ID do funcionário;Crachá|Registro do servidor;Código do colaborador;Nº funcional", "matrícula _ bateu o ponto;servidora de matrícula nº _|o crachá _ foi bloqueado;funcionário _ desligado"),
+        "first": ("Nome;Filho|Mãe;Apelido", "oi _, tudo bem?;a _ já foi embora;pergunta pro _ se ele vem;minha filha _ está doente|bom dia _!;o _ me ligou ontem;fala com a _ do financeiro;meu marido, _, vai buscar"),
+        "user": ("Usuário;Login|Nome de usuário;Usuário do sistema", "o login dela é _ no sistema|entrou com o usuário _ às dez"),
+        "social": ("Instagram;Twitter|Perfil;Telegram", "me segue lá: _;achei o perfil _ no insta|o insta dele é _ se quiser"),
+        "password": ("Senha;Senha provisória|Senha de acesso;Senha do Wi-Fi", "a senha é _ não conta pra ninguém|sua nova senha: _"),
+        "account": ("Conta corrente;Conta|Conta poupança;Conta para depósito", "deposita na conta _ do Itaú|agência 0613 conta _ por favor"),
+        "health": ("Cartão SUS;Carteirinha do convênio|CNS;Número do plano;Prontuário", "carteirinha _ do plano|o prontuário _ sumiu"),
+        "licence": ("CRM;OAB|Registro profissional;COREN", "médico, CRM _, atendeu|advogada inscrita na OAB sob nº _"),
+        "plate": ("Placa;Placa do veículo|Veículo placa;RENAVAM", "o carro placa _ bateu|moto de placa _ apreendida"),
         "address": ("Endereço;Endereço residencial|Logradouro;End.;Endereço de cobrança", "moro na _ faz tempo;entregar na _ até as 18h|residente e domiciliado na _;o escritório fica na _"),
     },
     "nl": {
@@ -80,6 +89,10 @@ AROUND = {
 }
 
 
+def _plain(name):
+    return re.sub(r"[^a-z]", "", unicodedata.normalize("NFD", name.lower()))
+
+
 def _value(kind, language, fake, rng):
     n = lambda k: "".join(rng.choice("0123456789") for _ in range(k))
     up = lambda k: "".join(rng.choice("ABCDEFGHJKLMNPRSTUVWXZ") for _ in range(k))
@@ -101,6 +114,23 @@ def _value(kind, language, fake, rng):
         return rng.choice([v, re.sub(r"\D", "", v), v.replace(".", "")])
     if kind == "rg":
         return rng.choice([f"{n(2)}.{n(3)}.{n(3)}-{n(1)}", n(9), f"MG-{n(2)}.{n(3)}.{n(3)}", f"{n(2)}.{n(3)}.{n(3)}-X"])
+    if kind == "first":
+        return fake.first_name()
+    if kind == "user":
+        a, b = (_plain(x) for x in (fake.first_name(), fake.last_name()))
+        return rng.choice([f"{a}.{b}", f"{a[0]}{b}", f"{a}_{b}{n(2)}", f"{b}{n(3)}"])
+    if kind == "social":
+        return "@" + _plain(fake.first_name()) + rng.choice(["_", "."]) + _plain(fake.last_name()) + rng.choice(["", n(2)])
+    if kind == "password":
+        return rng.choice([f"{_plain(fake.first_name()).title()}@{n(4)}", f"{up(1)}{up(5).lower()}#{n(3)}!", f"{_plain(fake.last_name())}{n(4)}"])
+    if kind == "account":
+        return rng.choice([f"{n(5)}-{n(1)}", f"{n(6)}-{n(1)}", f"{n(2)}.{n(3)}-{n(1)}"])
+    if kind == "health":
+        return rng.choice([f"{n(3)} {n(4)} {n(4)} {n(4)}", n(15), n(8)])
+    if kind == "licence":
+        return rng.choice([f"{rng.choice(['SP', 'RJ', 'MG'])} {n(6)}", f"{n(5)}/{rng.choice(['SP', 'BA'])}", f"{n(3)}.{n(3)}/RS", f"/{rng.choice(['SP', 'PR'])} {n(3)}.{n(3)}"])
+    if kind == "plate":
+        return rng.choice([f"{up(3)}-{n(4)}", f"{up(3)}{n(1)}{up(1)}{n(2)}", f"{up(3)} {n(4)}"])
     if kind == "cnh":
         return n(11)
     if kind == "bsn":

@@ -99,6 +99,28 @@ def test_national_numbers(detector, text, value):
     assert shown(detector, text, value) == ""
 
 
+@pytest.mark.parametrize("sentence, value", [
+    ("O carro placa RKT 4817 bateu ontem e a seguradora já foi avisada.", "RKT 4817"),
+    ("O médico, CRM 61382/CE, também atendeu a paciente que não veio ontem.", "61382/CE"),
+    ("Não recebi nada ainda, e o chamado 613821 foi fechado sem resposta.", "613821"),
+    ("Você não precisa vir, me liga no 85 6138-2177 depois das seis.", "85 6138-2177"),
+    ("Moro na Vila Rosa, 32, Centro, 61382-177 Lagoa Alta / CE e não recebo nada.", "Vila Rosa, 32, Centro, 61382-177 Lagoa Alta / CE"),
+    ("De klant heeft ook een kenteken: 61-RKT-8 en dat is niet van haar.", "61-RKT-8"),
+    ("Uw melding 2031/61382 is ontvangen en wordt door ons bekeken.", "2031/61382"),
+    ("Esta tarjeta ya no funciona porque es una HID Card 61382 y también la otra.", "HID Card 61382"),
+])
+def test_values_inside_sentences(detector, sentence, value):
+    assert shown(detector, sentence, value) == ""
+
+
+@pytest.mark.parametrize("text", [
+    "O pedido tem 15000 unidades e a conta fecha em 2024, mas não há pressa para nós.",
+    "De bestelling van 12000 stuks is ook niet op tijd en het contract loopt tot 2026.",
+])
+def test_quantities_stay_readable(detector, text):
+    assert all(e.entity_type in ("DATE_TIME", "FINANCIAL") for e in detector.analyze_text(text))
+
+
 @pytest.mark.parametrize("text", [
     "В деле 250 страниц, договор на 3 года. Сотрудников: 1250, заявок 5400 за месяц.",
     "عدد الموظفين 1250 وعدد الطلبات 5400 في الشهر",
