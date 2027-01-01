@@ -79,6 +79,8 @@ _SHAPES = (
 
 def _fits(value: str, sure: bool = True) -> bool:
     """Could this whole value be the name of a person?"""
+    if value in _JA_NOT:
+        return False
     if re.fullmatch(_JA_LAST, value):        # "阿部" ends like a department
         return True
     if not value or _NOBODY.fullmatch(value) or not_a_person(value) or _ASKS.fullmatch(value):
@@ -245,7 +247,7 @@ _AR_SPOTS = [(free, re.compile(p)) for free, p in (
     (True, rf"(?<!{_AR})و?(?:اقترح|اقترحت|عارض|عارضت|أجاب|أجابت|حضر|حضرت|غاب|غابت|وصل|وصلت|غادر|غادرت|سافر|سافرت|استقال|استقالت|توفي|توفيت|اتصل[ ]بي|اتصلت[ ]بي|(?:درست|سافرت|تحدثت|تكلمت|عملت|اجتمعت)[ ]مع|التقيت|قابلت)[ ](?P<n>(?!ال){_AR}{{3,}}[ ]{_AR}{{3,}})"
            rf"(?=[ ]?(?:[،,.؟!\n]|$)|[ ](?:من|في|على|ضد|إلى|عن|و|اليوم|أمس|ليلة|غدا|قبل|بعد|صباح|مساء|ال|ب{_AR}{{3,}}))"),
     # "ضغط سمير شتية", "حساب دريد حرب": what people have
-    (True, rf"(?<!{_AR})[وبلف]?(?:حساب|صور|ضغط|فوز|إجازة|رحلة|بيت|منزل|سيارة|هاتف|زوج|زوجة|ابن|ابنة|والد|والدة|شقيق|شقيقة|انتخاب|تعيين|وفاة|زفاف|استقالة|راتب|شهادة|ملف)[ ](?P<n>(?!ال){_AR}{{3,}}[ ]{_AR}{{3,}})(?=[ ]?(?:[،,.؟!\n]|$)|[ ](?:من|في|على|عن|إلى|أمس|اليوم|ليلة|غدا|ساعة|ساعتين|صباح|مساء)(?!{_AR}))"),
+    (True, rf"(?<!{_AR})[وبلف]?(?:زوج|زوجة|ابن|ابنة|والد|والدة|شقيق|شقيقة|إجازة|وفاة|زفاف|استقالة|انتخاب|فوز)[ ](?P<n>(?!ال){_AR}{{3,}}[ ]{_AR}{{3,}})(?=[ ]?(?:[،,.؟!\n]|$)|[ ](?:من|في|على|عن|إلى|أمس|اليوم|ليلة|غدا|ساعة|ساعتين|صباح|مساء)(?!{_AR}))"),
     (True, rf"(?:^|(?<=[.!؟][ ])|(?<=\n))(?:مفقود|التالي|المستفيد|المالك|المؤلف|المحرر|المخرج|المترجم)[ ]?[:،][ ]?(?P<n>(?!ال){_AR}{{3,}}[ ]{_AR}{{3,}})(?=[ ]?(?:[،,.؟!\n]|$))"),
     (True, rf"(?:^|(?<=[.!؟][ ])|(?<=\n))(?P<n>(?!ال|مرحبا|أهلا|حسنا|نعم|طيب|شكرا|عفوا|لا|سلام|تمام|طبعا|أكيد|ممتاز|رجاء|آسف|لحظة|بصراحة|عذرا|حاضر){_AR}{{3,}})،[ ](?=(?:هل|أين|متى|كيف|لماذا|تعال|لو[ ]سمحت|من[ ]فضلك)(?!{_AR}))"),
     (False, rf"(?<!{_AR})و(?P<n>{_AR_NAME}){_AR_END}"),
@@ -255,7 +257,7 @@ _AR_SPOTS = [(free, re.compile(p)) for free, p in (
     (True, rf"(?<!{_AR})[لبو]ـ[ ]?(?P<n>(?!ال){_AR}{{3,}}(?:[ ]ال{_AR}{{3,}})?){_AR_END}"),
     (True, rf"(?<!{_AR})(?:المريضة?|العميلة?|الطالبة?|الموظفة?|المواطنة?|الطفلة?)[ ](?P<n>(?!ال){_AR}{{3,}}(?:[ ]{_AR}{{3,}})?)(?=[،,][ ]?(?:\d|[\u0660-\u0669]|البالغ|عمر))"),
     (False, rf"(?<!{_AR})(?:{_AR}{{1,12}}[ ])(?P<n>{_AR_NAME}){_AR_END}"),
-    (False, rf"(?<!{_AR})(?:{_AR}{{1,12}}[ ])(?:[ولبف]ـ?)(?P<n>{_AR_NAME}){_AR_END}"),
+    (False, rf"(?<!{_AR})(?:{_AR}{{1,12}}[ ])(?:[ولبف]ـ|[ولبف](?={_AR}{{4}}))(?P<n>{_AR_NAME}){_AR_END}"),
     (False, rf"(?:^|[\n،.:؛(][ ]?)(?P<n>{_AR_NAME}){_AR_END}"),
 )]
 _AR_NOT = _AR_STOP | set("""المدعي المدعى المدعية المتهم المتهمة المجني الشركة شركة بنك وزارة مكتب مؤسسة هيئة إدارة ادارة محكمة قسم يستقبل يوم مساء صباح عام شهر سنة تقدم خدمات خدمة عائلته عائلتها عدم قبل بعد جميع كل بعض أي اي نفس نفسه مجهول مجهولين قرار طلب حساب رقم مدير جماعة شباب ثانية أخرى اخرى تفضل تفضلي المحال المُحال المستشار الرائد النقيب العقيد المقدم الضابط المحقق النور الخير الجنسية السجل المدني تاريخ الأحكام الميلاد الشاهد السائق الدكتور الدكتورة الأستاذ الأستاذة السيد السيدة المهندس المهندسة المحامي المحامية أنه إنه أنها إنها بأنه بأنها أنهم لي له لها لنا لهم لك لكم هذا هذه ذلك تلك كل بعض جميع أحد شخص الشخص العميل الموظف المدير الطبيب المريض الطالب الأب الأم الأخ الأخت الجار الناس الرجل المرأة الولد البنت البيت المنزل الشركة المكتب الفريق القسم البنك
@@ -329,7 +331,7 @@ _WEST_NOT = set("""Perfeito Claro Ótimo Certo Obrigado Obrigada Exato Entendido
 
 # What may stand beside a name inside a sentence, where there are no spaces: "由林军主刀", "与温秀华离婚"
 _ZH_SIDE = (rf"(?:(?<![{_H}])|(?<=[由和与跟同给向对被把让叫因找问陪替及是了的任祝问])|(?<=[姐妹哥弟爸妈])|(?<=本人)|(?<=[员师者手友生主东长店])的?|(?<=[店家班组部]的)|(?<=老板)|(?<=同学)|(?<=朋友))")
-_ZH_THEN = (rf"(?:(?![{_H}])|(?=[和与跟同及在已不将会是说把被从向到来去发给也都还曾正现未的当打昨今明没帮很请，丢欠拍就搬指走买卖吃写看听想带拿送收站住去回接得账订量五三两每]|建议|反对|表态|主刀|主持|离婚|结婚|点了|坐在|提出|获得|负责|担任|拒绝|认为|指出|介绍|回答|告诉|要求|同意|打了|买了|写的|的(?:母亲|父亲|妻子|丈夫|儿子|女儿|家|电话|手机|钥匙|车|帮助)))")
+_ZH_THEN = (rf"(?:(?![{_H}])|(?=[和与跟同及在已不将会是说把被从向到来去发给也都还曾正现未的当打昨今明没帮很请，丢欠拍就搬指走买卖吃写看听想带拿送收站住去回接得账订量]|建议|反对|表态|主刀|主持|离婚|结婚|点了|坐在|提出|获得|负责|担任|拒绝|认为|指出|介绍|回答|告诉|要求|同意|打了|买了|写的|的(?:母亲|父亲|妻子|丈夫|儿子|女儿|家|电话|手机|钥匙|车|帮助)))")
 _ZH_FREE = re.compile(rf"{_ZH_SIDE}(?P<n>(?:{_ZH_DOUBLE}|[{_ZH_TOP}])[{_H}]{{1,2}}?){_ZH_THEN}")
 _ZH_FIRM = re.compile(rf"(?:{_ZH_SIDE}|(?<=[到为给由找见收付寄说])|(?<=[，。：；、！？]))(?P<n>[{_ZH_TOP}][{_H}])")
 _ZH_LONG = re.compile(rf"(?P<n>[{_ZH_TOP}][{_H}]{{2}})(?:{_ZH_THEN})|{_ZH_SIDE}(?P<m>[{_ZH_TOP}][{_H}]{{2}})")
@@ -360,7 +362,7 @@ def _spots(text: str) -> Iterator[Span]:
             at = 0
             while m := _ZH_FREE.search(text, at):
                 at = m.start("n") + 1
-                if chinese(m) and all(c in _ZH_OFTEN for c in m["n"][1:]):
+                if chinese(m) and all(c in _ZH_OFTEN for c in m["n"][1:]) and (len(m["n"]) > 2 or m["n"][0] not in _ZH_WEAK or m["n"][1] in _ZH_SURE or not re.match(f"[{_H}]", text[m.end():m.end() + 1])):
                     yield m.span("n")
             for m in _ZH_FIRM.finditer(text):
                 # 丽, 婷 and 伟 are hardly ever anything but part of a name
@@ -369,7 +371,7 @@ def _spots(text: str) -> Iterator[Span]:
             at = 0
             while m := _ZH_LONG.search(text, at):
                 v, at = m["n"] or m["m"], m.start() + 1
-                if all(c in _ZH_OFTEN for c in v[1:]) and not {v[:2], v[1:], v} & (_ZH_WORDS | _ZH_NOT | _ZH_COMMON):
+                if all(c in _ZH_OFTEN for c in v[1:]) and (v[0] not in _ZH_WEAK or v[1:] and v[2] in _ZH_SURE) and (m["n"] or v[1] in _ZH_SURE or v[2] in _ZH_SURE or re.match(_ZH_THEN, text[m.end():]) and re.search(rf"{_ZH_SIDE}$", text[max(0, m.start() - 6):m.start()])) and not {v[:2], v[1:], v} & (_ZH_WORDS | _ZH_NOT | _ZH_COMMON):
                     yield m.span("n" if m["n"] else "m")
         else:
             for m in _JA_ALONE.finditer(text):
@@ -378,7 +380,8 @@ def _spots(text: str) -> Iterator[Span]:
                 if m["n"] not in _JA_LAST_WORDS:
                     yield m.span("n")
             for m in _JA_WHOLE.finditer(text):
-                if m["n"][-1] not in _JA_HEADS and not _PLACE_AFTER.search(m["n"]):
+                # "原因", "林業", "東京": one character and one more are a word
+                if m["n"][-1] not in _JA_HEADS and m["n"] not in _JA_NOT and len(m["n"]) > 2 and not _PLACE_AFTER.search(m["n"]):
                     yield m.span("n")
             for m in _JA_CALL.finditer(text):
                 if m["n"] not in _JA_THINGS and m["n"] not in _JA_NOT:
@@ -431,6 +434,7 @@ _AR_FAMILY = ("ال(?:شمري|عتيبي|قحطاني|حربي|دوسري|غا�
               "موسوي|بغدادي|بصري|موصلي|كربلائي|نجفي|عبيدي|جبوري|دليمي|ساعدي|زبيدي|طائي|ربيعي|تميمي|خزاعي|عامري|حلبي|حمصي|دمشقي|شامي|مصري|مغربي|تونسي|جزائري|ليبي|يمني|حجازي|نجار|حداد|خياط|صباغ|خطيب|خوري|عطار|حلاق|طحان|بيطار|سيد|شريف|"
               "مرزوقي|طرابلسي|قيرواني|صفاقسي|بوعزيزي|فاسي|إدريسي|ادريسي|علوي|بناني|تازي|وزاني|حسني|سلمي|ثقفي|قرشي|مالكي|أنصاري|انصاري|بخاري|ترمذي|رفاعي|صاوي|دسوقي|شاذلي|بدوي|جندي|شرقاوي|منشاوي|طنطاوي|شافعي|حنفي|نابلسي|مقدسي|غزاوي|خليلي|"
               "كرمي|تكريتي|راوي|عاني|حديثي|سامرائي|فتياني|زعبي|عبادي|عدوان|مجالي|حوراني|رواشدة|طراونة|حارثي|يافعي|صنعاني|عولقي|حضرمي|كثيري|معمري|حبسي|بوسعيدي|هنائي|وهيبي|ريامي|خروصي|سيابي|دوري|فهد|سالم|راشد|مري|كواري|نعيم|سليطي|مناعي|مسند|عطية)")
+_AR_NATION = re.compile(r" ال(?:مصري|مغربي|تونسي|جزائري|ليبي|يمني|شامي|حجازي|سيد|شريف|خطيب|نجار|حداد|خياط|صباغ|عطار|حلاق|طحان|بيطار|جندي|بدوي|حديثي|مسند|عاني|فهد|سالم|راشد|مالكي|علوي|حسني|بصري|بغدادي|حلبي|عامري|سلمي|انصاري|أنصاري|خليلي|مقدسي)$")
 _AR_LINKS = {"بن", "ابن", "بنت", "بنو", "آل", "أبو", "ابو", "عبد"}
 _AR_HALVES = {"الدين", "الله", "الرحمن", "العزيز", "الملك", "الكريم", "الرحيم", "الجليل", "القادر", "الحميد", "المجيد", "اللطيف", "الوهاب", "الرزاق", "الستار", "السلام", "الحكيم", "الحليم", "الرؤوف", "الغني", "الفتاح", "الناصر", "الهادي", "الواحد", "المنعم", "المطلب", "الحق", "الباسط", "الخالق"}
 
@@ -588,6 +592,16 @@ def addresses_abroad(text: str, found: Iterable[Span]) -> Iterator[Span]:
 
 # --- All of it ---------------------------------------------------------------------------------------------
 
+def _a_word_here(text: str, a: int, b: int) -> bool:
+    """The same text has it as an ordinary word, with the Arabic article, or as a Japanese place or firm."""
+    value = text[a:b]
+    if re.fullmatch(rf"{_AR}+(?:[ ]{_AR}+)?", value):
+        return any(not w.startswith("ال") and re.search(rf"(?<!{_AR})(?:[وفبك]?ال|لل){w}{_AR_END}", text) for w in value.split(" ")[:1])
+    if re.fullmatch(_JA_LAST, value):
+        return bool(re.search(rf"{value}(?:駅|市|区|町|村|県|空港|株式|商事|銀行|[本支商]?店|社|工業|製作|建設|大学|病院|さん家|グループ)", text))
+    return False
+
+
 def names_abroad(text: str, people: Iterable[Span], places: Iterable[Span] = ()) -> List[Match]:
     """`people` and `places` are the spans found so far."""
     people = {(a, b) for a, b in people if b > a}
@@ -605,13 +619,15 @@ def names_abroad(text: str, people: Iterable[Span], places: Iterable[Span] = ())
                 new.add((a, b + m.end()))
         for m in re.finditer(rf"(?<!{_AR})(?:[ولبف]ـ?)??(?P<n>(?!ال)(?!{_AR_ROLE}{_AR_END}){_AR}{{3,}}[ ]{_AR_FAMILY}){_AR_END}", text):
             first = m["n"].split(" ")[0]
-            if (first[0] not in "وبفل" or _listed(first)) and first not in _AR_NOT and not _NOBODY.fullmatch(first) and not not_a_person(first):
+            # "سفير اليمني", "محل النجار": nations and trades need a given name that is known
+            if (_listed(first) or first[0] not in "وبفل" and not _AR_NATION.search(m["n"])) and first not in _AR_NOT and not _NOBODY.fullmatch(first) and not not_a_person(first):
                 new.add(m.span("n"))
         for m in re.finditer(rf"(?:^|(?<=\n)|(?<=[.،][ ])|(?<=\][ ]))(?P<n>{_AR}{{3,}})(?=[ ]?:)", text):
             if _listed(m["n"]) and m["n"] not in _AR_LABELS:
                 new.add(m.span("n"))
+    new = {x for x in new if not _a_word_here(text, *x)}
     if _OWN.search(text):
-        new |= set(later_mentions(text, people | new))
+        new |= {x for x in later_mentions(text, people | new) if not _a_word_here(text, *x)}
     # "Жан" of "кафе Жан-Жак"
     new = {(a, b) for a, b in new if not (re.match(f"[{_C}]", text[a]) and re.match(r"-[А-ЯЁ]", text[b:b + 2]))}
     return [Match(a, b, "PERSON", 0.85, "name_abroad") for a, b in sorted(new)] + [
