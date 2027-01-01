@@ -6,7 +6,7 @@ import pytest
 
 from hush_engine.detectors.context_evidence import find_by_context, names, places_again, rest_of_addresses
 from hush_engine.detectors.addresses import whole_addresses
-from hush_engine.detectors.same_person import last_names_alone
+from hush_engine.detectors.same_person import NamesOfADocument, last_names_alone
 
 
 def alone(text, full=""):
@@ -75,3 +75,22 @@ def test_the_label_filter_leaves_proven_names():
     text = "Peter Fields signed the form.\n\nThen Fields left the room."
     at = text.rindex("Fields")
     assert any(e.start <= at and at + 6 <= e.end for e in PIIDetector().analyze_text(text))
+
+
+@pytest.mark.parametrize("code,visible", [
+    ("Vossk_1040_2025.pdf", "10402025pdf"), ("scan-vossk-2.png", "scan2png"), ("LunaraVossk7", "7"), ("TaxVossk2024", "Tax2024"), ("2024.05.VOSSK.docx", "202405docx"),
+    ("Vosskamp_2024.pdf", "Vosskamp2024pdf"), ("prevossk_1", "prevossk1"),
+])
+def test_name_as_a_whole_part_of_a_file_name_or_code(code, visible):
+    document = NamesOfADocument()
+    document.add("Peter Vossk", [(0, 11, "labelled_name")])
+    document.add("Name: Lunara Vossk", [(6, 18, "labelled_name")])
+    document.first.add("lunara")
+    hidden = {i for m in document.matches(code) for i in range(m.start, m.end)}
+    assert "".join(c for i, c in enumerate(code) if i not in hidden and c.isalnum()) == visible
+
+
+def test_a_name_that_is_a_word_keeps_ordinary_codes():
+    document = NamesOfADocument()
+    document.add("Peter Stone", [(0, 11, "labelled_name")])
+    assert [m.start for m in document.matches("Stone_lease.pdf, stone-built, long_stone_wall.txt, Stone walls")] == [0]

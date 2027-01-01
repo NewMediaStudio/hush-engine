@@ -3,7 +3,7 @@
 
     python tools/tune_word_model.py DOCS.jsonl FOUND.json [--weights FILE]
 
-FOUND.json comes from `python -m evaluation.study DOCS.jsonl --without-model --save FOUND.json`.
+FOUND.json comes from `python -m evaluation.word_model DOCS.jsonl --without-model --save FOUND.json`.
 Use the held-out part that tools/train_word_model.py writes. Prints totals, no values.
 """
 
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from evaluation.study import OTHER  # noqa: E402
+from evaluation.word_model import OTHER  # noqa: E402
 from hush_engine.detectors import word_model as w  # noqa: E402
 
 STEPS = (-2, -1.5, -1, -0.5, 0, 0.5, 1, 2)

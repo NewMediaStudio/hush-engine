@@ -252,3 +252,11 @@ Rules for places, streets, names and times were written after reading misses in 
 Round two: every part of an address (`rest_of_addresses`) and last names alone (`detectors/same_person.py`). On our own invented layouts, addresses hidden to the last part went from 47% to 96%, and lone last names from 54% to 86%. A last name that is also a word needs a known first name beside it in the full name; after a first name that is a word too ("Grace Stone") it can stay readable.
 
 Merged with the third round on IDs and secrets and the second on false alarms. The filter that keeps headings and table labels readable leaves names alone that the document itself proves (`_PROVEN` in `ordinary_text.py`); without that, "Fields" after "Peter Fields" and last names in a column were readable again.
+
+## Names and addresses, the rare misses (31 December 2026, unreleased)
+One readable value spoils a document, so this round counts documents, with all optional models off. On half of an outside set whose misses were not read, documents that
+still show a name or address went from 13.9% to 5.7% (half that was read: 13.5% to 2.5%), with no more false alarms.
+- New: `detectors/whole_names.py` (all parts of a name, nicknames, later mentions), `detectors/told_addresses.py` (addresses after words that announce one), and
+  `NamesOfADocument` in `same_person.py` (a name in file names and codes, across blocks, pages and columns).
+- Invented names from 20 groups of languages in 54 layouts: part of a name still shows in 9.5% of cases, from 28%.
+- Still open: two unlisted names together in a sentence ("Fiorenza Colantuoni paid"), unlisted names in small letters, a lone unlisted first name, lone towns after "in".
