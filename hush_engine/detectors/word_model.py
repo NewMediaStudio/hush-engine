@@ -303,13 +303,16 @@ def mere_guesses(text: str, guesses: Sequence[Tuple[int, int]], reading) -> List
     if not _in_english(text, places):
         return [False] * len(guesses)
     limit, starts, out = CERTAIN * _model().scale, [a for a, _ in places], []
+    _, _, ordinary, _ = _lists()
     for a, b in guesses:
         i = max(0, bisect_right(starts, a) - 1)
         i += places[i][1] <= a
         j = bisect_left(starts, b)
         around = places[max(0, i - 40):j + 40]
         line = text[text.rfind("\n", 0, a) + 1:b + 60]
-        out.append(text[a:b].isascii() and not any(c.isalpha() and ord(c) > 0x24F for c in line) and _in_english(text, around)
+        # "Annaharper": a word that English does not know may be a name run together, whatever the model says
+        known = all(len(w) < 4 or w in ordinary or w.endswith("s") and w[:-1] in ordinary for w in re.findall(r"[^\W\d_]+", text[a:b].lower()))
+        out.append(known and text[a:b].isascii() and not any(c.isalpha() and ord(c) > 0x24F for c in line) and _in_english(text, around)
                    and j > i and all(score[k, 0] - score[k, 1:].max() > limit for k in range(i, j) if text[places[k][0]].isalnum()))
     return out
 

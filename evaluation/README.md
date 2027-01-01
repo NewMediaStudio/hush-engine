@@ -79,7 +79,7 @@ None of their texts or values are in this repository. `python -m evaluation.stud
 **It can also remove a guess.** `mere_guesses` drops a find when all of this is true:
 
 - Its only source is the name finder, or our own patterns for firms, places and headings in bold. Labelled values, exact formats, proven names, later mentions of them, and recognizers that a user adds are never dropped.
-- The model is certain (a margin of 8) that every word of it is ordinary text.
+- The model is certain (a margin of 8) that every word of it is ordinary text, and English knows each of them.
 - The text has 40 words or more, and the words around the find are English. The model knows no other language.
 
 `enabled_integrations["word_model_cuts"] = False` switches only this off. `--without-cuts` does so in the evaluation.

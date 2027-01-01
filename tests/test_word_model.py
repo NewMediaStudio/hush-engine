@@ -173,6 +173,12 @@ def test_ordinary_words_are_dropped_and_names_are_not():
     assert not doubted(LONG + "Please ask Oyelade about the paint.", "Oyelade")
 
 
+def test_a_word_that_english_does_not_know_is_kept(monkeypatch):
+    monkeypatch.setattr(word_model, "CERTAIN", -1000.0)         # as if the model were certain of everything
+    assert doubted(LONG + "The shelves are made of oak.", "shelves")
+    assert not doubted(LONG + "Annaharper will be there to help.", "Annaharper")
+
+
 def test_short_texts_are_left_alone():
     assert not doubted("The shelves are made of oak.", "shelves")
 
