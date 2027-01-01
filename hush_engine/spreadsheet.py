@@ -17,6 +17,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from . import presets
 from .detectors.name_evidence import looks_like_full_name
+from .detectors.same_person import NamesOfADocument
 
 MIN_CONFIDENCE = 0.5
 _CHUNK = 25            # values checked together
@@ -29,6 +30,7 @@ _NUMBER_HEADING = re.compile(
     re.IGNORECASE)
 _PLAIN_NUMBER = re.compile(r"^[-+$€£(]?\d{1,6}(?:[.,]\d+)*%?\)?$")
 # Headings that name a private column outright, for when its values look like plain words
+_LAST_NAMES = re.compile(r"^(?:.*[ _])?(?:last|family)[ _]?name$|^surname$", re.I)
 _PRIVATE_HEADING = [
     (re.compile(r"^(?:(?:first|last|middle|full|given|family|maiden|legal|preferred|patient|client|customer|employee|student|"
                 r"contact|spouse|parent|guardian)[ _]?)+name$|^(?:surname|forename|name|contact(?: person)?|owner|author|assigned to|"
@@ -169,6 +171,7 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
     # With a type switched off, its cells must survive: clear single cells, not columns
     single_cells = not all(settings.get_enabled_entities().values())
     scan, detections = _Scanner(detector, locales), []
+    people, seen = NamesOfADocument(), {}        # names of the whole book, and what is private so far in each column
 
     def add(ref, label, hits: Iterable[Tuple[str, float]], **extra):
         hits = list(hits)
@@ -212,6 +215,10 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
             left_alone = {v for v in body if "@" in v} if not settings.is_enabled("EMAIL_ADDRESS") else set()
             if named and set(body) - left_alone:
                 hits = hits or {next(v for v in body if v not in left_alone): (named, 0.9)}
+            for v in body if named == "PERSON" else [v for v, (kind, _) in hits.items() if kind == "PERSON"]:
+                people.add(v, [(0, len(v), "column_person" if named else "")])
+                if named and _LAST_NAMES.match(heading) and " " not in v:
+                    people.add_last(v)
             if not hits:
                 continue
             whole = bool(named) or checked < len(to_check) or (not single_cells and mostly)
@@ -220,9 +227,40 @@ def find(book: Book, detector, locales=None) -> List[Dict[str, Any]]:
                 cells = sorted(r for v, rows in places.items() if v and v not in left_alone for r in rows if r or data_first)
             elif whole and data_first:
                 cells = sorted(r for v, rows in places.items() if v for r in rows)
+            seen[t, c] = None if whole else set(cells)
             add(f"column:{t}:{c}", f"{where}Column: {first if first and not data_first else c + 1}", hits.values(),
                 sheet=table.title, column=first or c, cells=cells)
+    if settings.is_enabled("PERSON"):
+        _add_later_mentions(book, people, seen, detections, add)
     return detections
+
+
+def _add_later_mentions(book, people, seen, detections, add) -> None:
+    """Cells that repeat a name found in another cell: "Vossk_1040.pdf" in a column of files."""
+    checked: Dict[str, bool] = {}
+    for t, table in enumerate(book.tables):
+        where = f"{table.title} › " if table.title and len(book.tables) > 1 else ""
+        for c in range(max((len(r) for r in table.rows), default=0)):
+            before = seen.get((t, c), set())
+            if before is None:      # the whole column goes already
+                continue
+            rows = []
+            for r, row in enumerate(table.rows):
+                value = cell_text(row[c]) if c < len(row) else ""
+                if r and value and r not in before:
+                    if value not in checked:
+                        checked[value] = next(people.matches(value), None) is not None
+                    if checked[value]:
+                        rows.append(r)
+            if not rows:
+                continue
+            ref = f"column:{t}:{c}"
+            if known := next((d for d in detections if d["ref"] == ref), None):
+                known["cells"] = sorted({*known["cells"], *rows})
+                known["entity_types"] = list(dict.fromkeys([*known["entity_types"], "PERSON"]))
+            else:
+                first = cell_text(table.rows[0][c]) if c < len(table.rows[0]) else ""
+                add(ref, f"{where}Column: {first or c + 1}", [("PERSON", 0.8)] * len(rows), sheet=table.title, column=first or c, cells=rows)
 
 
 # --- Writing ----------------------------------------------------------------------------

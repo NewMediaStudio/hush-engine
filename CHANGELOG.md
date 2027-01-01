@@ -5,6 +5,13 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Names inside file names, logins and codes:** a name found once is hidden in "Vossk_1040.pdf", "scan-vossk-2.png" and "LunaraVossk7" too. In pictures, PDFs and
+  spreadsheets this also works when the name stands in another block of text, on another page or in another column.
+
 ## [1.15.0] - 2026-12-31
 
 Generated, held-back documents that still show something private: 1.8%, from 9.2% in 1.13.1. Real essays: 2.0%, from 2.7%, with 3.5
