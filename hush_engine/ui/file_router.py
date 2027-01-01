@@ -995,7 +995,6 @@ class FileRouter:
 
         # Detect barcodes
         try:
-            from PIL import Image
             img = open_picture(input_path)
             barcode_detections = self.barcode_detector.detect_barcodes(img)
             for barcode in barcode_detections:
