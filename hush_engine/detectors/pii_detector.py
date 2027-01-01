@@ -28,6 +28,7 @@ from .name_evidence import (
     names_by_position,
     numbers_and_usernames,
 )
+from .names_abroad import find_people_columns, names_abroad
 from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
 from .ordinary_text import (
     QuickContextEnhancer,
@@ -9231,7 +9232,9 @@ class PIIDetector:
                           confidence=m.score, pattern_name=m.kind, recognition_metadata={"recognizer_name": "Letopis"})
                 for m in find_with_letopis(text))
 
-        entities = [e for e in entities if not not_a_name(e, text) and not ordinary_here(e, text)]
+        entities = [e for e in entities if not not_a_name(e, text)
+                    # "Sobrenome: Nascimento": a field or column for names proves a name that is also a word
+                    and (e.pattern_name == "name_abroad" or not ordinary_here(e, text))]
 
         # What is more than a guess: labelled values, exact formats, proven names and everything a user added
         spoken_for = [e for e in entities if not self._is_weak(e)]
@@ -9373,7 +9376,7 @@ class PIIDetector:
     @staticmethod
     def _column_matches(original_text: str, offsets) -> List:
         # Tabs and rows of spaces are gone from the normalized text, and they hold a table together
-        found = find_columns(original_text) + find_place_columns(original_text) + find_word_columns(original_text)
+        found = find_columns(original_text) + find_place_columns(original_text) + find_word_columns(original_text) + find_people_columns(original_text)
         if offsets is None:
             return found
         spans = [(m, *offsets.to_normalized(m.start, m.end)) for m in found]
@@ -9398,6 +9401,7 @@ class PIIDetector:
         known += word_names(text, [*people, *known])
         known += complete_names(text, people + known)
         known += find_in_own_language(text, [(x.start, x.end) for x in [*people, *known]], [x.end for x in [*entities, *exact] if x.entity_type == "PHONE_NUMBER"])
+        known += names_abroad(text, [(x.start, x.end) for x in [*people, *known] if x.entity_type == "PERSON"], [(x.start, x.end) for x in [*entities, *exact, *known] if x.entity_type == "LOCATION"])
         return exact + known + [
             *lower_case_names(text), *lower_case_places(text)]
 
