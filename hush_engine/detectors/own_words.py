@@ -57,7 +57,7 @@ _ANY_NUMBER = re.compile(
     r"(?:[ _](?:de|do|da|del|della|du|di|d['’]|la|el|van)?[ _]?[a-zà-ž]{3,15}){0,3})[\"']?[ ]?[:=#]{1,2}[ ]?[\"']?(?P<value>(?=(?:[^\s\d]{0,8}\d){4})[A-Z0-9][A-Z0-9./\-]{3,30}(?<![./\-]))(?![\w])")
 _ACCOUNT = re.compile(r"(?<![^\W_])(?i:conta(?: corrente| poupança)?|cuenta(?: corriente| de ahorros)?|compte(?: courant)?|konto(?:nummer|nr\.?)?|rekening(?:nummer)?|conto(?: corrente)?)(?: n\.?[ºo°]| n[°º])?[ ]?[:#][ ]?(?P<value>\d[\d.\- ]{3,24}\d(?:-[\dXx])?)(?![\w])")
 _USER = re.compile(r"(?<![^\W_])(?i:usuari[oa]|utilizador[a]?|usuári[oa]|utilisateur|utente|benutzer(?:name|in)?|nutzer|gebruiker(?:snaam)?|operador[a]?|operator|operatore|opérateur)[\"']?(?:[ ]?[:=][ ]?[\"']?|[ ])(?P<value>(?=[A-Z]*(?:[A-Z]{4}|[a-z]*[\d_.]))[A-Za-z][\w.\-]{3,30}(?<![.\-]))(?![\w@])")
-# German and Italian courts: "421 Js 8812/24", "1182/2024 RGNR"
+# German and Italian courts: "138 Js 6138/23", "1138/2023 RGNR"
 _COURT_FILE = re.compile(r"(?<![\w./\-])(?:\d{1,4}[ ][A-Z][A-Za-z]{0,3}[ ]\d{1,6}/\d\d(?:\d\d)?|\d{1,6}/(?:19|20)\d\d[ ](?:RGNR|R\.G\.N\.R\.|R\.?G\.?)|C/\d\d/\d{5,7}(?:[ ]/[ ]\w{2}[ ]\w{2}[ ][\d\-]{4,8})?)(?![\w/])")
 
 # --- Addresses --------------------------------------------------------------------------------
@@ -208,7 +208,7 @@ def _people(text: str, language: Language, people: List[Tuple[int, int]]) -> Ite
         ends[a] = max(b, ends.get(a, 0))
     for a, b in spans:
         begin, end = a, b
-        for _ in range(3):  # "Dolors Vila i Serra", "Marguerite de Vaux", "Carmen Ruiz viuda de Soto"
+        for _ in range(3):  # "Aina Roca i Puig", "Solange de Brie", "Inés Lago viuda de Prado"
             gap = language.particle.match(text, end)
             if gap and gap.end() in ends and ends[gap.end()] > gap.end():
                 end = ends[gap.end()]

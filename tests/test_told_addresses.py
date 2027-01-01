@@ -24,7 +24,7 @@ def test_whole_address(before, address, after):
 
 
 @pytest.mark.parametrize("text", [
-    "The office opens at 9, Monday to Friday.", "We looked at 3 options, 2 of them good.", "Quantity on Hand: 500, Reorder Point: 100", "Connected at IP 151 on port 80",
+    "The office opens at 9, Monday to Friday.", "We looked at 3 options, 2 of them good.", "Boxes in stock: 340, lowest allowed: 75", "Connected at IP 151 on port 80",
     "The team met at 10 Downtown staff were there.", "Visit us for 20 percent off, today only.", "Address the 3 open points, then close.", "Location: Remote", "It was sent to 12 members, 3 guests and the board.",
 ])
 def test_ordinary_text_stays(text):
