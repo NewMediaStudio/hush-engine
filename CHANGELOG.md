@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A learned model of our own**, built in and on by default (9 MB, no new dependency, no network). It reads a text word by word and hides names, addresses, places, numbers, user names, passwords
   and dates that the rules leave readable. `enabled_integrations["word_model"] = False` switches it off. Trained on Nemotron-PII (NVIDIA, CC BY 4.0), see `evaluation/README.md`.
-- **The same model drops weak guesses.** In English texts of 40 words or more it removes a name, firm or place that only a guessing source found, when it is certain that every word of it is ordinary text. It never
-  touches labelled values, exact formats, proven names and their later mentions, or what you added yourself. `enabled_integrations["word_model_cuts"] = False` switches this off.
+- **The same model drops weak guesses.** In English texts of 40 words or more it removes a name, firm or place that only a guessing source found, when it is certain that every word of it is ordinary text and none is a known name. It never
+  touches money, dates, times, labelled values, exact formats, proven names and their later mentions, or what you added yourself. `enabled_integrations["word_model_cuts"] = False` switches this off.
 - In a form of two columns, a row such as "First Name | Ines" is no longer read as the heading of the table, so the labels below it ("Date of Birth") are not taken for names.
 - Names and home addresses in Chinese, Japanese, Korean, Cyrillic, Arabic, Thai, Greek, Hebrew and Hindi writing inside English documents: after a label, beside the same name in Latin letters, in the shape of a name, and at every later mention.
 - **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of

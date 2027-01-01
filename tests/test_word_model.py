@@ -117,7 +117,7 @@ def test_a_time_alone_is_left_to_the_rules(value, ok):
 
 
 @pytest.mark.parametrize("value,left", [
-    ("SSN 473 081 131", "473 081 131"), ("QX-5581, DOB", "QX-5581"), ("Borrower Ines Okafor", "Ines Okafor"), ("Ines Okafor", "Ines Okafor"), ("ID-5581", "ID-5581")])
+    ("SSN 615 204 387", "615 204 387"), ("QX-5581, DOB", "QX-5581"), ("Borrower Ines Okafor", "Ines Okafor"), ("Ines Okafor", "Ines Okafor"), ("ID-5581", "ID-5581")])
 def test_labels_stay_readable(value, left):
     a, b = word_model._trimmed(value, 0, len(value))
     assert value[a:b] == left
@@ -176,7 +176,14 @@ def test_ordinary_words_are_dropped_and_names_are_not():
 def test_a_word_that_english_does_not_know_is_kept(monkeypatch):
     monkeypatch.setattr(word_model, "CERTAIN", -1000.0)         # as if the model were certain of everything
     assert doubted(LONG + "The shelves are made of oak.", "shelves")
+    assert doubted(LONG + "**Cargo Description:** ten crates", "Cargo")        # in the list of work words
     assert not doubted(LONG + "Annaharper will be there to help.", "Annaharper")
+
+
+@pytest.mark.parametrize("name", ["Price", "Faith", "Miles", "Bill Price", "Art", "Grace Long"])
+def test_names_that_are_words_are_kept(monkeypatch, name):
+    monkeypatch.setattr(word_model, "CERTAIN", -1000.0)
+    assert not doubted(LONG + f"{name} signed the form yesterday.", name)
 
 
 def test_short_texts_are_left_alone():
@@ -219,7 +226,7 @@ def test_only_guesses_by_one_source_are_doubted(detector):
     assert not detector._only_a_guess(weak, [label])                                        # a label speaks for it
     assert not detector._only_a_guess(weak, [replace(label, start=0, end=7)])               # so does the same name, proven elsewhere
     assert not detector._only_a_guess(guess(text, "Shelves", detection_source="lgbm+privacy_filter"), [])
-    for kind in ("ID", "USERNAME", "CREDENTIAL", "DATE_TIME", "MEDICAL"):
+    for kind in ("ID", "USERNAME", "CREDENTIAL", "DATE_TIME", "FINANCIAL", "MEDICAL"):
         assert not detector._only_a_guess(replace(weak, entity_type=kind), [])
     for kind in ("COMPANY", "LOCATION"):        # a recognizer that a user added
         assert not detector._only_a_guess(replace(weak, entity_type=kind, recognition_metadata={"recognizer_name": "PatternRecognizer", "recognizer_identifier": "x"}), [])

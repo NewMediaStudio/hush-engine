@@ -242,7 +242,7 @@ def _secret(text: str, a: int, b: int) -> bool:
 
 
 _HOUR = r"\d{1,2}(?:[:.]\d\d){0,2}\s*(?:[ap]\.?m\.?)?"
-# "SSN 473 ...", "I7338022, DOB": a label that the run of words took along
+# "SSN 615 ...", "K2094417, DOB": a label that the run of words took along
 _LABELS = r"(?:SSN|DOB|ID|ADDRESS|NAME|PHONE|TEL|EMAIL|PASSPORT|MRN|Address|Name|Phone|Tel|Email|Passport|Reviewer|Borrower|Debtor|Customer|Patient|Employee|Date)"
 _LABEL_FIRST = re.compile(rf"{_LABELS}(?:\s*[:#]\s*|\s+)(?=\w)")
 _LABEL_LAST = re.compile(rf"[\s,;.]+{_LABELS}[\s:#]*$")
@@ -289,11 +289,13 @@ ENOUGH = 40         # words. A cell, a line from a picture or a note gives too l
 _ENGLISH = frozenset("the a an and or of to in on for with by from at is are was be this that as it we you your our please not all any will has have".split())
 
 
-def _in_english(text: str, places) -> bool:
-    """Is this English, as far as the words around tell? The model knows no other language."""
-    _, _, ordinary, _ = _lists()
+def _in_english(text: str, places, known, strict=True) -> bool:
+    """Is this English, as far as the words around tell? The model knows no other language.
+
+    A table of labels has no "the" or "of", so near a guess (`strict` off) known words are enough.
+    """
     words = [w for w in (text[a:b].lower() for a, b in places) if w.isalpha() and len(w) > 2]
-    return bool(words) and sum(w in ordinary for w in words) >= 0.5 * len(words) and any(w in _ENGLISH for w in words)
+    return bool(words) and sum(w in known for w in words) >= 0.5 * len(words) and (not strict or any(w in _ENGLISH for w in words))
 
 
 def mere_guesses(text: str, guesses: Sequence[Tuple[int, int]], reading) -> List[bool]:
@@ -304,20 +306,22 @@ def mere_guesses(text: str, guesses: Sequence[Tuple[int, int]], reading) -> List
     """
     if reading is None or not guesses or len(reading[0]) < ENOUGH:
         return [False] * len(guesses)
+    from .name_evidence import _ordinary_words, get_names_database, work_words
+    names, ordinary = get_names_database(), _ordinary_words() | work_words()
     places, score = reading
-    if not _in_english(text, places):
+    if not _in_english(text, places, ordinary):
         return [False] * len(guesses)
     limit, starts, out = CERTAIN * _model().scale, [a for a, _ in places], []
-    _, _, ordinary, _ = _lists()
     for a, b in guesses:
         i = max(0, bisect_right(starts, a) - 1)
         i += places[i][1] <= a
         j = bisect_left(starts, b)
         around = places[max(0, i - 40):j + 40]
         line = text[text.rfind("\n", 0, a) + 1:b + 60]
-        # "Annaharper": a word that English does not know may be a name run together, whatever the model says
-        known = all(len(w) < 4 or w in ordinary or w.endswith("s") and w[:-1] in ordinary for w in re.findall(r"[^\W\d_]+", text[a:b].lower()))
-        out.append(known and text[a:b].isascii() and not any(c.isalpha() and ord(c) > 0x24F for c in line) and _in_english(text, around)
+        # A word that English does not know may be a name run together ("Annaharper"). And a word that is
+        # a name as well ("Price", "Faith", "Miles") is for the rules to judge, however certain the model is
+        known = all(not names.is_name(w.capitalize()) and (len(w) < 3 or w in ordinary) for w in re.findall(r"[^\W\d_]+", text[a:b].lower()))
+        out.append(known and text[a:b].isascii() and not any(c.isalpha() and ord(c) > 0x24F for c in line) and _in_english(text, around, ordinary, strict=False)
                    and j > i and all(score[k, 0] - score[k, 1:].max() > limit for k in range(i, j) if text[places[k][0]].isalnum()))
     return out
 

@@ -73,6 +73,13 @@ def _ordinary_words() -> FrozenSet[str]:
 
 
 @lru_cache(maxsize=1)
+def work_words() -> FrozenSet[str]:
+    """Words of forms, contracts, tables and manuals. See tools/work_words.py. Hardly ever a name."""
+    path = Path(hush_engine.data.__file__).with_name("work_words.txt")
+    return frozenset(path.read_text(encoding="utf-8").split())
+
+
+@lru_cache(maxsize=1)
 def _name_words() -> Dict[str, int]:
     """Names that are also words, and how many of 5,807 essays use them so. See tools/common_words.py."""
     path = Path(hush_engine.data.__file__).with_name("name_words.txt")
