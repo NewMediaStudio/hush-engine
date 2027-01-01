@@ -36,6 +36,7 @@ from .ordinary_text import (
     respect_capitals,
     without_labels,
 )
+from .other_scripts import other_scripts
 from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
 from .structured import find_structured
@@ -9332,6 +9333,7 @@ class PIIDetector:
         exact += places_again(text, exact)
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
+        known += other_scripts(text, [(x.start, x.end) for x in [*people, *known]])
         known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])
         known += last_names_alone(text, {(x.start, x.end, getattr(x, "kind", None) or getattr(x, "pattern_name", None) or "") for x in [*people, *known]})
         return exact + known + list(complete_names(text, people + known)) + [
