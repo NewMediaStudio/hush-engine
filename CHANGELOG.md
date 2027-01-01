@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Whole documents in Chinese (simplified and traditional), Japanese, Korean, Russian, Arabic and Hindi: names, home and work addresses, chat names, passwords behind a label, and phone numbers with their extension. Names are told by what they are made of and where they stand: who speaks in a chat, a form label, a title, the line under a closing formula. First names alone are found where only a person fits: after a greeting, in "X said that", before さん or 한테.
+- Names and home and work addresses in Chinese, Japanese, Russian, Arabic, Portuguese and Dutch are found by where they stand: form fields, columns and lists of people, family members, titles, who is spoken to, and inside Chinese and Japanese sentences without spaces. A name found once is hidden at every later mention: in Russian cases, behind Arabic prefixes, with or without a space, first and last name apart.
 - Dates, times and amounts are hidden in Spanish, Portuguese, French, Italian, German, Dutch, Russian, Arabic, Hindi, Chinese, Japanese and Korean just as in English: 5 marzo 2031, 15h30, 2031年3月5日, 오후 3시 30분, 4.250,00 €, 4,250円.
 - Digits in Arabic, Persian, Hindi and Thai writing count as 0 to 9 for every detector, and a number or email address that touches Chinese, Japanese or Korean letters is found.
 - **A learned model of our own**, built in and on by default (9 MB, no new dependency, no network). It reads a text word by word and hides names, addresses, places, numbers, user names, passwords

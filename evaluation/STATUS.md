@@ -281,3 +281,22 @@ still show a name or address went from 13.9% to 5.4% (half that was read: 13.5% 
 
 The two parts of `names_that_are_words` share their fifty wordings, so part check says little about new wordings. `--later` is the better guide.
 Left alone on purpose: one such word alone in bold, "King signed the form", "Cash" as a customer. Still hidden without need: plants and stones in product tables and lists.
+
+## Names and addresses in other languages
+`detectors/names_abroad.py` decides by position: fields, columns, lists, family words, titles and the words beside a name. Every later mention follows from the first. Lists of given names (Russian, Arabic) and name characters (Chinese) were written by hand, and some entries were added after misses in the Faker sentences. So the wordings of "unseen" are new, but its names come from the same pool, and it flatters Arabic and Chinese a little.
+
+Names fully hidden by `evaluation.names_abroad`, before / now. "Unseen" was written after the rules. It was counted a second time after some rules were made stricter against needless finds, and its misses were never read:
+
+| | check | unseen |
+|---|---|---|
+| Chinese | 75.4% / 90.2% | 43.3% / 56.7% |
+| Japanese | 76.1% / 96.2% | 61.5% / 94.2% |
+| Russian | 79.4% / 95.8% | 71.7% / 90.0% |
+| Arabic | 57.5% / 83.0% | 21.7% / 51.7% |
+| Portuguese (Portugal) | 99.3% / 99.3% | 100% / 100% |
+| Portuguese (Brazil) | 97.4% / 98.7% | 98.3% / 98.3% |
+| Dutch | 95.4% / 98.0% | 98.3% / 98.3% |
+
+Weak spots: two-character Chinese names and rare Arabic names in the middle of a sentence. Rules by wording do not reach them; they need a word list or a model that reads these languages.
+
+Tried and dropped: any Arabic word before one that starts with ال and ends in ي (half as many needless finds again), Arabic words after any role word.

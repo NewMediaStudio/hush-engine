@@ -164,7 +164,7 @@ def _is_field_name(entity, text: str) -> bool:
 
 
 # The document itself says these are people, also when the name is a word: "Fields" after "Peter Fields"
-_PROVEN = {"other_script", "own_titled_name", "own_whole_name", "own_nickname", "own_last_first", "own_glued_name", "own_name_after_role", "field_person", "last_name_alone", "name_of_email", "name_in_context", "party_to_a_case", "speaker", "done_by", "titled", "whole_name", "word_name"}
+_PROVEN = {"other_script", "own_titled_name", "own_whole_name", "own_nickname", "own_last_first", "own_glued_name", "own_name_after_role", "field_person", "last_name_alone", "name_of_email", "name_in_context", "party_to_a_case", "speaker", "done_by", "titled", "whole_name", "word_name", "name_abroad"}
 
 
 # The next label of a form, taken for the value of the one before it: "| Last name | |\n| Date of birth |"
@@ -238,7 +238,7 @@ def not_a_name(entity, text: str) -> bool:
     """Headings and table labels taken for people: "**Balance Sheet**", "Name | Relationship"."""
     if entity.entity_type == "PERSON" and entity.pattern_name == "field_person" and _FORM_LABEL.fullmatch(entity.text.strip()):
         return True
-    if entity.entity_type == "PERSON" and _label_for_a_name(entity, text):
+    if entity.entity_type == "PERSON" and entity.pattern_name != "name_abroad" and _label_for_a_name(entity, text):
         return True
     if entity.entity_type != "PERSON" or entity.pattern_name in _PROVEN:
         return False
