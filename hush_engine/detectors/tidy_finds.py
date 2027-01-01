@@ -149,7 +149,42 @@ def _no_person(e, text: str) -> bool:
     return len(words) > 1 and _all_known(value) and not re.search(r"[a-z][A-Z]", value) and not names.is_name(words[-1].capitalize()) and not _WHO.search(before)
 
 
+# Names of fields and roles, when they are the whole find: "Subscriber", "CAS Number", "Zip Code"
+_FIELDS = frozenset("""price|cas number|subscriber|plaintiff|defendant|policyholder|parts|pickup|waybill|debtor|creditor|lessee|lessor|bride|groom|borrower|lender|identifier|cookie|cookies|honorable|cheque|vessel|bulletin|sales|omitted|redeem|read|
+farmer|officer|foi officer|citizenship|credits|swot analysis|gantt|iris scan|cross-section|cross-certificate|machined parts|bill to|ship to|sold to|bill summary|dob|ssn|ssns|ip|ipv4|ipv6|zip|zip code|postal code|code|date|street|street address|city|state|
+county|country|root|no.|number|unit|unit price|data|port|superior court|supreme court|capital city|border crossing|instructions|hazard|goggles|payload|flagged|nominees|add|radius|firstname|lastname|first name|last name|username|user name|full name|
+my current street|the county|the city|the state|held in contempt of court""".replace("\n", "").split("|"))
+_NO_USER = re.compile(r"(?:\d+(?:ft|fps|mp|mm|cm|km|kg|lb|lbs|nd|rd|th|st|k|p)|(?:IC|LD|LC|EC)\d{2}|[HP]\d{3}|[A-Z]{2}256|(?i:e\.g|i\.e)|(?i:\w+\.(?:pdf|docx?|xlsx?|csv|json|xml|html?|png|jpe?g|txt|zip|py|js))|(?:self|requests|response|request|json|math|window|document|console)\.\w+)")
+_SNAKE = re.compile(r"[a-z]+(?:_[a-z]+){1,4}|[a-z]+(?:[A-Z][a-z]+){1,3}|(?:[A-Z][a-z]+){2,4}|[A-Z]?[a-z]+(?:-[a-z]+){1,3}")
+_HELD_BY = re.compile(r"(?:user ?(?:name|id)?|login|handle|alias|nick(?:name)?|screen ?name)\W{0,6}(?:is|was)?\W{0,4}$", re.IGNORECASE)
+
+
+def clear_mistake(kind: str, value: str, text: str, start: int) -> bool:
+    """A form's own word, a unit, a file name or a name in code. It says nothing about anybody."""
+    value = value.strip(" \t\n*\"':,|")
+    if kind in ("PERSON", "LOCATION", "COMPANY", "USERNAME", "MEDICAL", "ID") and value.lower() in _FIELDS:
+        if kind != "PERSON":
+            return True
+        # "Ms. Price", "Price, Ola", "Jonas Farmer", "Price said": a label stands before a colon, or alone in a cell or on a line
+        from .name_evidence import get_names_database
+        at = text.find(value, start)
+        before, after = text[max(0, at - 20):at], text[at + len(value):at + len(value) + 20]
+        if re.search(r"(?:\b(?:Mrs?|Ms|Dr|Prof|Sir|Dear|Judge)\.? |[A-Z][a-z]+ |[A-Z]\. )$", before) or re.match(r", [A-Z]", after):
+            return False
+        return not get_names_database().is_name(value.capitalize()) or bool(re.match(r"[*\"' \t]*(?:[:|(\n]|$)", after))
+    if kind == "USERNAME" and not _HELD_BY.search(text[max(0, start - 30):start]):
+        if _NO_USER.fullmatch(value):
+            return True
+        if _SNAKE.fullmatch(value):
+            words = [w.lower() for w in re.findall(r"[A-Z]?[a-z]+", value)]
+            from .name_evidence import get_names_database
+            return all(w in _known() or w in ("id", "ip", "mac", "jwt", "vlan", "uuid", "api", "url", "eco", "pre", "post", "anti", "non", "ttl", "csrf") for w in words) and not any(get_names_database().is_first_name(w.capitalize()) for w in words)
+    return False
+
+
 def _needless(e, text: str) -> bool:
+    if clear_mistake(e.entity_type, e.text, text, e.start):
+        return True
     about = e.recognition_metadata or {}
     after = text[e.end:e.end + 20]
     if e.entity_type == "PERSON":

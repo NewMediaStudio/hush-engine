@@ -48,7 +48,7 @@ from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
 from .spoken_values import find_spoken_values
 from .structured import find_structured
-from .tidy_finds import tidy
+from .tidy_finds import clear_mistake, tidy
 from .told_addresses import told_addresses
 from .whole_names import whole_names
 from .word_model import find_unseen, mere_guesses, read
@@ -9331,7 +9331,7 @@ class PIIDetector:
         entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
                                   recognition_metadata={"recognizer_name": "LastGaps"})
                         for m in (*gaps(text, seen), *known(text, seen, english)) if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
-                        and not any(x < m.end and m.start < y for x, y in left_alone))
+                        and not any(x < m.end and m.start < y for x, y in left_alone) and not clear_mistake(m.entity_type, text[m.start:m.end], text, m.start))
 
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width
