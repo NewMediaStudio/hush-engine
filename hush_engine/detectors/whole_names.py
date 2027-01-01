@@ -8,9 +8,11 @@ import re
 import unicodedata
 from typing import Iterable, Iterator, List, Set, Tuple
 
+from hush_engine.data.cities_database import get_cities_db
 from hush_engine.data.names_database import get_names_database
 
 from .addresses import _UP, _everyday
+from .lower_case import _english
 from .name_evidence import (
     _AMBIGUOUS,
     _MORE_OFTEN_A_THING,
@@ -47,6 +49,22 @@ _NAME_FIELD = re.compile(rf"(?i:display|full|legal|customer|client|patient|conta
                          rf"(?P<name>{_WORD}(?:[ ](?:{_PARTICLES}[ ])?(?:{_WORD}|[A-Z]\.)){{1,4}})(?=[ ]*(?:$|[\"'\n<|;,]))")
 # "hi its maude tilling here": one listed first name, and a word nobody uses otherwise
 _SMALL_LETTERS = re.compile(r"\b(?i:it['’]?s|i['’]?m|i am|this is|name['’]?s|name is|regards,?|thanks,?|cheers,?)\s+(?P<name>(?P<first>[^\W\d_]{3,})[ ](?P<last>[^\W\d_]{4,}))(?![\w@])")
+# "Thùy Dương Trịnh": letters that English does not have, in words that start with a capital
+_FOREIGN = re.compile(rf"(?<![\w@./\-&])(?P<name>(?:{_WORD})(?:[ ](?:(?:{_PARTICLES})[ ])?(?:{_WORD}|[{_UP}]\.)){{1,4}})(?![\w@]|[-.]\w)")
+_FOREIGN_THINGS = set("""café cafe hôtel hotel société université universität universidad universidade uniwersytet école escola escuela institut instituto instituut crédit credit banque banco bank musée museo
+    museu museum théâtre teatro église iglesia igreja kirche château schloss palácio palacio rue avenue avenida calle rua plaza praça place platz straße strasse côte costa île ilha isla río rio lac lago lagoa monte mont
+    saint são san santa santo sainte sankt fête festival compañía companhia compagnie fundación fundação fondation ministère ministerio ministério hospital hôpital clínica clinique editorial éditions librería
+    restaurante parque parc stadt ville villa puerto porto nova novo nueva nuevo grand grande gran petit new north south east west port lake mount fort great provincia província département region région estado cantón
+    république república federación fédération asociación associação association groupe grupo gruppe""".split())
+_FIRM_AFTER = re.compile(r",?[ ](?:GmbH|AG|KG|SE|S\.?A\.?|S\.?r\.?l|S\.?L|Ltda?|Lda|AB|AS|A/S|ApS|Oy|Oyj|Inc|LLC|Ltd|PLC|N\.?V|B\.?V|Sp\. z|d\.o\.o|Kft|Zrt|a\.s|s\.r\.o|SARL|SAS|Co|Corp|Group|Holding|University|Hospital|Airport|Street|River|Museum)(?![\w])")
+# One name alone, where only a person fits: "managed by Jai", "Ottoline said"
+_BY_ONE = re.compile(rf"\b(?i:managed|handled|served|assisted|processed|prepared|reviewed|approved|signed|written|requested|reported|submitted|verified|witnessed|completed|checked|sent|made|taken|seen|treated|"
+                     rf"interviewed|supervised|represented|accompanied|trained) by[ ](?P<name>{_WORD})(?![\w@]|[ ][{_UP}]|[-.]\w)")
+_SAYS = re.compile(rf"(?<![\w@./\-])(?<![{_UP}]\w[ ])(?P<name>{_WORD})[ ](?:said|says|wrote|writes|asked|replied|answered|told|mentioned|e-?mailed|phoned|texted|agreed|thinks|thought|hopes|feels|felt|laughed|smiled|cried|apologi[sz]ed|"
+                   r"explained|insisted|admitted|promised|nodded|whispered|shouted|lives (?:in|at|with)|loves|hates|and (?:his|her|I)|who (?:is|was|has|lives|works))(?!\w)")
+_ONE_FOREIGN = re.compile(rf"(?<=[\w,:(][ ])(?<![{_UP}][a-z][ ])(?P<name>{_WORD})(?![\w@]|[ ][{_UP}]|[-.]\w)")
+# "sent to Fiorenza Colantuoni yesterday": two words nobody knows, both with a capital, inside a sentence
+_TWO_UNKNOWN = re.compile(rf"(?<=[a-z,(&][ (])(?P<name>{_WORD}(?:[ ](?:{_PARTICLES}[ ])?{_WORD}){{1,2}})(?![\w@&]|[ ][{_UP}\d&]|[-.]\w)")
 # "Dear Ann Lee & Mallory Ibarra-Banks"
 _SECOND = re.compile(rf"[ ](?:&|and)[ ](?P<name>{_WORD}(?:[ ](?:{_PARTICLES}[ ])?{_WORD}){{1,3}})(?![\w@])")
 _TITLE_BEFORE = re.compile(r"(?<!\w)(?:Mx|Mr|Mrs|Ms|Miss|Dr|Prof)\.?[ ]$")
@@ -76,9 +94,19 @@ def _last(word: str) -> bool:
     return names.is_last_name(word) or names.is_last_name(_fold(word))
 
 
+# Words of forms and contracts that the list of everyday words leaves out
+_PAPER_WORDS = {"consignor", "consignee", "identifier", "identifiers", "biometric", "petition", "bankruptcy", "allowance", "mileage", "cancellation", "cancellations", "beneficiary", "signatory", "addendum", "annex",
+                "invoice", "remittance", "waiver", "disclosure", "reimbursement", "deductible", "premiums", "diagnostics", "prescription", "logistics", "compliance", "confidentiality"}
+
+
 def _a_word(word: str) -> bool:
     low = word.lower()
-    return _everyday(word) or low in _name_words() or low in _NEVER or low in _ROLES or bool(_MONTH.match(low) or _NOT_NAMES.fullmatch(low)) or _is_country(word)
+    return low in _PAPER_WORDS or bool(re.search(r"^i['’]|['’](?:re|ll|ve|t)$", low)) or _everyday(word) or low in _name_words() or low in _NEVER or low in _ROLES or bool(_MONTH.match(low) or _NOT_NAMES.fullmatch(low)) or _is_country(word)
+
+
+def _accented(word: str) -> bool:
+    """Not English by its letters, or "O’Maonaigh"."""
+    return any(ord(c) > 0xBF and c.isalpha() for c in word) or bool(re.match(r"[DO]['’][A-Z][a-z]", word))
 
 
 def _whole(text: str, a: int, b: int, lower: Set[str]) -> Tuple[int, int]:
@@ -106,14 +134,19 @@ def _whole(text: str, a: int, b: int, lower: Set[str]) -> Tuple[int, int]:
         if not fits or not person and not (particle and re.match(_SURE, particle)):
             break
         b = end
+    name_like = any(_first(w) or _last(w) or _accented(w) for w in words) and not any(_everyday(w) for w in words)
     for _ in range(3):
         m = _BEFORE.search(text, max(0, a - 50), a)
-        if not m or _a_word(m["word"]) or m["word"].lower() in lower:
+        if not m or _a_word(m["word"]) or re.search(r"['’](?:m|s|re|ll|ve|d|t)$", m["word"]) or m["word"].lower() in lower:
             break
         joined = bool(m["between"].strip())
-        if not (_first(m["word"]) or joined and _unusual(m["word"], lower) and re.search(_SURE, m["between"])):
+        # "the policy of Ștefănița ____": a capital inside a sentence or behind a label belongs to the name
+        inside = re.search(r"(?:[^\W\d_A-Z]|[,:&(|])\**[ ]$", text[max(0, m.start() - 4):m.start()])
+        if not (_first(m["word"]) or (inside or _accented(m["word"])) and len(words) < 5 and name_like and _unusual(m["word"], lower) or joined and _unusual(m["word"], lower) and re.search(_SURE, m["between"])):
             break
         a = m.start()
+    if (half := re.compile(rf"(?<![\w@./\-])(?:{_WORD}-){{1,2}}$").search(text, max(0, a - 30), a)) and name_like:       # "Mădălina" of "Ioana-Mădălina"
+        a = half.start()
     if m := _LEFT_OVER.search(text, max(0, a - 12), a):
         if re.fullmatch(_SURE, m["particle"]) or _TITLED.search(text, max(0, m.start() - 10), m.start()):
             a = m.start()
@@ -148,6 +181,23 @@ def _nicknames(text: str, people: List[Tuple[int, int]], lower: Set[str]) -> Ite
             yield *m.span("name"), m["name"]
 
 
+def _foreign(m, lower: Set[str]) -> Iterator[Tuple[int, int]]:
+    """The run of words in a match that can only be a name, if it has such a letter."""
+    text, run = m.string, []
+    if _FIRM_AFTER.match(text, m.end()):
+        return
+    for w in [*re.finditer(_WORD, m["name"]), None]:
+        word = w.group() if w else ""
+        if w and re.fullmatch(_CAPITAL, word) or w and len(word) == 1:
+            continue
+        if w and not _a_word(word) and word.lower() not in _FOREIGN_THINGS and word.lower() not in lower and (_first(word) or _last(word) or _unusual(word, lower)):
+            run.append(w)
+            continue
+        if len(run) > 1 and any(_accented(x.group()) for x in run) and not get_cities_db().is_city(" ".join(x.group() for x in run)):
+            yield m.start() + run[0].start(), m.start() + run[-1].end()
+        run = []
+
+
 def whole_names(text: str, people: Iterable[Tuple[int, int]]) -> Iterator[Match]:
     """`people` are the names found so far, as start and end."""
     lower, spans, again = _words_in_lower_case(text), sorted(set(people)), set()
@@ -156,6 +206,23 @@ def whole_names(text: str, people: Iterable[Tuple[int, int]]) -> Iterator[Match]
         words = re.findall(_WORD, m["last"])
         if (_first(m["first"]) or _unusual(m["first"], lower) and _unusual(words[0], lower)) and not _a_word(words[0]) and not _a_word(m["first"]):
             found.add(_whole(text, m.start(), m.start("last") + len(words[0]), lower))
+    if re.search(r"[^\x00-\xbf]|[DO]'[A-Z]", text) and _english([w.lower() for w in re.findall(r"[^\W\d_]{2,}", text[:4000])]):
+        for m in _FOREIGN.finditer(text):
+            found.update(_foreign(m, lower))
+        for m in _ONE_FOREIGN.finditer(text):
+            word = re.sub(r"['’][sS]$", "", m["name"])
+            if _accented(word) and word.lower() not in _FOREIGN_THINGS and (_first(word) or _last(word) or _unusual(word, lower)) and not _a_word(word):
+                found.add((m.start("name"), m.start("name") + len(word)))
+    for m in _TWO_UNKNOWN.finditer(text):
+        words = re.findall(_WORD, re.sub(r"['’][sS]$", "", m["name"]))
+        if all(re.fullmatch(_CAPITAL, w) or len(w) > 3 and not w.isupper() and not re.search(r"[a-z][A-Z]", w) and not _a_word(w) and _unusual(w, lower) for w in words) and not _FIRM_AFTER.match(text, m.end()):
+            found.add((m.start("name"), m.end("name")))
+    for pattern in (_BY_ONE, _SAYS):
+        for m in pattern.finditer(text):
+            word = m["name"]
+            if not _a_word(word) and (_first(word) and len(word) > 2 or _unusual(word, lower) and not word.isupper()):
+                found.add(m.span("name"))
+                again.add(word)
     for m in _NAME_FIELD.finditer(text):
         if not any(_everyday(w) or _NOT_NAMES.fullmatch(w.lower()) for w in re.findall(_WORD, m["name"])):
             found.add(m.span("name"))
@@ -187,7 +254,7 @@ def whole_names(text: str, people: Iterable[Tuple[int, int]]) -> Iterator[Match]
     # Every other mention of a part: "told maricarmen to wait", "ARIZMENDI WANTS A REFUND"
     for a, b in {*spans, *found}:
         words = re.findall(_WORD, re.sub(r"['’][sS]$", "", text[a:b]))
-        if 1 < len(words) < 7 and "@" not in text[a:b] and (_first(words[0]) or _last(words[-1])):
+        if 1 < len(words) < 7 and "@" not in text[a:b] and (_first(words[0]) or _last(words[-1]) or any(map(_accented, words))):
             again.update(words)
     parts = {_fold(w).lower() for w in again if len(w) > 3 and not _a_word(w) and w.lower() not in lower - {x.lower() for x in again if _first(x)}}
     if parts:

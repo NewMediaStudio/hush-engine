@@ -162,7 +162,7 @@ def _is_field_name(entity, text: str) -> bool:
 
 
 # The document itself says these are people, also when the name is a word: "Fields" after "Peter Fields"
-_PROVEN = {"own_titled_name", "own_whole_name", "own_nickname", "own_last_first", "own_glued_name", "own_name_after_role", "field_person", "last_name_alone", "name_of_email", "name_in_context", "party_to_a_case", "speaker", "done_by", "titled", "whole_name"}
+_PROVEN = {"other_script", "own_titled_name", "own_whole_name", "own_nickname", "own_last_first", "own_glued_name", "own_name_after_role", "field_person", "last_name_alone", "name_of_email", "name_in_context", "party_to_a_case", "speaker", "done_by", "titled", "whole_name"}
 
 
 def not_a_name(entity, text: str) -> bool:

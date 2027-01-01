@@ -253,10 +253,16 @@ Round two: every part of an address (`rest_of_addresses`) and last names alone (
 
 Merged with the third round on IDs and secrets and the second on false alarms. The filter that keeps headings and table labels readable leaves names alone that the document itself proves (`_PROVEN` in `ordinary_text.py`); without that, "Fields" after "Peter Fields" and last names in a column were readable again.
 
+## Other languages
+
+`other_scripts.py` finds names and addresses in other writing systems, `own_language.py` names and dates in documents written in them. Practice halves: 12% of `languages-check` documents still show something, down from 88%; `scripts-check` 0.8%, down from 95%. The word lists and the `scripts` names were written by the same hand, so that second number flatters. The names in `languages` come from Faker.
+
+Still open: Arabic and Hindi names whose parts are not in the lists, two-character Chinese names inside a sentence, a Korean or Chinese first name alone in running text, and last names in Chinese that are also words (高, 安, 方).
+
 ## Names and addresses, the rare misses (31 December 2026, unreleased)
 One readable value spoils a document, so this round counts documents, with all optional models off. On half of an outside set whose misses were not read, documents that
-still show a name or address went from 13.9% to 5.7% (half that was read: 13.5% to 2.5%), with no more false alarms.
+still show a name or address went from 13.9% to 5.4% (half that was read: 13.5% to 2.1%), with about 2% more false alarms.
 - New: `detectors/whole_names.py` (all parts of a name, nicknames, later mentions), `detectors/told_addresses.py` (addresses after words that announce one), and
   `NamesOfADocument` in `same_person.py` (a name in file names and codes, across blocks, pages and columns).
-- Invented names from 20 groups of languages in 54 layouts: part of a name still shows in 9.5% of cases, from 28%.
-- Still open: two unlisted names together in a sentence ("Fiorenza Colantuoni paid"), unlisted names in small letters, a lone unlisted first name, lone towns after "in".
+- Invented names from 20 groups of languages in 54 layouts: part of a name still shows in 7.1% of cases, from 28%. Composed and decomposed accents give the same result.
+- Still open: two unlisted names without accents at the start of a sentence ("Fiorenza Colantuoni paid"), unlisted names in small letters, a lone unlisted first name, lone towns after "in".

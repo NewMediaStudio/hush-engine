@@ -21,6 +21,16 @@ _DASHES = re.compile(r'[\u2010-\u2015]')
 _NEEDS_WORK = re.compile(r'[\u200b-\u200f\u2060\ufeff\u2010-\u2015]|[^\S\n ]| {2,}')
 
 
+# Digits of Arabic, Persian, Hindi and Thai writing, as 0 to 9
+_DIGITS = {ord(c): str(i) for row in ("\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669", "\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9",
+                                      "\u0966\u0967\u0968\u0969\u096a\u096b\u096c\u096d\u096e\u096f", "\u0e50\u0e51\u0e52\u0e53\u0e54\u0e55\u0e56\u0e57\u0e58\u0e59") for i, c in enumerate(row)}
+_OTHER_DIGIT = re.compile("[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u0e50-\u0e59]")
+# Chinese, Japanese and Korean put no space around a number or an email address
+_NO_SPACES = "\u3041-\u309f\u30a1-\u30fa\u30fc\u3400-\u9fff\uac00-\ud7a3"
+_GLUED = re.compile(rf"(?<=[{_NO_SPACES}])(?=(?=[\w.\-]*\d)[A-Za-z0-9][A-Za-z0-9.\-]{{7,}}|[A-Za-z0-9][\w.+\-]*@[A-Za-z0-9])", re.ASCII)
+_GLUED_END = re.compile(rf"(?:(?<![A-Za-z0-9])(?=[\w.\-]*\d)[A-Za-z0-9][A-Za-z0-9.\-]{{6,}}[A-Za-z0-9]|@[A-Za-z0-9.\-]+\.[A-Za-z]{{2,}})(?=[{_NO_SPACES}])", re.ASCII)
+
+
 class OffsetMap:
     """Maps character spans in normalized text back to the original text."""
 
@@ -62,7 +72,7 @@ def _clusters(text: str):
         yield start, len(text)
 
 
-def normalize_with_offsets(text: str) -> Tuple[str, Optional[OffsetMap]]:
+def _normalize(text: str) -> Tuple[str, Optional[OffsetMap]]:
     """
     Normalize text for PII detection and keep track of where it came from.
 
@@ -97,6 +107,37 @@ def normalize_with_offsets(text: str) -> Tuple[str, Optional[OffsetMap]]:
             ends.append(end)
 
     return ''.join(chars), OffsetMap(starts, ends, len(text))
+
+
+def normalize_with_offsets(text: str) -> Tuple[str, Optional[OffsetMap]]:
+    """Normalize text and keep track of where it came from. See _normalize.
+
+    Digits of other writing systems become 0 to 9, and a number or an email address that touches
+    Chinese, Japanese or Korean letters is set apart with a space, so that every detector sees it.
+    """
+    clean, offsets = _normalize(text)
+    if clean.isascii():
+        return clean, offsets
+    if _OTHER_DIGIT.search(clean):
+        clean = clean.translate(_DIGITS)
+    cuts = sorted({m.start() for m in _GLUED.finditer(clean)} | {m.end() for m in _GLUED_END.finditer(clean)})
+    if not cuts:
+        if offsets is None and clean != text:
+            offsets = OffsetMap(list(range(len(text))), list(range(1, len(text) + 1)), len(text))
+        return clean, offsets
+    begin = offsets._starts if offsets else list(range(len(clean)))
+    finish = offsets._ends if offsets else list(range(1, len(clean) + 1))
+    chars, starts, ends, last = [], [], [], 0
+    for cut in [*cuts, len(clean)]:
+        chars.append(clean[last:cut])
+        starts += begin[last:cut]
+        ends += finish[last:cut]
+        if cut < len(clean):
+            chars.append(" ")
+            starts.append(begin[cut])
+            ends.append(begin[cut])
+        last = cut
+    return "".join(chars), OffsetMap(starts, ends, len(text))
 
 
 def normalize_text(text: str) -> str:

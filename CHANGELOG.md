@@ -9,8 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Whole documents in Chinese (simplified and traditional), Japanese, Korean, Russian, Arabic and Hindi: names, home addresses and dates, such as 1971年10月9日, 3 октября 1974 г. and 27 नवंबर 1968. Names are told by what they are made of and where they stand: who speaks in a chat, a form label, a title, the line under a closing formula.
+- Digits in Arabic, Persian, Hindi and Thai writing count as 0 to 9 for every detector, and a number or email address that touches Chinese, Japanese or Korean letters is found.
+- Names and home addresses in Chinese, Japanese, Korean, Cyrillic, Arabic, Thai, Greek, Hebrew and Hindi writing inside English documents: after a label, beside the same name in Latin letters, in the shape of a name, and at every later mention.
 - **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of
-  all Latin alphabets, nicknames ("goes by", "call me", in quotes or brackets), and later mentions in small letters or capitals.
+  all Latin alphabets, nicknames ("goes by", "call me", in quotes or brackets), and later mentions in small letters, in capitals or without accents.
+- **Names English does not know:** words with letters such as ț, ł, ğ, ø or ậ, two unknown names inside a sentence, and one name after "managed by" or before "said".
 - **Addresses after words that announce them** ("resides at", "Address:", "delivered to") in any country's order, without a known street word or postcode. Indian
   addresses, and street words in small letters ("5 Harrow viaduct").
 - **All parts of an address:** flat, floor, staircase, building, district, postcode and country beside a street or town that was found, and whole addresses of many
