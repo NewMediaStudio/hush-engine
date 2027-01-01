@@ -68,7 +68,7 @@
   "readable": "版本号?|版|构建|型号|型號|机型|机型|第|标准(?:[ ]?[A-Z]{2,5})?|標準|依据[A-Z]{2,5}|法规|打印机|印表機|产品|產品|商品|零件|尺寸|系列|货号|批次|页码|图|表",
   "units": "[页頁条條款章节節件个個人名位份次张張台年月日号號楼樓元円块塊万萬亿億千米克升度分秒岁歲字行篇家辆輛部本套箱包公里平方美欧歐]|人民币|小时|分钟",
   "amounts": "数量|數量|总计|總計|合计|合計|共计?|金额|金額|价格|價格|余额|餘額|人口|面积|面積|距离|距離|重量|约|約|超过|超過|近|共有|售出|平均",
-  "user_words": "用户名?|用戶名?|使用者\\w{0,2}|账户名?|帳戶名?|账号|帳號|登录名?|登入|昵称|暱稱|微信号?|微博|抖音号?|小红书|QQ|ID|网名|飞书|钉钉|推特|脸书|臉書|主页|个人资料|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "user_words": "用户名?|用戶名?|使用者\\w{0,2}|账户名?|帳戶名?|账号|帳號|登录名?|登入|昵称|暱稱|微信号?|微博|抖音号?|小红书|QQ|ID|网名|飞书|钉钉|推特|脸书|臉書|主页|个人资料|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile|加我|关注|關注|私信|艾特|叫做?|名为",
   "for_sale": "型号|型號|打印机|印表機|产品|產品|商品|货号|版本|sku"
  },
  "ja": {
@@ -76,7 +76,7 @@
   "readable": "バージョン|ビルド|型番|モデル|ページ|第|規格(?:[ ]?[A-Z]{2,5})?|法律|プリンター|製品|商品|部品|サイズ|シリーズ|品番|ロット|図|表",
   "units": "[ページ頁条項章節件個人名枚台年月日号階円万億千米度分秒歳字行冊本箱点回倍]|キロ|メートル|ドル|ユーロ|時間",
   "amounts": "数量|合計|総数|金額|価格|残高|人口|面積|距離|重量|約|以上|ほぼ|平均",
-  "user_words": "ユーザー\\w{0,2}|アカウント名?|ログイン\\w{0,2}|プロフィール|ハンドル|ニックネーム|ID|インスタ\\w*|ツイッター|ライン|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "user_words": "ユーザー\\w{0,2}|アカウント名?|ログイン\\w{0,2}|プロフィール|ハンドル|ニックネーム|ID|インスタ\\w*|ツイッター|ライン|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile|フォロー",
   "for_sale": "型番|モデル|プリンター|製品|商品|品番|バージョン|sku"
  },
  "ko": {
@@ -84,7 +84,7 @@
   "readable": "버전|빌드|모델|페이지|제|표준(?:[ ]?[A-Z]{2,5})?|규격|법률|프린터|제품|상품|부품|사이즈|시리즈|품번|로트|그림|표",
   "units": "[개명건장원년월일시분초호층회번만억천조항쪽점권대배]|페이지|사람|달러|유로|킬로|미터|시간|살",
   "amounts": "수량|총|합계|총액|금액|가격|잔액|인구|면적|거리|무게|약|이상|거의|평균",
-  "user_words": "사용자\\w{0,2}|아이디|계정\\w{0,1}|로그인|프로필|닉네임|인스타\\w*|트위터|카카오톡?|카톡|텔레그램|핸들|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "user_words": "사용자\\w{0,2}|아이디|계정\\w{0,1}|로그인|프로필|닉네임|인스타\\w*|트위터|카카오톡?|카톡|텔레그램|핸들|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile|팔로우",
   "for_sale": "모델|프린터|제품|상품|품번|버전|sku"
  },
  "hi": {

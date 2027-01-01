@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **National numbers** of China, Taiwan, Korea, Japan, Russia, India, Mexico, Spain, Portugal, Brazil, Italy, France and Arabic-speaking countries, by shape or after a label.
 - **Customer, case and staff numbers, logins, passwords and phone extensions** after their labels in Russian, Arabic, Hindi, Chinese, Japanese and Korean, and the file numbers of courts there.
 - **Numbers and codes whose label nobody thought of**, in documents that are not in English: a code is hidden for its shape and its place, unless the words beside it say that it is a page, a standard, a version, an article for sale or a quantity.
+- **Codes with Arabic letters in them** ("٦١٣٨/ق/٢٠٣١") and user names in Chinese, Japanese, Korean, Russian, Arabic and Hindi sentences.
 - **About a sixth less time per document:** the patterns for phone numbers are kept instead of compiled again for each number.
 - **Number plates, professional licences, health cards, accounts, logins and access cards** in Spanish, Portuguese, French, Italian, German and Dutch documents, and numbers named inside a sentence ("o chamado 613821 foi fechado").
 - **Emails with mistakes or disguises**, such as `a..b@host.org` and `a.b[at]host(dot)org`.

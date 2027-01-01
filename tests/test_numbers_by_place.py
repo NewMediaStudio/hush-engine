@@ -33,6 +33,12 @@ def detector():
     ("ru", "Штуковина: 6138 № 613821\n", "613821"),
     ("ar", "الشيء QX6138217 ما زال مفتوحا.", "QX6138217"),
     ("zh", "那个东西QX-613821还没关闭。", "QX-613821"),
+    ("ar", "وصل الغرض ع-61382 أمس.", "ع-61382"),
+    ("ar", "وصل الغرض ٦١٣٨/ق/٢٠٣١ أمس.", "٦١٣٨/ق/٢٠٣١"),
+    ("ar", "وصل الغرض سجل613821 أمس.", "613821"),
+    ("zh", "他用wangxiaolan登录了系统。", "wangxiaolan"),
+    ("zh", "微信加我rkolvani，谢谢。", "rkolvani"),
+    ("zh", "、rkolvani61、", "rkolvani61"),
     ("zh", "她的账号叫rkolvani_61。", "rkolvani_61"),
     ("nl", "Het profiel van rkolvani61 is geblokkeerd.", "rkolvani61"),
 ])
@@ -53,6 +59,8 @@ def test_found_by_shape_and_place(detector, code, sentence, value):
     ("nl", "Er kwamen 61382 bezoekers en de score is 42/100."),
     ("ru", "По ГОСТ 61382 и на странице 1482, продано 61382 штук."),
     ("ar", "انظر الصفحة 1482 وفق المعيار ISO 27001."),
+    ("ar", "صدر في ٢٣/٠٨/١٤٤٥هـ وفي عام ٢٠٣١م."),
+    ("zh", "正常范围0.8-1.8，第2031-2学期。"),
     ("zh", "请看第1482页，共有61821人参加，型号XR-61382。"),
 ])
 def test_ordinary_codes_stay_readable(detector, code, sentence):
@@ -65,3 +73,9 @@ def test_ordinary_codes_stay_readable(detector, code, sentence):
 def test_english_is_left_to_the_other_rules():
     from hush_engine.detectors.numbers_by_place import numbers_by_place
     assert numbers_by_place("The thing KV-613821-7 is still open and we have not heard from the team.") == []
+
+
+@pytest.mark.parametrize("word", ["nginx", "kubectl", "shenzhen", "wechat", "sha256", "base64"])
+def test_programs_and_cities_are_no_user_names(detector, word):
+    text = AROUND["zh"] + f"我们用{word}处理，{word}很好。"
+    assert word in "".join(c for i, c in enumerate(text) if not any(e.start <= i < e.end for e in detector.analyze_text(text)))
