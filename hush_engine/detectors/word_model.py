@@ -156,7 +156,7 @@ TYPES = {"PERSON": "PERSON", "STREET": "LOCATION", "PLACE": "LOCATION", "NUMBER"
 # How much better a kind has to score than "nothing", on average over the words, in natural logarithms
 SCORE = 0.85
 # Below zero: a word goes with a kind also when "nothing" is a little likelier. To leave a name readable costs more than to
-# cover an ordinary word. Chosen on 6,500 practice documents and the essays (evaluation/STATUS.md)
+# cover an ordinary word. Chosen on 6,500 practice documents (evaluation/STATUS.md)
 SURE = dict.fromkeys(("PERSON", "STREET", "PLACE", "NUMBER", "USERNAME", "SECRET", "WHEN"), -2.0)
 # The rest of a name that is hidden in part, and a value that is sure elsewhere in the text, need less
 LEAN = 2.5

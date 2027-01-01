@@ -4,7 +4,7 @@
     python tools/train_second_reader.py TRAIN.jsonl [--also MORE.jsonl ...] [--documents 99999]
 
 The files are those of tools/train_word_model.py. Documents given with --also teach the second reader
-only: the word models never see them. Use only texts whose licence allows it. One with "partly": true, such as an essay where only the author is
+only: the word models never see them. Use only texts whose licence allows it. One with "partly": true, such as a text where only the author is
 labelled, says nothing about names and dates that the rules find in it and that have no label.
 
 The training file is cut in two halves. A word model is trained on each, and read on the other half: what

@@ -15,12 +15,10 @@ The run uses a clean HOME, so your own Hush settings neither affect it nor chang
 | Split | What it is |
 |---|---|
 | `dev`, `test` | Generated documents with exact positions. Different templates and value pools. Failures in `test` are never printed, so nobody tunes on them. |
-| `kaggle` | 150 real essays with labelled names. Needs `tests/data/pii-detection-removal-from-educational-data/train.json` (Kaggle PII 2024, not in this repository). |
-| `kaggle-clean` | 100 essays with nothing private, for false alarms. Same file. |
 | `filters` | Medical and job title documents for the optional filters. |
 | `ids`, `ids-clean` | Labelled numbers, codes and secrets, and documents with numbers that are not private. Tune on these. `ids-check` and `ids-clean-check` use other labels, shapes and settings: scores only. |
 | `ids-2`, `ids-2-clean` | More plates, customer numbers and passwords, in running text. Same rule for `ids-2-check` and `ids-2-clean-check`. |
-| `golden-synthetic`, `golden-kaggle` | The older golden files, for comparison with earlier numbers. |
+| `golden-synthetic` | The older golden file, for comparison with earlier numbers. |
 
 `--no-nltagger` shows how the engine does without Apple's name tagger.
 

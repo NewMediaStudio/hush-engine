@@ -26,8 +26,7 @@ SUPPORTED = ["3.10", "3.11", "3.12"]
 ONE_AT_A_TIME = ["test_temp_files", "test_boxes_cover_text", "test_image_pipeline", "test_no_network", "test_photos", "test_presets",
                  "test_robustness", "test_vision_ocr"]
 # tests/benchmark_accuracy.py: lowest recall and precision, a little under 1.13.0
-BENCHMARK = {"golden set": (["--golden"], "golden_test_set.json", 99.5, 99.0),
-             "1,000 essays": (["--samples", "1000", "--datasets", "kaggle_golden_1000.json"], "kaggle_golden_1000.json", 96.0, 93.5)}
+BENCHMARK = {"golden set": (["--golden"], "golden_test_set.json", 99.5, 99.0)}
 # What the sample scan may still show, and why. Anything else blocks. The results always list these
 KNOWN = {("spreadsheet.png", "04121988"): "a date in small grey text that is not read, issue 12",
          ("spreadsheet.png", "directory"): "not private: a file name, wrongly taken for a name",

@@ -10,18 +10,18 @@ import os
 import time
 
 from . import __main__ as cli
-from .documents import STRESS, golden, kaggle, stressed, synthetic
+from .documents import STRESS, golden, stressed, synthetic
 from .scoring import by_type, paired_change, score_document, summarize
 
 
 def main():
     ap = argparse.ArgumentParser(prog="python -m evaluation.letopis")
     ap.add_argument("--model", help="folder, if it is not in the Hugging Face cache")
-    ap.add_argument("--split", choices=["dev", "test", "kaggle", *cli.GOLDEN], default="dev")
+    ap.add_argument("--split", choices=["dev", "test", *cli.GOLDEN], default="dev")
     ap.add_argument("--stress", choices=sorted(STRESS))
     ap.add_argument("--limit", type=int, default=150)
     args = ap.parse_args()
-    docs = (kaggle(cli.KAGGLE, args.limit) if args.split == "kaggle" else golden(cli.ROOT / "tests/data" / cli.GOLDEN[args.split])[:args.limit]
+    docs = (golden(cli.ROOT / "tests/data" / cli.GOLDEN[args.split])[:args.limit]
             if args.split in cli.GOLDEN else synthetic(args.split))
     if args.stress:
         docs = [stressed(d, args.stress) for d in docs]
