@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nicknames, addresses in each language's own way, birth dates, staff, case and account numbers after their labels. The words are in `data/languages/`. Ordinary words of
   these languages, such as German nouns, are covered less often. English documents are not affected.
 - **National numbers** of China, Taiwan, Korea, Japan, Russia, India, Mexico, Spain, Portugal, Brazil, Italy, France and Arabic-speaking countries, by shape or after a label.
+- **Customer, case and staff numbers, logins, passwords and phone extensions** after their labels in Russian, Arabic, Hindi, Chinese, Japanese and Korean, and the file numbers of courts there.
+- **Emails with mistakes or disguises**, such as `a..b@host.org` and `a.b[at]host(dot)org`.
 - `evaluation/values_in_layouts.py` tests invented addresses, passports, birth dates, badges, network addresses and passwords in many wordings.
 - `evaluation/names_in_layouts.py` tests invented names in 54 layouts.
 - **Numbers without a label:** customer, order, case, ticket, booking and other reference numbers are found by their shape or a word such as "my case 48217", also in lists and quotes. Order numbers of up to five digits stay readable. A number found once is hidden again when it is spaced differently, shortened, or named by its last digits.

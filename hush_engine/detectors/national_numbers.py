@@ -37,11 +37,11 @@ _IS = r"(?:是|为|為|如|は|が|을|를|이|가|는|은|का|है|هو|ه
 _VALUES = {
     "national": r"[A-Z]{0,5}[\- ]?\d[\d\- ]{4,22}\d[\dA-Z]{0,2}|\d\d[ ]?\d\d,?[ ]?(?:№|No|номер)?[ ]?\d{6,7}",
     "case": r"[A-ZА-Я]{2,4}[ ](?:No[ ]?)?\d{6,12}|[(\[（〔]?\w[\w./\-()\[\]〔〕（）]{2,40}",
-    "staff": r"(?:EID|ID|CN)[ ]\d{4,8}(?:[–\-]\d{4,8})?|\w[\w./\-]{1,40}",
+    "staff": r"(?:EID|ID|CN)[ ]\d{4,8}(?:[–\-]\d{4,8})?|(?:[0-9A-Fa-f]{2}:){3,7}[0-9A-Fa-f]{2}|\w[\w./\-]{1,40}",
     "password": r"[!-~]{6,40}", "user": r"[A-Za-z][\w.\-]{2,30}", "account": r"[A-Z]{0,2}\d[\dA-Z\- ]{6,36}\d"}
 _KINDS = {"national": ("NATIONAL_ID", "labelled_national"), "case": ("ID", "labelled_number"), "staff": ("ID", "labelled_staff"), "password": ("PASSWORD", "labelled_password"),
           "user": ("USERNAME", "labelled_username"), "account": ("BANK_NUMBER", "labelled_account")}
-_A_DATE = re.compile(r"(?:\d{1,4}[./\-]){2}\d{1,4}|(?:19|20)\d\d")
+_A_DATE = re.compile(r"\d{1,4}([./\-])\d{1,2}\1\d{1,4}|(?:19|20)\d\d")
 _SPACED = re.compile("[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]")
 
 
@@ -93,6 +93,8 @@ def _with_labels(text: str) -> Iterator[Match]:
 _OTHER_SHAPES = [("ID", "court_file", re.compile(pattern)) for pattern in (
     r"[(（\[〔]?(?:19|20)\d\d[)）\]〕]?[\-年]?[\u4e00-\u9fff]{1,6}\d{0,5}[\u4e00-\u9fff]{0,4}(?:民|刑|行|执|執|仲|訴|诉|破|赔|调)[\u4e00-\u9fff]{0,4}第?[ ]?\d{1,7}[号號](?:之\d)?",
     r"[\u4e00-\u9fff]{1,6}字[(（\[〔](?:19|20)\d\d[)）\]〕]第?\d{1,7}[号號]",
+    r"(?<!\d)\d{2,3}年度?[\u4e00-\u9fff]{1,8}字第[ ]?\d{1,7}[号號]",
+    r"(?:令和|平成|昭和)\d{1,2}年?[(（][ァ-ヶ\u4e00-\u9fff]{1,3}[)）]第?\d{1,7}号",
     r"(?<!\d)(?:19|20)\d\d(?:가합|가단|가소|고합|고단|고정|나|다|도|노|구합|구단|누|두|드합|드단|르|므|카합|카단|타경|헌마|헌가|머|차|초기|형제)\d{1,7}(?!\d)")] + [
     ("PHONE_NUMBER", "phone_shape", re.compile(r"(?<![\d+])(?:\+7|8)[ \-]?\(\d{3,4}\)[ \-]?\d{2,3}[ \-]?\d\d[ \-]?\d\d(?!\d)")),
     ("PHONE_NUMBER", "phone_shape", re.compile(r"(?<![\d)])\(0\d{1,3}\)[ ]?\d{3,4}[ \-]?\d{4}(?!\d)")),

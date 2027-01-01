@@ -82,11 +82,47 @@ def test_english_is_no_other_language(text):
     ("رقم الهوية الوطنية: 1061382177", "1061382177"),
     ("رقم الهوية: ١٠٦١٣٨٢١٧٧", "١٠٦١٣٨٢١٧٧"),
     ("आधार नंबर: 6138 2177 3361", "6138 2177 3361"),
+    ("Полис ОСАГО № РРР 0613821773 выдан", "РРР 0613821773"),
+    ("Номер дела: КРД-2023-06138", "КРД-2023-06138"),
+    ("табельный номер 61382", "61382"),
+    ("رقم القضية: ٦١٣٨/٢٠٢٣", "٦١٣٨/٢٠٢٣"),
+    ("案件編號113年度訴字第6138號已結", "113年度訴字第6138號"),
+    ("工号061382为您服务", "061382"),
+    ("사건번호: 2023가합61382", "2023가합61382"),
+    ("社員番号は061382です", "061382"),
+    ("कर्मचारी संख्या 61382 है", "61382"),
+    ("電話：(02) 6138-2177 分機 613", "(02) 6138-2177 分機 613"),
     ("CNPJ 61.382.177/0001-33", "61.382.177/0001-33"),
     ("RFC: QUVM710509HD3", "QUVM710509HD3"),
 ])
 def test_national_numbers(detector, text, value):
     assert shown(detector, text, value) == ""
+
+
+@pytest.mark.parametrize("text", [
+    "В деле 250 страниц, договор на 3 года и 1500 евро. Сотрудников: 1250, заявок 5400 за месяц.",
+    "عدد الموظفين 1250 وعدد الطلبات 5400 في الشهر",
+    "公司有员工1250人，订单5400件，合同金额15000元。",
+    "社員は1250名で、注文は5400件、契約金額は15000円です。",
+    "직원 1250명, 주문 5400건, 계약 금액 15000원입니다.",
+    "कर्मचारी 1250 हैं, ग्राहक 5400 और अनुबंध 15000 रुपये का है",
+])
+def test_amounts_are_no_numbers_of_people(detector, text):
+    assert [e.text for e in detector.analyze_text(text)] == []
+
+
+@pytest.mark.parametrize("text, value", [
+    ("Mail j..veld@lindeplein.example.org today", "j..veld@lindeplein.example.org"),
+    ("Mail j.veld[at]lindeplein(dot)org today", "j.veld[at]lindeplein(dot)org"),
+    ("Mail j.veld@lindeplein today", "j.veld@lindeplein"),
+])
+def test_emails_with_mistakes(detector, text, value):
+    assert shown(detector, text, value) == ""
+
+
+@pytest.mark.parametrize("text", ["Run npm install react@latest and log in to root@server", "Use node@18.2.0 here"])
+def test_package_versions_are_no_emails(detector, text):
+    assert all(e.entity_type != "EMAIL_ADDRESS" for e in detector.analyze_text(text))
 
 
 def test_a_clock_in_brackets_is_no_network_address(detector):
