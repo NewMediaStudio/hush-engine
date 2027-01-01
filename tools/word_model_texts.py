@@ -214,10 +214,38 @@ def _ordinary(kind, r):
         "r": lambda: f"{r.randint(0, 9)}.{r.randint(0, 20)}.{r.randint(0, 30)}", "h": lambda: f"{r.getrandbits(r.choice((28, 128, 160, 256))):x}",
         "s": lambda: " ".join(_fill(r.choice(SENTENCES), r)[0] for _ in range(r.choice((1, 1, 2, 3)))), "w": lambda: f"{r.choice(THINGS)}_{r.choice(THINGS)}",
         "e": lambda: r.choice(["Safari", "Firefox", "Chrome", "curl", "Edge", "Windows", "Linux", "Android", "iOS", "Ubuntu"]), "k": lambda: r.choice("ABCDEFGHJKLMNPRSTVWXZ") + str(r.randint(1, 999)),
+        "a": lambda: f"{r.choice(THINGS)}{r.choice('-_.')}{r.getrandbits(32):x}.{r.choice(['js', 'css', 'png', 'log', 'zip', 'dat'])}",
+        "c": lambda: r.choice(_countries()), "W": lambda: r.choice(CAPITALISED), "S": lambda: r.choice(STANDARDS)(r), "p": lambda: f"{r.randint(0, 100)}%",
+        "M": lambda: f"{r.choice(CAPITALISED)}-{r.randint(1, 9)}.{r.randint(0, 9)}-{r.randint(1, 99)}B{r.choice(['', '-it', '-base', '-v2'])}",
     }[kind]()
 
 
+# Words with a capital letter that are no private names
+CAPITALISED = """Monday Tuesday Wednesday Thursday Friday Saturday Sunday Montag Freitag Samstag Lundi Vendredi Lunes Viernes Christmas Easter Ramadan Diwali
+Internet Bluetooth Windows Linux Python Excel English French Spanish German Arabic Chinese Japanese Canadian Brazilian Indian European African Asian
+Introduction Challenge Insight Application Conclusion Results Method Abstract Appendix Summary Overview Strategy Impact Learning Reflection Reference Figure
+Viridis Plasma Rainbow Tensor Struct Enum Union Vector Matrix String Boolean Integer Table Record Parser Widget Canvas Scheduler
+Autumn Spring Chairman President Director Captain Nurse Teacher Professor Minister Committee Parliament University College Academy Hospital Museum Library
+Renaissance Buddhism Christianity Islam Olympics Jupiter Saturn Atlantic Pacific Himalaya Sahara Amazon Danube Broadway""".split()
+STANDARDS = [
+    lambda r: f"ISO {r.randint(100, 39999)}:{r.randint(1990, 2026)}", lambda r: f"IEEE Std {r.randint(100, 2999)}.{r.randint(1, 9)}-{r.randint(1985, 2024)}", lambda r: f"RFC {r.randint(700, 9700)}",
+    lambda r: f"EN {r.randint(100, 62000)}-{r.randint(1, 9)}", lambda r: f"Form {r.randint(1, 9999)}-{_letters(r, r.randint(1, 4))}", lambda r: f"Form {_letters(r, 1)}-{r.randint(1, 99)}",
+    lambda r: f"{_letters(r, 2)}-{r.randint(10, 99)}", lambda r: f"UTF-{r.choice((8, 16, 32))}", lambda r: f"x{r.randint(10, 99)}_{r.choice((32, 64))}", lambda r: f"Article {r.randint(1, 99)}({r.randint(1, 9)})",
+    lambda r: f"§ {r.randint(1, 999)}.{r.randint(1, 99)}", lambda r: f"DIN {r.randint(100, 9999)}", lambda r: f"A{r.randint(0, 6)} paper", lambda r: f"IP{r.randint(20, 69)}",
+]
+
+
+@lru_cache(maxsize=1)
+def _countries():
+    from hush_engine.data import countries_database as c
+    found = next(v for k, v in vars(c).items() if k[:2] != "__" and isinstance(v, (set, frozenset, dict, list)) and len(v) > 100)
+    return sorted({str(x).title() for x in found if len(str(x)) > 3})
+
+
 SENTENCES = [
+    "The {W} of the {t} is in {c}.", "{W} and {W} are two words for the same {t}.", "People in {c} {v} more than in {c}.", "{c} was the first country to {v} its {t}.", "On {W} we {v} the {t}.",
+    "The {W} {T} was built in {y}.", "Parts follow {S} and {S}.", "{S} and {S} are due in {m}.", "I am from {c}, a country that loves the {t}.", "The {W} told us to {v} the {t}.",
+    "{c} ({y}) and {c} ({y}) had the largest {t}.", "A {W} {t} is not a {W} {t}.", "Only {p} of the {t} was used, up from {p}.", "The {M} model is smaller than {M}.",
     "Please {v} the {t} before the end of the week.", "The {t} needs a new {t}, which takes about {n} days.", "We {v} every {t} twice and keep the {t} for {n} years.",
     "{D} and {D} agreed on the {t} in {m}.", "The {G} comes in {n} colours and costs {q}.", "See page {nn} of the {t} for the full list.",
     "In {m} {y} the {t} was moved to the second floor.", "Nobody had time to {v} the {t}, so it waits until Monday.", "Section {n}.{n} explains how to {v} a {t}.",
@@ -228,6 +256,10 @@ SENTENCES = [
     "The Board approved the {T} Policy.", "Our {T} {T} starts at the beginning of {m}.", "No {t} was lost, and the {t} arrived on time.",
 ]
 CLEAN = [
+    "{W}\n\n{s}\n\n{W}\n\n{s} {s}", "{W}: {s}\n{W}: {s}", "GET /assets/{a} HTTP/1.1 304 0\nGET /{t}/{a} HTTP/1.1 200 {N}\n", "Filesystem  Blocks  Used  Available  Capacity\n/{t}  {N}  {N}  {N}  {p}\n/{t}  {N}  {N}  {N}  {p}\n",
+    "from {t} import {W}, {W}\n\ndef {w}(x: {t}.{W} | None) -> tuple[{t}.{W}, {t}.{W}]:\n    return {t}.{t}{n}, {t}.float{nn}\n", "colors = [\"{W}\", \"{W}\", \"{W}\"]\nname = \"{W}\"\n{t}{n}v, {t}{n}c = {w}(x, {n})\n",
+    "     -{k}, --{t}-{t}\n             {V} the {t}. The default is {nn}.\n\n     --no-{t}\n             {s}\n", "Country,Capital region,Share\n{c},{W},{p}\n{c},{W},{p}\n{c},{W},{p}\n", "margin: 0px -{n}em {n}px #CCC; width: {p};",
+    "1. {W}\n2. {W}\n3. {W}\n\n{s}", "{s} {s} {s} {s} {s} {s}", "hf download {t}/{M} --max {nn}\nimage: {t}/{t}:{r}\n", "Le {n}\n\n{n}e étage\n\n{W}, {n}. {m} {y}\n\n{s}",
     "{s}\n\n{s}\n\n{s}", "{s} {s} {s} {s}", "# {T} {T}\n\n{s}\n\n## {V} the {t}\n\n1. {V} the {t}.\n2. {V} the {t} ({nn} mm).\n3. {V} part {k}.\n",
     "References\n[{n}] Journal of {T} Studies, {y}, vol. {n}, pp. {nn}-{nn}.\n[{n}] {T} Review, {y}, p. {nn}.", "The idea is older (ibid., {y}, p.{nn}) and was revised in {y} (see also {y}, pp. {nn}-{nn}).",
     "def {w}({t}, {t}2):\n    \"\"\"{V} the {t}.\"\"\"\n    {t} = {w}[{nn}]\n    assert {t}.shape == ({nn}, {n})\n    return {t} + {q}\n",

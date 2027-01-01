@@ -157,16 +157,20 @@ LEAN = 0.0      # so much does "nothing" have to win by before a word is left al
 
 
 class WordModel:
+    """Two parts, added up: what each description says on its own, and what 32 mixtures of them say together."""
+
     def __init__(self, path):
         with np.load(path) as f:
-            self.weights, self.scale = f["weights"].astype(np.int32), float(f["scale"])
+            self.rows, self.mix, self.start = f["rows"], f["mix"].astype(np.int64), f["start"].astype(np.int64)
+            self.times, self.scale = int(f["times"]), float(f["scale"])
 
     def scores(self, page: Page) -> np.ndarray:
         """[word, kind]: whole numbers, the first column is "nothing"."""
-        total = np.zeros((len(page.places), self.weights.shape[1]), np.int32)
+        total = np.zeros((len(page.places), self.rows.shape[1]), np.int32)
         for column in page.rows.T:
-            total += self.weights[column]
-        return total
+            total += self.rows[column]
+        total, kinds = total.astype(np.int64), len(KINDS) + 1
+        return total[:, :kinds] * self.times + np.maximum(total[:, kinds:] + self.start, 0) @ self.mix
 
     def find(self, text: str, sure=SURE, lean=LEAN) -> List[Tuple[int, int, str, float]]:
         """(start, end, kind, how sure) of every run of words of one kind."""
@@ -222,6 +226,15 @@ def _whole(text: str, a: int, b: int) -> Tuple[int, int]:
     return a, b
 
 
+def _possible(value: str, kind: str) -> bool:
+    digits = sum(c.isdigit() for c in value)
+    if kind == "NUMBER":            # "29%", "10-K"
+        return digits > 2 and not value.endswith("%")
+    if kind in ("STREET", "PLACE"):     # "2014"
+        return digits > 4 or any(c.isalpha() for c in value)
+    return kind != "PERSON" or sum(c.isalpha() for c in value) > 1
+
+
 def find_unseen(text: str, covered: Sequence[Tuple[int, int]]) -> List[Match]:
     """What the model finds that `covered`, the (start, end) of everything found so far, leaves readable."""
     model = _model()
@@ -233,7 +246,7 @@ def find_unseen(text: str, covered: Sequence[Tuple[int, int]]) -> List[Match]:
     for a, b, kind, _ in model.find(text):
         if kind in ("NUMBER", "USERNAME", "SECRET"):
             a, b = _whole(text, a, b)
-        if kind == "NUMBER" and not any(c.isdigit() for c in text[a:b]):
+        if not _possible(text[a:b], kind):
             continue
         if any(c.isalnum() and not hidden[i] for i, c in enumerate(text[a:b], a)):
             out.append(Match(a, b, TYPES[kind], SCORE, "word_model"))

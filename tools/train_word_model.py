@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Train the model in hush_engine/detectors/word_model.py.
 
-    python tools/train_word_model.py TRAIN.jsonl [--documents 30000] [--epochs 2]
+    python tools/train_word_model.py TRAIN.jsonl [--documents 80000] [--epochs 2]
     python tools/train_word_model.py TRAIN.jsonl --held-out DIR     # only write the held-out part
 
 One document per line: {"text": ..., "spans": [[start, end, label], ...]}, with the labels of
@@ -16,6 +16,7 @@ import json
 import multiprocessing as mp
 import random
 import sys
+import tempfile
 from pathlib import Path
 from zlib import crc32
 
@@ -46,7 +47,7 @@ def held_out(line):
     return crc32(line.encode()) % 30 == 0
 
 
-def texts(lines, seed, swap=0.7, people=0.3, clean=0.5):
+def texts(lines, seed, swap=0.7, people=0.5, clean=0.6):
     """(text, spans) of each document, often with other values, and invented texts in between."""
     r = random.Random(seed)
     for line in lines:
@@ -74,51 +75,83 @@ def _read(job):
     return np.concatenate(rows), np.concatenate(kinds)
 
 
-def load(lines, seed, mix, workers=2):
+def load(lines, seed, mix, folder, workers=2):
+    """The descriptions of every word, in a file as they can take more room than the memory has."""
     jobs = [(lines[i:i + 250], seed * 1000 + i, mix) for i in range(0, len(lines), 250)]
-    with mp.get_context("spawn").Pool(workers) as pool:
-        rows, kinds = zip(*pool.imap(_read, jobs))
-    return np.concatenate(rows), np.concatenate(kinds).astype(np.int64)
+    kinds, path = [], Path(folder) / "rows"
+    with mp.get_context("spawn").Pool(workers) as pool, open(path, "wb") as f:
+        for rows, kind in pool.imap(_read, jobs):
+            rows.tofile(f)
+            kinds.append(kind)
+    kinds = np.concatenate(kinds).astype(np.int64)
+    return np.memmap(path, np.int32, "r").reshape(len(kinds), -1), kinds
 
 
-def fit(x, y, epochs, rate=0.3, keep_small=1e-7, drop_word=0.3, drop=0.1, batch=4096, seed=0):
-    """Logistic regression with Adagrad, averaged over the second half of the last round."""
-    weights, squares = np.zeros((ROWS, len(KINDS) + 1), np.float32), np.full((ROWS, len(KINDS) + 1), 1e-2, np.float32)
-    mean, steps, rng = np.zeros_like(weights), 0, np.random.default_rng(seed)
-    for epoch in range(epochs):
-        order, loss = rng.permutation(len(x)), 0.0
-        for s in range(0, len(x), batch):
-            pick = np.sort(order[s:s + batch])
-            part, n = x[pick].copy(), np.arange(len(pick))
-            words = rng.random(len(pick)) < drop_word
-            part[np.ix_(words, SELF)] = ROWS - 1
-            part[rng.random(part.shape) < drop] = ROWS - 1
-            m = sp.csr_matrix((np.ones(part.size, np.float32), part.ravel(), np.arange(0, part.size + 1, part.shape[1])), (len(pick), ROWS))
-            p = m @ weights
-            p = np.exp(p - p.max(1, keepdims=True))
-            p /= p.sum(1, keepdims=True)
-            loss -= np.log(p[n, y[pick]] + 1e-9).sum()
-            p[n, y[pick]] -= 1
-            used = np.unique(part)
-            step = (m.T.tocsr()[used] @ p) * (64 / len(pick)) + keep_small * weights[used]
-            squares[used] += step * step
-            weights[used] -= rate * step / np.sqrt(squares[used])
-            weights[-1] = 0
-            if epoch == epochs - 1 and s >= len(x) // 2:
-                mean += weights
-                steps += 1
-        print(f"round {epoch + 1}: loss {loss / len(x):.4f}", flush=True)
-    return mean[:-1] / steps
+def fit(x, y, rounds, mixtures=32, drop_word=0.3, drop=0.1, batch=4096, block=1 << 20, seed=0):
+    """Logistic regression with one layer of mixtures, by Adagrad, averaged over the second half of the last round."""
+    r, kinds = np.random.default_rng(seed), len(KINDS) + 1
+    w = np.zeros((ROWS, kinds + mixtures), np.float32)
+    w[:-1, kinds:] = r.normal(0, 0.05, (ROWS - 1, mixtures))
+    mix, start = r.normal(0, 0.3, (mixtures, kinds)).astype(np.float32), np.zeros(mixtures, np.float32)
+    parts, seen = [w, mix, start], [np.full_like(p, 1e-2) for p in (w, mix, start)]
+    mean, steps, rate = [np.zeros_like(p) for p in parts], 0, np.where(np.arange(w.shape[1]) < kinds, 0.3, 0.1).astype(np.float32)
+    for n in range(rounds):
+        loss, done = 0.0, 0
+        for first in r.permutation(range(0, len(x), block)):        # a block at a time, shuffled inside
+            bx, by = np.array(x[first:first + block]), y[first:first + block]
+            order = r.permutation(len(bx))
+            for s in range(0, len(bx), batch):
+                pick = order[s:s + batch]
+                part, at, c = bx[pick], np.arange(len(pick)), 64 / len(pick)
+                part[np.ix_(r.random(len(pick)) < drop_word, SELF)] = ROWS - 1
+                part[r.random(part.shape) < drop] = ROWS - 1
+                m = sp.csr_matrix((np.ones(part.size, np.float32), part.ravel(), np.arange(0, part.size + 1, part.shape[1])), (len(pick), ROWS))
+                z = m @ w
+                h = np.maximum(z[:, kinds:] + start, 0)
+                p = z[:, :kinds] + h @ mix
+                p = np.exp(p - p.max(1, keepdims=True))
+                p /= p.sum(1, keepdims=True)
+                loss -= np.log(p[at, by[pick]] + 1e-9).sum()
+                p[at, by[pick]] -= 1
+                back, used = (p @ mix.T) * (h > 0), np.unique(part)
+                g = (m.T.tocsr()[used] @ np.hstack([p, back]).astype(np.float32)) * c
+                seen[0][used] += g * g
+                w[used] -= rate * g / np.sqrt(seen[0][used])
+                w[-1] = 0
+                for value, past, g in ((mix, seen[1], (h.T @ p) * c), (start, seen[2], back.sum(0) * c)):
+                    past += g * g
+                    value -= 0.1 * g / np.sqrt(past)
+                done += len(pick)
+                if n == rounds - 1 and done > len(x) // 2 and s // batch % 4 == 0:
+                    steps += 1
+                    for total, value in zip(mean, parts):
+                        total += value
+        print(f"round {n + 1}: loss {loss / len(x):.4f}", flush=True)
+    mean[0][seen[0][:, 0] <= 0.01] = 0      # never met in training: says nothing
+    return mean[0][:-1] / steps, mean[1] / steps, mean[2] / steps
+
+
+def write(path, w, mix, start):
+    """As whole numbers, so that every computer adds them up to the same answer."""
+    kinds = len(KINDS) + 1
+
+    def small(part):
+        scale = 127 / np.quantile(np.abs(part), 0.9999)
+        return np.clip(np.round(part * scale), -127, 127).astype(np.int8), scale
+    (alone, scale), (mixed, hidden) = small(w[:, :kinds]), small(w[:, kinds:])
+    times = max(1, round(256 * hidden / scale))
+    np.savez_compressed(path, rows=np.hstack([alone, mixed]), times=times, scale=scale * times,
+                        mix=np.round(mix * scale * times / hidden).astype(np.int32), start=np.round(start * hidden).astype(np.int32))
+    print(f"{path.name}: {path.stat().st_size / 1e6:.1f} MB")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("train", type=Path)
-    ap.add_argument("--documents", type=int, default=30000)
+    ap.add_argument("--documents", type=int, default=80000)
     ap.add_argument("--epochs", type=int, default=2)
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--mix", type=float, nargs=3, default=(0.7, 0.3, 0.5), metavar=("SWAP", "PEOPLE", "CLEAN"))
-    ap.add_argument("--keep-small", type=float, default=1e-7)
+    ap.add_argument("--mix", type=float, nargs=3, default=(0.7, 0.5, 0.6), metavar=("SWAP", "PEOPLE", "CLEAN"))
     ap.add_argument("--drop-word", type=float, default=0.3)
     ap.add_argument("--out", type=Path, default=FOLDER / "weights.npz")
     ap.add_argument("--held-out", type=Path, help="folder for the held-out part, as it is and with other values")
@@ -133,13 +166,11 @@ def main():
         return
     lines = [x for x in lines if not held_out(x)]
     random.Random(args.seed).shuffle(lines)
-    x, y = load(lines[:args.documents], args.seed, tuple(args.mix))
-    print(f"{min(args.documents, len(lines))} documents, {len(x)} words, {x.nbytes / 1e9:.1f} GB", flush=True)
-    weights = fit(x, y, args.epochs, keep_small=args.keep_small, drop_word=args.drop_word)
-    scale = 127 / np.quantile(np.abs(weights[weights != 0]), 0.9999)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(args.out, weights=np.clip(np.round(weights * scale), -127, 127).astype(np.int8), scale=np.float32(scale))
-    print(f"{args.out.name}: {args.out.stat().st_size / 1e6:.1f} MB")
+    with tempfile.TemporaryDirectory() as folder:
+        x, y = load(lines[:args.documents], args.seed, tuple(args.mix), folder)
+        print(f"{min(args.documents, len(lines))} documents, {len(x)} words, {x.nbytes / 1e9:.1f} GB", flush=True)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        write(args.out, *fit(x, y, args.epochs, drop_word=args.drop_word))
 
 
 if __name__ == "__main__":
