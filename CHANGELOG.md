@@ -5,9 +5,43 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.15.0] - Unreleased
+## [Unreleased]
 
-Generated, held-back documents that still show something private: 2.1%, from 9.2% in 1.13.1. Real essays: 2.0%, from 2.7%, with 3.5
+### Added
+
+- Whole documents in Chinese (simplified and traditional), Japanese, Korean, Russian, Arabic and Hindi: names, home addresses and dates, such as 1971年10月9日, 3 октября 1974 г. and 27 नवंबर 1968. Names are told by what they are made of and where they stand: who speaks in a chat, a form label, a title, the line under a closing formula.
+- Digits in Arabic, Persian, Hindi and Thai writing count as 0 to 9 for every detector, and a number or email address that touches Chinese, Japanese or Korean letters is found.
+- Names and home addresses in Chinese, Japanese, Korean, Cyrillic, Arabic, Thai, Greek, Hebrew and Hindi writing inside English documents: after a label, beside the same name in Latin letters, in the shape of a name, and at every later mention.
+- **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of
+  all Latin alphabets, nicknames ("goes by", "call me", in quotes or brackets), and later mentions in small letters, in capitals or without accents.
+- **Names English does not know:** words with letters such as ț, ł, ğ, ø or ậ, two unknown names inside a sentence, and one name after "managed by" or before "said".
+- **Addresses after words that announce them** ("resides at", "Address:", "delivered to") in any country's order, without a known street word or postcode. Indian
+  addresses, and street words in small letters ("5 Harrow viaduct").
+- **All parts of an address:** flat, floor, staircase, building, district, postcode and country beside a street or town that was found, and whole addresses of many
+  countries told by their parts ("Trg Vrta 5/III, 10000 Zagreb, Croatia", "Flat 4, Block C, ...").
+- **Rare wordings:** birth dates in words, Roman numerals or other languages, staff and badge numbers after the word, passport numbers with letters near travel words,
+  IPv6 addresses with a port or mask, IP addresses with a mask, and passwords named after the value ("... as the password") or made of plain words.
+- **Spanish, Portuguese, French, Italian, German and Dutch documents:** names with titles, initials and particles ("Dra.", "mw. A.R. van Dijk"), names after family words,
+  nicknames, addresses in each language's own way, birth dates, staff, case and account numbers after their labels. The words are in `data/languages/`. Ordinary words of
+  these languages, such as German nouns, are covered less often. English documents are not affected.
+- **National numbers** of China, Taiwan, Korea, Japan, Russia, India, Mexico, Spain, Portugal, Brazil, Italy, France and Arabic-speaking countries, by shape or after a label.
+- **Customer, case and staff numbers, logins, passwords and phone extensions** after their labels in Russian, Arabic, Hindi, Chinese, Japanese and Korean, and the file numbers of courts there.
+- **Emails with mistakes or disguises**, such as `a..b@host.org` and `a.b[at]host(dot)org`.
+- `evaluation/values_in_layouts.py` tests invented addresses, passports, birth dates, badges, network addresses and passwords in many wordings.
+- `evaluation/names_in_layouts.py` tests invented names in 54 layouts.
+- **Numbers without a label:** customer, order, case, ticket, booking and other reference numbers are found by their shape or a word such as "my case 48316", also in lists and quotes. Order numbers of up to five digits stay readable. A number found once is hidden again when it is spaced differently, shortened, or named by its last digits.
+- **Handles:** user names on social networks with or without @, and logins made of a first and a last name.
+- **Passports:** numbers anywhere near a mention of travel papers, and the machine-readable lines. One-time codes, and network addresses with a range, mask or port.
+- `python -m evaluation.study` scores the engine on a file of outside documents and counts the documents that still show each type.
+
+### Fixed
+
+- **Names inside file names, logins and codes:** a name found once is hidden in "Vossk_1040.pdf", "scan-vossk-2.png" and "LunaraVossk7" too. In pictures, PDFs and
+  spreadsheets this also works when the name stands in another block of text, on another page or in another column.
+
+## [1.15.0] - 2026-12-31
+
+Generated, held-back documents that still show something private: 1.8%, from 9.2% in 1.13.1. Real essays: 2.0%, from 2.7%, with 3.5
 false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%.
 
 ### Added

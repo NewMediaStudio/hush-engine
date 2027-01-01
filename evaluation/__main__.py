@@ -34,7 +34,9 @@ from .practice_ids_3 import SPLITS as ID_SPLITS_3
 from .practice_ids_3 import practice_ids_3
 from .practice_ids_4 import SPLITS as ID_SPLITS_4
 from .practice_ids_4 import practice_ids_4
+from .practice_languages import LANGUAGES, languages
 from .practice_places import PLACES, places
+from .practice_scripts import SCRIPTS, scripts
 from .practice_surnames import SURNAMES, surnames
 from .practice_world import WORLD, world
 from .runner import COMPONENTS, evaluate
@@ -45,7 +47,7 @@ KAGGLE = ROOT / "tests/data/pii-detection-removal-from-educational-data/train.js
 GOLDEN = {"golden-synthetic": "synthetic_golden.json", "golden-kaggle": "kaggle_golden_1000.json"}
 
 
-SPLITS = ["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN, *PRACTICE, *ID_SPLITS, *ID_SPLITS_2, *ID_SPLITS_3, *ID_SPLITS_4, *PLACES, *SURNAMES, *WORLD]
+SPLITS = ["dev", "test", "kaggle", "kaggle-clean", "filters", *GOLDEN, *PRACTICE, *ID_SPLITS, *ID_SPLITS_2, *ID_SPLITS_3, *ID_SPLITS_4, *PLACES, *SURNAMES, *WORLD, *SCRIPTS, *LANGUAGES]
 
 
 def load(args):
@@ -64,6 +66,10 @@ def load(args):
         docs = surnames(args.split, args.per_template)
     elif args.split in WORLD:
         docs = world(args.split)
+    elif args.split in LANGUAGES:
+        docs = languages(args.split)
+    elif args.split in SCRIPTS:
+        docs = scripts(args.split)
     elif args.split in PLACES:
         docs = places(args.split, args.per_template)
     elif args.split in ID_SPLITS:

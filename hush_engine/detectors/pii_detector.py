@@ -14,8 +14,10 @@ from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
+from .address_runs import address_runs
 from .addresses import whole_addresses
 from .context_evidence import find_by_context, places_again, rest_of_addresses
+from .free_codes import find_free_codes, rest_of_codes, same_again
 from .labelled_ids import find_columns, find_labelled_ids, whole_code
 from .lower_case import lower_case_names, lower_case_places
 from .name_evidence import (
@@ -35,9 +37,15 @@ from .ordinary_text import (
     respect_capitals,
     without_labels,
 )
+from .other_scripts import other_scripts
 from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
+from .national_numbers import find_national_numbers
+from .own_words import find_in_own_language, ordinary_here
+from .spoken_values import find_spoken_values
 from .structured import find_structured
+from .told_addresses import told_addresses
+from .whole_names import whole_names
 
 # Phone number validation using Google's libphonenumber
 try:
@@ -9199,7 +9207,7 @@ class PIIDetector:
                           confidence=m.score, pattern_name=m.kind, recognition_metadata={"recognizer_name": "Letopis"})
                 for m in find_with_letopis(text))
 
-        entities = [e for e in entities if not not_a_name(e, text)]
+        entities = [e for e in entities if not not_a_name(e, text) and not ordinary_here(e, text)]
 
         # Types the user switched off go first, so they cannot absorb a match that is wanted
         settings = get_config()
@@ -9309,14 +9317,22 @@ class PIIDetector:
 
     @staticmethod
     def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
-        exact = find_structured(text) + list(password_hashes(text)) + find_labelled_ids(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + find_place_parts(text) + list(numbers_and_usernames(text))
+        exact = find_structured(text) + list(password_hashes(text)) + find_labelled_ids(text) + find_free_codes(text) + find_spoken_values(text) + find_national_numbers(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + find_place_parts(text) + list(numbers_and_usernames(text))
+        exact += rest_of_codes(text, [*entities, *exact])
+        exact += same_again(text, [*entities, *exact])
         exact += find_by_context(text, [(x.start, x.end) for x in [*entities, *exact] if x.entity_type == "DATE_TIME"])
+        exact += told_addresses(text)
         exact += rest_of_addresses(text, exact)
         exact += places_again(text, exact)
+        exact += address_runs(text, [*entities, *exact])
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
+        known += other_scripts(text, [(x.start, x.end) for x in [*people, *known]])
+        known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])
         known += last_names_alone(text, {(x.start, x.end, getattr(x, "kind", None) or getattr(x, "pattern_name", None) or "") for x in [*people, *known]})
-        return exact + known + list(complete_names(text, people + known)) + [
+        known += complete_names(text, people + known)
+        known += find_in_own_language(text, [(x.start, x.end) for x in [*people, *known]], [x.end for x in [*entities, *exact] if x.entity_type == "PHONE_NUMBER"])
+        return exact + known + [
             *lower_case_names(text), *lower_case_places(text)]
 
     def _deduplicate_entities(self, entities: List[PIIEntity]) -> List[PIIEntity]:

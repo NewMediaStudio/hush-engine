@@ -273,70 +273,17 @@ Each engine process keeps its temporary files in its own folder in `~/.hush/tmp`
 ## Performance
 
 The number that matters for redaction is how many documents still show something private after everything found is hidden.
-Version 1.13, on a Mac with default settings, scored letter by letter:
+Version 1.15, on a Mac with default settings, scored letter by letter:
 
 | Documents | With a leak | False alarms per document |
 |---|---|---|
-| 340 generated forms, letters and records that no rule was tuned on | 10.7% | 0.34 |
-| 150 real student essays (Kaggle), used while improving the rules | 2.7% | 6.9 |
+| 340 generated forms, letters and records that no rule was tuned on | 1.8% | 0.15 |
+| 150 real student essays (Kaggle), used while improving the rules | 2.0% | 3.5 |
+| The same essays in lower case | 8.7% | 2.0 |
 
-So check the result before you share it. Most of what is missed is names. Text written entirely in lower case is a known
-weakness: most names in it are missed. Reproduce with `python -m evaluation --split test`; see [evaluation](evaluation/README.md).
-
-### Older benchmark (v1.11)
-
-This one counts a value as found when some of its words are, so its scores are higher and do not compare with the table above.
-
-Synthetic golden set (1,000 samples generated with Faker):
-
-| Metric | Score |
-|---|---|
-| F1 | 97.2% |
-| Precision | 98.3% |
-| Recall | 96.2% |
-
-Kaggle PII Detection 2024 (1,000 student essays, 1,606 GT entities):
-
-| Metric | Score |
-|---|---|
-| F1 | 93.2% |
-| Precision | 94.4% |
-| Recall | 91.9% |
-
-Per-entity on the Kaggle set: PERSON 93.7% F1, EMAIL 98.7%, ID 88.6%, URL 88.8%, PHONE 85.7%. Latency: 289 ms/doc with libpostal enabled.
-
-## Hush vs LLMs
-
-Same Kaggle set, 1,000 samples. The Privacy Filter rows come from the same benchmark harness, run with `[privacy-filter]` installed and `openai_privacy_filter` enabled.
-
-| Model | F1 | Precision | Recall | Latency | RAM |
-|---|---|---|---|---|---|
-| **Hush Engine v1.11.0** | **93.2%** | **94.4%** | 91.9% | **289ms** | **~15MB** |
-| Hush + OpenAI Privacy Filter | 93.0% | 94.2% | 91.9% | 5,017ms | ~3GB |
-| OpenAI Privacy Filter (standalone) | 86.9% | 77.2% | **99.4%** | 5,386ms | ~3GB |
-| Mistral 7B | 77.8% | 64.6% | 97.9% | 3,486ms | 10.2GB |
-| Phi-4 (14B) | 75.3% | 65.0% | 89.5% | 6,046ms | 14.3GB |
-| Qwen 2.5 (7B) | 65.7% | 49.8% | 96.5% | 3,105ms | 8.4GB |
-| Gemma 2 (9B) | 63.7% | 47.2% | 97.9% | 4,250ms | 9.0GB |
-| Llama 3.2 (1B) | 21.2% | 11.9% | 95.3% | 4,208ms | 4.7GB |
-
-Two results stand out.
-
-OpenAI Privacy Filter alone catches almost every PII span (99.4% recall) and flags 23% false positives. In a redaction pipeline, each false positive deletes text the user wants kept. The 17-point precision gap translates into real content loss.
-
-Adding Privacy Filter to Hush in candidate mode does not lift F1 (93.0% vs 93.2% baseline) and costs 17x the runtime. Hush sits at the ceiling its validators produce on this set. A learned model cannot push past it for entities that already pass Luhn, mod-97, or similar arithmetic.
-
-Reproduce:
-
-```bash
-# LLM comparison: Hush vs LLMs (includes openai-privacy-filter as a row)
-python tests/benchmark_llm_comparison.py --samples 1000 \
-  --models mistral:7b,phi4:latest,openai-privacy-filter
-
-# Ablation: baseline vs Hush + Privacy Filter
-python tests/benchmark_accuracy.py --samples 1000 \
-  --datasets kaggle_golden_1000.json --privacy-filter-ablation --no-pdf
-```
+The same people wrote the rules and the generated documents, so expect more misses on yours, and check the result before you
+share it. Most of what is missed is names and unusual addresses. Reproduce with `python -m evaluation --split test`; see
+[evaluation](evaluation/README.md).
 
 ## Development
 

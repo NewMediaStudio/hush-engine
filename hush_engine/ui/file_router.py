@@ -72,6 +72,7 @@ except ImportError:
 
 from .. import presets, spreadsheet
 from ..anonymizers import ImageAnonymizer, SpreadsheetAnonymizer
+from ..detectors.same_person import NamesOfADocument
 from ..image_optimizer import optimize_image
 from ..pdf import PDFProcessor
 
@@ -453,6 +454,29 @@ def supplement_ocr_with_pdf_text(ocr_detections: list, pdf_blocks: list,
         print(f"  PDF text supplement: {len(supplementary)} blocks added (OCR missed)", file=sys.stderr)
 
     return list(ocr_detections) + supplementary
+
+
+def _names_elsewhere(regions: List[Tuple[int, MergedTextRegion, list]]) -> List[Dict[str, Any]]:
+    """Names found in one block of text, hidden in the other blocks and pages too.
+
+    Each block is read by itself, so "Vossk_1040.pdf" in a list of attachments says
+    nothing about a person until another block names her. `regions` holds the page, the
+    block and what was found in it.
+    """
+    document, found = NamesOfADocument(), []
+    for _, region, entities in regions:
+        document.add(region.text, [(e.start, e.end, e.pattern_name or "") for e in entities if e.entity_type == "PERSON"])
+    for page, region, entities in regions:
+        hidden = [(e.start, e.end) for e in entities]
+        for m in document.matches(region.text):
+            if any(a <= m.start and m.end <= b for a, b in hidden):
+                continue
+            hidden.append((m.start, m.end))
+            found.append({
+                'entity_type': 'PERSON', 'subtype': None, 'text': region.text[m.start:m.end], 'confidence': m.score,
+                'bbox': get_bbox_for_entity(m.start, m.end, region), 'page': page
+            })
+    return found
 
 
 def _wanted(detections: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -883,7 +907,7 @@ class FileRouter:
         _expiry_candidates = _reconstruct_card_expiry(ocr_detections)
 
         # Detect PII in merged text regions using user's locale preferences
-        pii_detections = []
+        pii_detections, regions = [], []
         user_locales = self.get_user_locales()
         for merged_region in merged_regions:
             entities = self.detector.analyze_text(
@@ -891,6 +915,7 @@ class FileRouter:
                 locales=user_locales,
                 auto_detect_locale=(user_locales is None)
             )
+            regions.append((1, merged_region, entities))
 
             for entity in entities:
                 # Calculate bounding box spanning the relevant original detections
@@ -1014,6 +1039,7 @@ class FileRouter:
             except Exception as e:
                 print(f"Spatial filtering error (continuing without): {e}", file=sys.stderr)
 
+        pii_detections += [{k: v for k, v in d.items() if k != 'page'} for d in _names_elsewhere(regions)]
         return {
             'detections': _wanted(pii_detections),
             'all_text_blocks': all_text_blocks
@@ -1027,7 +1053,8 @@ class FileRouter:
         detect_faces: bool,
         detect_qr: bool,
         detect_barcodes: bool,
-        pdf_text_blocks: Optional[list] = None
+        pdf_text_blocks: Optional[list] = None,
+        regions: Optional[list] = None
     ) -> Tuple[int, List[Dict], List[Dict], Tuple[float, float]]:
         """
         Process a single PDF page for PII detection.
@@ -1043,6 +1070,7 @@ class FileRouter:
             detect_qr: Whether to detect QR codes
             detect_barcodes: Whether to detect barcodes
             pdf_text_blocks: Optional supplementary text blocks from pdfplumber
+            regions: Optional list that gets each block of text with what was found in it
 
         Returns:
             Tuple of (page_num, page_detections, page_text_blocks, page_dimensions)
@@ -1081,6 +1109,8 @@ class FileRouter:
                 locales=user_locales,
                 auto_detect_locale=(user_locales is None)
             )
+            if regions is not None:
+                regions.append((page_num, merged_region, entities))
 
             for entity in entities:
                 # Calculate bounding box spanning the relevant original detections
@@ -1254,6 +1284,7 @@ class FileRouter:
         all_text_blocks = []
         page_dimensions = {}  # Track actual page dimensions for spatial filtering
         failed_pages = []
+        regions: list = []
 
         # Process pages in parallel for better performance
         with ThreadPoolExecutor(max_workers=MAX_PDF_WORKERS) as executor:
@@ -1267,7 +1298,8 @@ class FileRouter:
                     detect_faces,
                     detect_qr,
                     detect_barcodes,
-                    pdf_text_by_page.get(page_num)
+                    pdf_text_by_page.get(page_num),
+                    regions
                 ): page_num
                 for page_num, page_image in enumerate(page_images, start=1)
             }
@@ -1337,6 +1369,7 @@ class FileRouter:
             except Exception as e:
                 print(f"Spatial filtering error (continuing without): {e}", file=sys.stderr)
 
+        all_detections += _names_elsewhere(regions)
         return {
             'detections': _wanted(all_detections),
             'all_text_blocks': all_text_blocks,
@@ -1533,6 +1566,7 @@ class FileRouter:
         # Detect PII
         pii_regions = []
         pii_count = 0
+        regions = []
 
         for merged_region in merged_regions:
             entities = self.detector.analyze_text(
@@ -1540,6 +1574,7 @@ class FileRouter:
                 locales=user_locales,
                 auto_detect_locale=(user_locales is None)
             )
+            regions.append((1, merged_region, entities))
             if entities:
                 for entity in entities:
                     entity_bbox = get_bbox_for_entity(
@@ -1550,6 +1585,10 @@ class FileRouter:
                     pii_regions.append(entity_bbox)
                     pii_count += 1
                     print(f"  → Found {entity.entity_type}: '{entity.text}'")
+
+        for extra in _names_elsewhere(regions):
+            pii_regions.append(extra['bbox'])
+            pii_count += 1
 
         print(f"  → Total: {len(pii_regions)} regions with PII")
 
