@@ -17,7 +17,8 @@ from hush_engine.data.names_database import get_names_database
 from .names_addresses import _MONTH, _REGIONS, _STATE_NAMES, _everyday_words
 from .structured import Match
 
-_UP = "A-ZÀ-ÖØ-ÞŁŚŻŹĆŃŐŰČŠŽĐİ"
+# Every capital letter of the Latin alphabets: Łukasz, Đặng, Özgür, Čapek
+_UP = "A-Z" + "".join(c for c in map(chr, [*range(0xC0, 0x250), *range(0x1E00, 0x1F00)]) if c.isupper())
 _CAP = rf"[{_UP}][^\W\d_]*(?:['’\-.][^\W\d_]+){{0,6}}"
 _WORD = rf"[{_UP}][^\W\d_]*"
 _NUMBER = r"(?:\d{1,6}(?:[ ]?[A-Za-z](?![\w'’.]))?(?:[ ]?[-/–][ ]?\d{1,5}[A-Za-z]?){0,2}(?:[ ](?:½|1/2))?(?![\w.%°]|,\d))"
