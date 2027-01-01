@@ -22,7 +22,7 @@ from .structured import Match
 
 KINDS = ["PERSON", "STREET", "PLACE", "NUMBER", "USERNAME", "SECRET", "FIRM", "WHEN", "CONTACT"]
 WORD = re.compile(r"[^\W_]+|[^\s]")
-BITS = 20
+BITS = 18
 _LABEL = re.compile(r"([^\W\d_][^\n:=|<>\"]{0,40}?)[\"'*`]*\s*(?::|=|\bis\b|#)[\s\"'*`#\[({]*$")
 
 
