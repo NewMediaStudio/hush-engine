@@ -48,9 +48,10 @@ says which switch a type follows, so `PASSPORT` follows `NATIONAL_ID`.
 ## What it does not find
 
 - Religion, politics, health and similar when they are told in a sentence and not labelled: "Mother is Catholic."
-- Criminal records.
-- Many names typed in lower case. The optional [Letopis model](../README.md#add-on-model-letopis) helps.
-- Short numbers with no label beside them. A 15-digit device number or a customer number alone is only a number.
+- Most criminal records. "Convicted of theft" is found, other wordings often are not.
+- Opening hours and other spans of time, such as "9:00 to 17:30". Single times and dates are hidden.
+- Numbers of four or five digits with no word beside them: "Please look up 48213." With "my customer number is" in front, it is found.
+- More in other languages than in English, see [Other languages](../README.md#other-languages).
 
 ## How the types relate to privacy rules
 

@@ -1,6 +1,15 @@
-# Status of the 1.13.0 engine work
+# Status of the engine work
 
-Branch `claude/project-thread-1xnve1`. Update this file with each push.
+## 1.15.0: the last test (1 January 2027)
+1,633 outside documents that nobody had used, one run, with rules fixed before it: 833 by Gretel and 800 held back from Nemotron-PII. The engine at dd6937f leaves 3.1% of them showing something,
+Gemma 4 12B with the same list of what to hide 6.0%. The difference is 2.9 points, between 1.7 and 4.3. Details are in the [README](../README.md#beside-a-language-model).
+These documents are used now. The next version needs new ones for its last test.
+
+Weakest: Arabic, Brazilian Portuguese and simplified Chinese. The word model reads only English so far.
+
+What follows is the record of earlier rounds, oldest first. Numbers there belong to the version they name.
+
+# 1.13.0
 
 ## Done
 - Packaging, version, page errors, text positions, metadata removal (see `tests/test_release_fixes.py`).
@@ -237,7 +246,7 @@ Not run: Cisco PII Scanner (finds no names) and Protegrity-PII (needs an account
 | EDGAR Tools | remove | downloads public SEC filings; needs Python 3.11, the app has 3.10 | |
 
 ## Next
-1. Add the Letopis switch to the app.
+1. A word model for other languages, Arabic and Chinese first.
 
 ## Not in git on purpose
 Kaggle data (get it from Kaggle), saved score files (regenerate with `--save`).

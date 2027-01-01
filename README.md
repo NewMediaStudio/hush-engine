@@ -21,8 +21,14 @@ Images (PNG, JPEG, HEIC), PDFs, Excel (.xlsx) and CSV. PDF pages are read at 400
 **Detection**
 About 30 types out of the box: names, emails, phone numbers, SSN, credit cards, IBAN, API keys, crypto wallets, passports, medical identifiers, and more. The full table is below.
 
+**Our own word model**
+A 9 MB model, built in and on by default, reads the text word by word. It hides what the rules leave readable, and drops weak guesses in English text. It needs no other package and no network. See [evaluation](evaluation/README.md#the-word-model).
+
 **NER stack**
 LightGBM classifiers handle token-level PERSON, LOCATION, ORGANIZATION, DATE_TIME, and ADDRESS at ~10MB total. A 7,500-name curated database across 54 locales provides fallback coverage. Optional heavyweight models (Flair, Transformers/BERT, GLiNER, OpenAI Privacy Filter) slot into the cascade for workloads where recall matters more than throughput.
+
+**Languages**
+English first. Whole documents in Spanish, French, German, Portuguese, Italian, Dutch, Russian, Chinese, Japanese, Korean, Arabic and Hindi work too, but [more is missed there](#other-languages).
 
 **International**
 116 IBAN countries via `python-stdnum`. 249 phone country codes via `phonenumbers`. 35+ national ID formats. 800+ cities for LOCATION disambiguation.
@@ -118,6 +124,7 @@ See [docs/PII_REFERENCE.md](docs/PII_REFERENCE.md) for an example of each type, 
 | `FileRouter` | Entry point for file-level processing |
 | `PIIDetector` | Presidio analyzer with 50+ custom recognizers |
 | `PersonRecognizer` | NER cascade: NLTagger → LightGBM → name database → (optional) spaCy/Flair/Transformers/GLiNER |
+| `word_model` | Our own small language model: adds what the rules miss, drops weak guesses |
 | `VisionOCR` | Apple Vision wrapper at 400 DPI |
 | `PDFProcessor` | PDF-to-image with parallel page processing |
 | `TableDetector` | Context-aware detection for spreadsheets and tables |
@@ -162,11 +169,11 @@ config.set_enabled_entity("FACE", False)
 config.set_enabled_integration("flair", False)
 ```
 
-Thresholds persist to `~/.hush/detection_config.json`. Integrations: `lgbm_ner`, `spacy`, `flair`, `transformers`, `gliner`, `name_dataset`, `libpostal`, `urlextract`, `phonenumbers`, `openai_privacy_filter`, `openai_privacy_filter_authoritative`.
+Thresholds persist to `~/.hush/detection_config.json`. Integrations: `lgbm_ner`, `spacy`, `flair`, `transformers`, `gliner`, `name_dataset`, `libpostal`, `urlextract`, `phonenumbers`, `openai_privacy_filter`, `openai_privacy_filter_authoritative`, `word_model`, `word_model_cuts`. The last two are our own model and its right to drop weak guesses; both are on.
 
 ## Add-on model: Letopis
 
-[Letopis](https://huggingface.co/smkrv/letopis-pii-mmbert-small-int8-coreml) finds names the engine misses, above all names typed in lower case. It runs on macOS with Core ML, is off by default, and only adds to what the engine finds. After installing the extra, download the model once:
+[Letopis](https://huggingface.co/smkrv/letopis-pii-mmbert-small-int8-coreml) finds some names the engine misses. The results under [Performance](#performance) were measured without it. It runs on macOS with Core ML, is off by default, and only adds to what the engine finds. After installing the extra, download the model once:
 
 ```bash
 python -m hush_engine.offline letopis
@@ -284,9 +291,49 @@ Version 1.15, on a Mac with default settings, scored letter by letter:
 | The same essays in lower case | 2.0% | 2.3 |
 
 In the NVIDIA documents, general words such as job titles, company names, plain dates and religion count neither way.
-All but the essays were made by a computer, so expect more misses on yours, and check the result before you share it. Other
-languages miss more than English: Italian, French and German least, Arabic, Brazilian Portuguese and simplified Chinese most.
+All but the essays were made by a computer, so expect more misses on yours, and check the result before you share it.
 Reproduce the last three rows with `python -m evaluation`; see [evaluation](evaluation/README.md).
+
+### Beside a language model
+
+Gemma 4 12B, run locally with Ollama, got the same documents, the same list of what to hide, and the same scoring on the same Mac (M2 Max):
+the 833 documents by Gretel and the 800 by NVIDIA from the table above. The rules for winning were fixed before the engine ran, and it ran once.
+
+| 1,633 documents | Hush Engine 1.15.0 | Gemma 4 12B |
+|---|---|---|
+| Documents still showing something | 3.1% (2.3 to 3.9) | 6.0% (4.9 to 7.1) |
+| Private values fully covered | 99.1% (98.8 to 99.4) | 98.2% (97.7 to 98.6) |
+| Ordinary text covered by mistake | 1.55% (1.4 to 1.8) | 1.60% (1.4 to 1.9) |
+| False alarms per document | 0.76 | 0.87 |
+| Median time per document | 0.03 s | 1.9 s |
+
+In brackets: 95% intervals. What to know about it:
+
+- Ordinary text is a tie. Without amounts of money, which we hide on purpose, it is 1.20% against Gemma's 1.15%.
+- Our word model was trained on other documents of the NVIDIA set, which helps it there. On Gretel's documents alone the engine leaves 2.9% showing something
+  and Gemma 4.4%, a gap that may be chance, and Gemma covers less ordinary text (4.3% against 4.8%).
+- On 534 harder documents from REDACT (Vats et al., EMNLP 2026), 12.3% still show something with the engine and 18.2% with Gemma, with 20.6 and 17.1 false
+  alarms per document. We checked our scores on that set while improving the engine.
+- All of it is made-up English text, without pictures. Other instructions could change Gemma's results.
+
+### Other languages
+
+100 documents per language from REDACT, also checked while improving the engine. With so few, the margin is up to 10 points.
+
+| | Documents still showing something | Values fully covered |
+|---|---|---|
+| Italian | 8% | 99.2% |
+| French / French (Canada) | 11% / 11% | 98.7% / 99.0% |
+| German | 13% | 97.8% |
+| Dutch | 17% | 97.2% |
+| Spanish | 17% | 98.4% |
+| Chinese, traditional / simplified | 16% / 30% | 98.1% / 95.9% |
+| Korean | 21% | 96.9% |
+| Hindi | 21% | 95.9% |
+| Portuguese, Portugal / Brazil | 21% / 31% | 95.6% / 96.6% |
+| Japanese | 24% | 96.6% |
+| Russian | 25% | 96.2% |
+| Arabic | 33% | 96.3% |
 
 ## Development
 
