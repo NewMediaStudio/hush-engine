@@ -41,6 +41,7 @@ def test_only_the_value_is_hidden(detector, text, readable, private):
     ("**Bill of Lading**\n\nThe goods are in the storage room.", "Bill of"), ("Superior Court, County of Marlow\nThe case was closed.", "County of"), ("Use the Allen wrench for the shelf.", "Allen"),
     ("The defendant shall provide Plaintiff with a copy, in order to close the case.", "provide"),
     ("Our aims:\n- Foster a friendly mood in the shop\n- Close on time", "Foster"), ("In case of contact: Rinse with plenty of water.", "Rinse"),
+    ("Stock on hand: 700, Reorder Point: 90, Supplier: none", "Reorder Point"), ("The aircraft was cleared for takeoff Runway 31, climb and maintain.", "Runway"),
     ("The new plan will have a positive impact on the team.", "a positive"),
     ("Temperature is fine, and the respiratory rate is 18.", "respiratory"),
 ])

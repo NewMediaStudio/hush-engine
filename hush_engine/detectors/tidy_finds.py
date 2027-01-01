@@ -16,18 +16,21 @@ from hush_engine.data.cities_database import get_cities_db
 _AFTER = re.compile(r"(?:[\s,;:/(]+(?:and|or|via|to|at|for|will|between|by|from|is|was|are|were|has|on|with|place|and (?:I|can|my|the|his|her|we|is|was))(?= |$)"
                     r"|[.!?]['\")]?\s+(?:The|This|That|These|Those|My|Our|Your|His|Her|Their|Its?|I|We|You|He|She|They|For|Please|If|In|On|At|To|As|No|All|Any|Born(?: on)?|Contact|Once|When|After|Before)"
                     r"|[,;/]\s*(?:City|State|Phone(?: Number)?|Medical(?: Record)?|Member ID|Account|Data Controller|Date(?: of Birth)?|DOB|SSN|Email|ZIP(?: Code)?|Postcode|Country|County|Credit Card(?: Number)?|Permit Number|Social Security(?: Number)?|Notably|Grantee|Grantor)"
-    r"|[.!?]\s+(?:His|Her|My|The|Their) (?:Social Security|phone|email|date of birth|credit card)(?: number)?"
-    r"|(?<=[a-z]) (?:Newsletter|(?:Marketing )?Strategy Document|(?:Legal )?Agreement|Report|Policy|Certification|Unveils|Announces|Annual)"
+                    r"|\.\s+(?:Permit|Credit Card|Account|Policy|Phone|Social Security) Number"
+                    r"|[.!?]\s+(?:His|Her|My|The|Their) (?:Social Security|phone|email|date of birth|credit card)(?: number)?"
+                    r"|(?<=[a-z]) (?:Newsletter|(?:Marketing )?Strategy Document|(?:Legal )?Agreement|Report|Policy|Certification|Unveils|Announces|Annual)"
                     r")$")
 _JOINING = re.compile(r"[a-z]{2,5}")
 _OWNER = re.compile(r"(?<=[^\W\d_]{2})['’]s$")
-_BEFORE = re.compile(r"(?:(?i:(?:submitted|signed|issued|written|prepared|reported|approved|requested|owned|managed|manufactured) (?:by|to)|consigned to|harvested on|born on|as of|cvv of|like|being|identifiers?|for|of|at|"
-                     r"from|notify|pin|staff|(?:\*\*)?(?:street |home |mailing )?address(?: as|:)(?:\*\*)?|(?:report|overview|information|notice|letter|summary|review|profile|notes?|batch [^ ]{3,20} (?:is|was) produced|dear|ssn|company:) ?(?:for |of |from |to |by )?(?:the )?|(?:blood )?type:?|state:|city:)|[\-*•]|\d\.)\s+(?=\S)")
-_NEXT_FIELD = re.compile(r"\s*[,;/\n|]\s*(?:Postcode|Postal Code|ZIP(?: Code)?|State|City|County|Country)\s*:\s*|,\s*postcode\s+", re.IGNORECASE)
-_TRIMMED = {"PERSON", "LOCATION", "COMPANY", "NATIONAL_ID", "BANK_NUMBER", "VEHICLE_ID", "MEDICAL"}
+_BEFORE = re.compile(r"(?:(?:(?i:(?:submitted|signed|issued|written|prepared|reported|approved|requested|owned|managed|manufactured) (?:by|to)|consigned to|harvested on|born on|as of|cvv of|like|being|identifiers?|for|of|at|"
+                     r"from|notify|pin|staff|(?:\*\*)?(?:street |home |mailing )?address(?: as|:)(?:\*\*)?|(?:report|overview|information|notice|letter|summary|review|profile|notes?|batch [^ ]{3,20} (?:is|was) produced|dear|ssn|company:) ?(?:for |of |from |to |by )?(?:the )?|(?:blood )?type:?|state:|city:)|[\-*•]|\d\.)\s+(?=\S)|[A-Z][a-z]+ ID (?=[A-Z]*-?\d))")
+_NEXT_FIELD = re.compile(r"\s*[,;/\n|.]\s*(?:Social Security(?: Number)?|SSN|(?:Credit Card|Permit|Phone|Account|Policy) Number|Postcode|Postal Code|ZIP(?: Code)?|State|City|County|Country)\s*:\s*|,\s*postcode\s+", re.IGNORECASE)
+# "username=olabrandt", "<firstName>Ola": the key goes, the value stays
+_KEY = re.compile(r"<?(?:user_?name|first_?name|last_?name|api_?key|password|token|secret)[=>](?=\S{3})", re.IGNORECASE)
+_TRIMMED = {"CREDENTIAL", "PERSON", "LOCATION", "COMPANY", "NATIONAL_ID", "BANK_NUMBER", "VEHICLE_ID", "MEDICAL"}
 _BEFORE_FOR = {
     "LOCATION": re.compile(r"[\-*•\d]|of |at |for |from |like |Dear |(?i:(?:\*\*)?(?:street |home |mailing )?address)"),
-    "PERSON": re.compile(r"(?i:\w+ (?:by|to)|from|notify)\s"), "COMPANY": re.compile(r"(?i:at|from|notify|by|ssn|company:|(?:report|overview|information|notice|letter|summary|review|profile|notes?) (?:for|of|from|to|by)|batch \S+ (?:is|was) produced by)\s"), "MEDICAL": re.compile(r"(?i:blood|type)"),
+    "PERSON": re.compile(r"(?i:\w+ (?:by|to)|from|notify)\s"), "COMPANY": re.compile(r"[A-Z][a-z]+ ID |(?i:at|from|notify|by|ssn|company:|(?:report|overview|information|notice|letter|summary|review|profile|notes?) (?:for|of|from|to|by)|batch \S+ (?:is|was) produced by)\s"), "MEDICAL": re.compile(r"(?i:blood|type)"),
 }
 
 _STREET_WORD = re.compile(r"st|street|ave|avenue|rd|road|ln|lane|dr|drive|blvd|boulevard|court|ct|plaza|square|park|parkway|way|highway|hwy|circle|terrace|row|hill|hills|bridge|city|county|town|village|"
@@ -85,6 +88,8 @@ def _plain_words(value: str) -> bool:
 def _a_code(e, text: str) -> bool:
     """"SKU: ABC123", "Win64", "50Hz", "third-party": nobody's user name."""
     value, before = e.text.strip(), text[max(0, e.start - 30):e.start]
+    if re.search(r"\d", value) and (re.search(r"[\w\-]$", before) or re.match(r"-?\w", text[e.end:e.end + 2])):       # a part of a longer code
+        return False
     if _UNIT.fullmatch(value) or _MACHINE.fullmatch(value):
         return True
     if _SECRET.search(before):
@@ -151,16 +156,30 @@ def _needless(e, text: str) -> bool:
         return _no_person(e, text)
     if e.entity_type == "USERNAME" and re.match(r"[\"']\s*:", after) and text[e.start - 1:e.start] in ("'", '"') and _all_known(e.text):       # {"request_date": ...}
         return True
+    if e.entity_type == "CREDENTIAL":
+        return e.text.strip().isdigit() and re.search(r"(?:expires(?:_?in)?|max[_\-]?age|ttl)\W{1,4}$", text[max(0, e.start - 20):e.start], re.IGNORECASE) is not None
+    if e.entity_type == "LOCATION":
+        before = text[max(0, e.start - 40):e.start]
+        if re.fullmatch(r"Runway \d{1,2}[LRC]?", e.text.strip()) or re.fullmatch(r"\d{1,3}[A-K],?", e.text.strip()) and before.endswith("Seat ") or e.text.strip() == "IPv":
+            return True
+        if (m := re.fullmatch(r"\d+, ([A-Z][a-z]+(?: [A-Z][a-z]+)*)", e.text.strip())) and after.startswith(":") and _all_known(m[1]) and not _STREET_WORD.fullmatch(m[1].split()[-1]):       # "700, Reorder Point:"
+            return True
+        if e.pattern_name == "field_city" and not re.search(r"(?:city|town|place|location|address|birth)\W*$", before, re.IGNORECASE):
+            return len(_words(e.text)) > 1 and _a_label(e, text)
     if about.get("recognizer_name") == "WordModel" and e.entity_type == "LOCATION":
         return _a_label(e, text)
     if about.get("recognizer_name") not in ("PatternRecognizer", None):
         return False
+    if e.entity_type == "COMPANY" and e.text.endswith(" Medical") and after.startswith(" Record"):
+        return True
     if e.entity_type in ("LOCATION", "COMPANY"):
         return _a_label(e, text)
     if e.entity_type == "USERNAME":
         return _a_code(e, text)
     if e.entity_type == "MEDICAL":
         value = e.text.strip().lower()
+        if re.search(r"blood|\btype\b|\bgroup\b", text[max(0, e.start - 30):e.start], re.IGNORECASE):
+            return False
         return (value in ("a positive", "a negative", "ab positive") and value.startswith("a ") and e.text[:1].islower() or value == "respiratory" and re.match(r"\W+rate\b", after, re.IGNORECASE) is not None)
     return False
 
@@ -168,6 +187,10 @@ def _needless(e, text: str) -> bool:
 def _pieces(e, text: str):
     """(start, end) of what remains of a find."""
     start, end = e.start, e.end
+    if e.entity_type == "CREDENTIAL":
+        m = _KEY.match(text, start, end)
+        yield (m.end() if m else start), end
+        return
     if e.entity_type == "LOCATION":
         for m in _NEXT_FIELD.finditer(text, start, end):
             if m.start() > start and m.end() < end:
