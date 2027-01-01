@@ -4,7 +4,10 @@ A word boundary does not help next to Chinese or Japanese letters, which count a
 themselves, so these patterns look only at Latin letters and digits around the number.
 """
 
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
 from typing import Iterator, List
 
 from .structured import Match
@@ -28,17 +31,77 @@ _SPAIN = re.compile(_L + r"(?P<number>[XYZ]?[\- ]?\d{1,2}\.?\d{3}\.?\d{3})[\- ]?
 _TAIWAN = re.compile(_L + r"[A-Z][1289]\d{8}" + _R)
 _LETTER = {c: 10 + i for i, c in enumerate("ABCDEFGHJKLMNPQRSTUVXYWZIO")}
 
-# A label in another script, at most a few signs, and the number
-_SEP = r"[^\w\n]{0,8}(?:(?:是|为|為|:|：|رقم|номер|№|नंबर|संख्या|は|가|는|은|如|DL)[^\w\n]{0,6})?"
-_LABELLED = [(kind, re.compile(label + _SEP + f"(?P<value>{value})" + _R, re.IGNORECASE)) for kind, label, value in [
-    ("NATIONAL_ID", r"(?:身份证|身份證|身分證|证件|證件|統一編號|居留证|居留證|社保|健保卡?|护照|護照|通行证|通行證)(?:字號|号码|號碼|号|號|編號|编号)?", r"[A-Z]{0,2}[\- ]?\d{6,18}[\dX]?"),
-    ("NATIONAL_ID", r"(?:マイナンバー|個人番号|基礎年金番号|在留カード(?:番号)?|保険証(?:番号)?|旅券(?:番号)?|パスポート(?:番号)?|免許証?(?:番号)?)", r"[A-Z]{0,2}\d{4}[\- ]?\d{3,4}(?:[\- ]?\d{1,6}){0,2}[A-Z]{0,2}"),
-    ("NATIONAL_ID", r"(?:주민등록번호|외국인등록번호|납세자번호|세금 등록번호|가입자번호|건강보험번호|보험증번호|여권(?:번호)?|운전면허(?:번호|증번호)?|면허번호)", r"[A-Z]{0,2}\d{2,10}(?:[\- ]\d{2,10}){0,3}[A-Z]?\d{0,4}"),
-    ("NATIONAL_ID", r"(?:паспорт[а-я]{0,3}(?: рф| гражданина рф)?|загранпаспорт[а-я]{0,3}|серия(?: и номер)?)", r"(?:серия[ ])?\d\d[ ]?\d\d(?:,?[ ]?(?:№|номер)?[ ]?)\d{6}|\d\d[ ]?№?[ ]?\d{7}"),
-    ("NATIONAL_ID", r"(?:инн|снилс|огрнип|огрн|полис(?: омс)?|водительское удостоверение|в/у)", r"\d{2,4}[ \-]?\d{2,4}[ \-]?\d{2,8}(?:[ \-]\d{2,4})?"),
-    ("NATIONAL_ID", r"(?:هوي[ةه](?:[ _](?:الوطني[ةه]|وطني[ةه]))?|هويت[هيكا]{1,2}(?:[ _]الوطني[ةه])?|الإقام[ةه]|إقام[ةه]|السجل المدني|الرقم القومي|الرقم الوطني|جواز(?:[ _]السفر|[ _]سفر)?|رخص[ةه] القياد[ةه])", r"[A-Z]{0,2}\d{3,4}(?:[ \-]?\d{2,7}){1,3}"),
-    ("NATIONAL_ID", r"(?:आधार(?: कार्ड)?(?: नंबर| संख्या)?|aadhaar(?: number| no\.?)?|पैन(?: कार्ड)?(?: नंबर| संख्या)?|पासपोर्ट(?: नंबर| संख्या)?|मतदाता पहचान पत्र(?: संख्या)?|वोटर आईडी|ड्राइविंग लाइसेंस(?: नंबर| संख्या)?)", r"[A-Z]{0,5}\d{2,4}(?:[ \-]?\d{2,7}){1,3}[A-Z]?"),
-]]
+# A label in another script, at most a few signs and a word for "number", and the number. The labels are in data/number_labels.json
+_FILLER = r"[^\w\n]{0,8}"
+_IS = r"(?:是|为|為|如|は|が|을|를|이|가|는|은|का|है|هو|هي|DL|-)?"
+_VALUES = {
+    "national": r"[A-Z]{0,5}[\- ]?\d[\d\- ]{4,22}\d[\dA-Z]{0,2}|\d\d[ ]?\d\d,?[ ]?(?:№|No|номер)?[ ]?\d{6,7}",
+    "case": r"[A-ZА-Я]{2,4}[ ](?:No[ ]?)?\d{6,12}|[(\[（〔]?\w[\w./\-()\[\]〔〕（）]{2,40}",
+    "staff": r"(?:EID|ID|CN)[ ]\d{4,8}(?:[–\-]\d{4,8})?|\w[\w./\-]{1,40}",
+    "password": r"[!-~]{6,40}", "user": r"[A-Za-z][\w.\-]{2,30}", "account": r"[A-Z]{0,2}\d[\dA-Z\- ]{6,36}\d"}
+_KINDS = {"national": ("NATIONAL_ID", "labelled_national"), "case": ("ID", "labelled_number"), "staff": ("ID", "labelled_staff"), "password": ("PASSWORD", "labelled_password"),
+          "user": ("USERNAME", "labelled_username"), "account": ("BANK_NUMBER", "labelled_account")}
+_A_DATE = re.compile(r"(?:\d{1,4}[./\-]){2}\d{1,4}|(?:19|20)\d\d")
+_SPACED = re.compile("[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]")
+
+
+@lru_cache(maxsize=1)
+def _labelled():
+    with open(Path(__file__).parent.parent / "data" / "number_labels.json", encoding="utf-8") as f:
+        data = json.load(f)
+    out = []
+    for words in data.values():
+        glued = bool(_SPACED.search(words["case"]))  # No spaces between words, or endings on them
+        number = words["number"]
+        counted = re.compile(f"(?:{number})", re.IGNORECASE)
+        start = "" if glued else r"(?<![^\W_])(?:ال|بال|لل)?"
+        for kind, value in _VALUES.items():
+            # Around the label: "رقم القضية: 12", "القضية رقم 12", "案件编号：12", "дело № 12"
+            pattern = rf"{start}(?P<before>(?:{number})[ _]?)?(?:{words[kind]})(?:[ _\"']{{0,2}}(?P<number>{number}))?{_FILLER}{_IS}{_FILLER}(?P<after>(?:{number}){_FILLER})?(?P<value>{value})"
+            out.append((kind, glued, re.compile(pattern, 0 if glued else re.IGNORECASE), counted))
+        out.append(("extension", glued, re.compile(rf"(?<=[\d)])[ ,(]{{0,3}}(?:{words['extension']})[ :]{{0,2}}\d{{2,6}}\)?(?!\w)", re.IGNORECASE), counted))
+    return out
+
+
+def _with_labels(text: str) -> Iterator[Match]:
+    for kind, glued, pattern, number in _labelled():
+        for m in pattern.finditer(text):
+            if kind == "extension":
+                yield Match(m.start(), m.end(), "PHONE_NUMBER", 0.9, "phone_extension")
+                continue
+            start, value = m.start("value"), m["value"]
+            if glued and kind != "case":  # "E90234입니다", "0892号"
+                value = re.match(r"[ -~]*", value).group()
+            elif glued:
+                value = re.match(r"[ -~]*(?:[가-힣]{1,3}\d+)?", value).group()
+            value = value.rstrip(" .-/_([（〔")
+            digits = sum(c.isdigit() for c in value)
+            between = text[m.start():start]
+            marked = bool(m["before"] or m["number"] or m["after"] or re.search(r"[:：№#=]", between) or number.search(between))
+            if kind == "user":
+                good = marked or bool(re.search(r"[_.\d]", value))
+            elif kind == "password":
+                good = (marked or digits > 1) and digits > 0 and bool(re.search(r"[A-Za-z!-/]", value)) or (marked and len(value) > 7)
+            elif kind in ("national", "account"):
+                good = digits >= 6
+            else:
+                good = digits >= (4 if kind == "staff" and value.isdigit() else 3) and not _A_DATE.fullmatch(value) and (marked or bool(re.search(r"\d[^\W\d]|[^\W\d]\W?\d|\d[/\-]\d", value)) and not re.search(r"\d[^\W\d]{2,}$", value))
+            if good and value:
+                yield Match(start, start + len(value), _KINDS[kind][0], 0.9, _KINDS[kind][1])
+
+
+_OTHER_SHAPES = [("ID", "court_file", re.compile(pattern)) for pattern in (
+    r"[(（\[〔]?(?:19|20)\d\d[)）\]〕]?[\-年]?[\u4e00-\u9fff]{1,6}\d{0,5}[\u4e00-\u9fff]{0,4}(?:民|刑|行|执|執|仲|訴|诉|破|赔|调)[\u4e00-\u9fff]{0,4}第?[ ]?\d{1,7}[号號](?:之\d)?",
+    r"[\u4e00-\u9fff]{1,6}字[(（\[〔](?:19|20)\d\d[)）\]〕]第?\d{1,7}[号號]",
+    r"(?<!\d)(?:19|20)\d\d(?:가합|가단|가소|고합|고단|고정|나|다|도|노|구합|구단|누|두|드합|드단|르|므|카합|카단|타경|헌마|헌가|머|차|초기|형제)\d{1,7}(?!\d)")] + [
+    ("PHONE_NUMBER", "phone_shape", re.compile(r"(?<![\d+])(?:\+7|8)[ \-]?\(\d{3,4}\)[ \-]?\d{2,3}[ \-]?\d\d[ \-]?\d\d(?!\d)")),
+    ("PHONE_NUMBER", "phone_shape", re.compile(r"(?<![\d)])\(0\d{1,3}\)[ ]?\d{3,4}[ \-]?\d{4}(?!\d)")),
+    ("PHONE_NUMBER", "phone_extension", re.compile(r"(?<![A-Za-z])[Ee]xt\.?[ ]?\d{2,6}(?!\w)")),
+    ("PHONE_NUMBER", "phone_shape", re.compile(r"(?<![\d\-])1[5-8]\d\d-\d{4}(?![\d\-])(?=[^\n]{0,40}[가-힣]|\W)")),
+    ("ID", "spoken_digits", re.compile(r"(?<![가-힣])[일이삼사오육칠팔구공영](?:[\- ][일이삼사오육칠팔구공영]){4,15}")),
+    ("USERNAME", "username_with_san", re.compile(r"(?<![\w.@])[a-z][a-z0-9]{1,20}[_.][a-z0-9_.]{1,20}(?=さん|님|君|さま|様)")),
+]
+_OTHER_SCRIPT = re.compile("[\u0400-\u04ff\u0600-\u06ff\u0900-\u097f\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]{2}")
 _CHINESE_PASSPORT = re.compile(_L + r"(?:[EGDSP]\d{8}|E[A-HJ-NP-Z]\d{7})" + _R)
 _LICENCE_PREFIX = re.compile(r"(?<![A-Za-z0-9])DL[ ]?#[ ]?[A-Z]?\d{6,12}(?![A-Za-z0-9])")
 
@@ -66,9 +129,12 @@ def _find(text: str) -> Iterator[Match]:
             yield Match(m.start(), m.end(), "NATIONAL_ID", 0.9, "national_taiwan")
     if text.isascii():
         return
-    for kind, pattern in _LABELLED:
+    if not _OTHER_SCRIPT.search(text):
+        return
+    yield from _with_labels(text)
+    for entity, kind, pattern in _OTHER_SHAPES:
         for m in pattern.finditer(text):
-            yield Match(m.start("value"), m.end("value"), kind, 0.9, "labelled_national")
+            yield Match(m.start(), m.end(), entity, 0.9, kind)
     if re.search("护照|護照", text):
         for m in _CHINESE_PASSPORT.finditer(text):
             yield Match(m.start(), m.end(), "PASSPORT", 0.9, "passport_shape")
