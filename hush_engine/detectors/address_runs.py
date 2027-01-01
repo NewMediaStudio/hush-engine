@@ -35,7 +35,7 @@ _ONE_UNIT = (
     rf"\d{{1,2}}[.]?[ºª°oa]?[ ](?:tv|th|mf|kl|[EeDd]sq|[Dd]to|[Dd]cha|[Ii]zq)\b\.?|\d{{1,2}}[nrta][ ]\d{{1,2}}[a-z]|\d{{1,4}}F|{_CAP}-(?:gu|dong|ro|gil|si|myeon|eup|ku|cho|shi)\b|{_CAP}(?:[ ]{_CAP})?[ ](?:Ward|District|Province|Region|Governorate|Plaza|Tower|House|Gardens)|"
     rf"[A-Z]{{1,2}}[\-/]?\d{{1,4}}(?:/\d{{1,3}})?[A-Z]?|[IVX]{{1,5}}[./]{{1,2}}[ ]?\d{{1,3}}\.?|{_NO}\d{{1,5}}[A-Za-z]?(?:[/\-]\d{{1,4}})?|\d{{1,4}}[A-Z]?(?:[/\-]\d{{1,4}}[A-Z]?)?)(?![\w%]|[.,:]\d)")
 _A_UNIT = re.compile(rf"{_ONE_UNIT}(?:[ ]{_ONE_UNIT})?")
-_A_CODE = re.compile(rf"(?:(?:{_CAP}[ ]){{0,2}}(?:{_CODE}|[A-Z]{{1,2}}-?\d{{4,5}}|\d{{3}}[ ]\d\d|\d{{3}}(?=[ ][{_UP}])|\d{{4,7}}|[A-Z]\d[A-Z0-9][ ][A-Z0-9]{{4}}|[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}})(?:(?:[ ]{_SMALL}){{0,2}}[ ]{_CAP}){{0,4}}(?:[ ]\d{{1,2}})?)(?![\w%]|[.,:]\d)")
+_A_CODE = re.compile(rf"(?:(?:{_CAP}[ ]){{0,2}}(?:{_CODE}|[A-Z]{{1,2}}-?\d{{4,5}}|\d{{3}}[ ]\d\d|\d{{3}}(?=[ ][{_UP}])|\d{{4,7}}|[A-Z]\d[A-Z0-9][ ][A-Z0-9]{{4}}|[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}})(?:(?:[ ](?!and|&){_SMALL}){{0,2}}[ ]{_CAP}){{0,4}}(?:[ ]\d{{1,2}})?)(?![\w%]|[.,:]\d)")
 _A_REGION = re.compile(rf"(?:{_REGION}|{_COUNTRY})(?![\w'’])")
 # "Bajcsy köz 7", "Kossuth Lajos utca 48", "12 Mill End"
 _A_STREET = re.compile(rf"(?:{_CAP}(?:[ ][a-zà-ž]{{3,6}}(?=[ ][{_UP}]))?(?:[ ](?:{_CAP}|{_SMALL}\b)){{0,4}}[ ]{_NO}?\d{{1,4}}[a-zA-Z]?(?:[/\-](?:\d{{1,4}}|[IVX]{{1,4}})[a-zA-Z]?){{0,3}}\.?|\d{{1,5}}[A-Za-z]?,?[ ]{_CAP}(?:(?:[ ]{_SMALL}){{0,2}}[ ]{_CAP}){{0,4}}(?:[ ]\d{{1,3}}-\d{{1,3}})?)(?![\w%])")
