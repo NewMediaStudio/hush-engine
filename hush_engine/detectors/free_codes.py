@@ -7,7 +7,7 @@ Each search passes over the text once and looks only a fixed distance around a m
 
 import re
 from functools import lru_cache
-from typing import Iterable, Iterator, List, Optional, Tuple
+from typing import Iterable, Iterator, List, Optional
 
 from .labelled_ids import _ordinary, _user_at
 from .structured import _PROSE, Match
