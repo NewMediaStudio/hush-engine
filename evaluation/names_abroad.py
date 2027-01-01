@@ -1,6 +1,6 @@
 """Invented people and addresses in Chinese, Japanese, Russian, Arabic, Portuguese and Dutch, in running text, tables, lists, chats and code.
 
-    python -m evaluation.names_abroad                    # both halves, totals
+    python -m evaluation.names_abroad                    # all parts, totals
     python -m evaluation.names_abroad --misses ru,ar     # what stays readable in the "read" half
 
 The names come from Faker. The halves share no sentence, label or name. {N} is a full name, {F} a first name, {L} a last name;
@@ -70,6 +70,27 @@ SENTENCES = {
 SENTENCES["br"] = ("Ontem {N.1} veio ao escritório e entregou os papéis para {N.2}.;Meu nome é {N.1} e quero saber do empréstimo.;Fale com a {F.1} antes das seis.;O {F.1} falou que vai atrasar. Depois a mãe do {F.1} ligou.;Meu irmão {F.1} mora em outra cidade.;O contrato foi assinado por {N.1}.;O paciente {N.1}, de 45 anos, reclama de dor.;A família {L.1} se mudou.;Segundo o Dr. {L.1}, está tudo certo.;"
                    "Eu moro na {A}, perto da padaria.;Nosso escritório fica na {A}.|Conforme {N.1}, o pacote sumiu.;Enviamos a cópia para a Sra. {L.1}.;Avisa o {F.1} que o carro está pronto.;{F.1}, cadê você?;Minha esposa {F.1} pagou tudo.;A advogada {N.1} falou primeiro e {N.2} respondeu.;É a filha da {F.1} e do {F.2}.;Valeu pela ajuda, {F.1}!;O colega {N.1} está de férias.;Entregue o pedido na {A}, por favor.;Minha avó reside na {A}.")
 
+# More wordings of the "read" kind. {G} is the long form of a full name
+MORE = {
+    "zh": "今天的手术由{N.1}主刀，麻醉师是{N.2}。;{N.1}同学获得一等奖。;老板，我是隔壁店的{N.1}，钥匙在您那里吗？;房东{N.1}不同意退押金。;遗失声明：本人{N.1}不慎遗失护照一本。;我弟弟叫{N.1}，今年上初三。;发件人：{N.1}\n主题：请假\n领导您好，我明天请假一天。;《春天的故事》作者{N.1}现居外地。;嫌疑人{N.1}已被警方控制。;微信群里{N.1}发了三张照片，{N.2}点了赞。;签收人（签字）：{N.1};法定代表人 {N.1} 职务 董事长;因{N.1}与{N.2}离婚纠纷一案，本院依法受理。;新来的实习生{N.1}坐在窗边。;请把发票寄到{A}，收件人{N.1}。;事故发生在{A}门口。",
+    "ja": "執刀医は{N.1}、麻酔は{N.2}が担当しました。;入賞者は{N.1}君と{N.2}さんです。;隣の{L.1}ですが、鍵を預かっていませんか。;大家の{L.1}さんから電話がありました。;弟の{F.1}は中学三年です。;差出人：{N.1}\n件名：休暇の件\n明日お休みをいただきます。;著者の{N.1}は京都在住です。;{L.1}、{L.2}の両名が現場に向かった。;保護者氏名（署名）　{N.1};代表取締役　{N.1};{N.1}と申しますが、予約の変更をお願いします。;{F.1}、宿題は終わったの？;新人の{L.1}くんは窓側の席です。;請求書は{A}、{N.1}宛にお送りください。;事故は{A}の前で起きました。",
+    "ru": "Операцию провёл {N.1}, ассистировал {N.2}.;Первое место заняла {N.1}.;Это {F.1} из соседнего магазина, ключи у вас?;Хозяин квартиры {N.1} не вернул залог.;Мой младший брат {F.1} учится в девятом классе.;От кого: {N.1}\nТема: отпуск\nДобрый день, завтра меня не будет.;Вместе с {N5.1} пришли {N.2} и его отец.;Иск {N2.1} к {N3.2} о разделе имущества принят.;Подпись: {N.1};Генеральный директор {N.1};{F.1} и {F.2} поженились летом.;Напомни {F3.1} про урок.;На совещании не было {L2.1}.;За {N2.1} расписалась {N.2}.;Счёт пришлите на адрес {A}, получатель {N.1}.;Авария случилась у дома {A}.",
+    "ar": "أجرى العملية الدكتور {N.1} بمساعدة {N.2}.;فازت {N.1} بالمركز الأول.;معك {F.1} من المحل المجاور، هل المفاتيح عندكم؟;صاحب الشقة {N.1} رفض إعادة التأمين.;أخي الصغير {F.1} في الصف التاسع.;من: {N.1}\nالموضوع: إجازة\nمساء الخير، لن أحضر غدا.;الدعوى المرفوعة من {N.1} ضد {N.2} بشأن الميراث.;التوقيع: {N.1};المدير العام {N.1};تزوج {F.1} و{F.2} في الصيف.;ذكّر {F.1} بموعد الدرس.;لم يحضر {L.1} الاجتماع.;كتب المقال {N.1} من تونس.;أرسلوا الفاتورة إلى {A}، باسم {N.1}.;وقع الحادث أمام {A}.",
+    "pt": "A cirurgia foi feita por {G.1}, com a ajuda de {N.2}.;{N.1} ficou em primeiro lugar.;Daqui fala a {F.1} da loja ao lado, as chaves estão aí?;O senhorio, {G.1}, não devolveu a caução.;O meu irmão mais novo, o {F.1}, anda no nono ano.;De: {G.1}\nAssunto: Férias\nBom dia, amanhã não vou.;Ação movida por {G.1} contra {G.2}.;Assinatura: {G.1};O {F.1} e a {F.2} casaram no verão.;Lembra a {F.1} da aula.;O {L.1} faltou à reunião.;Foi a {N.1} quem escreveu o artigo.;EU, {G.1}, DECLARO QUE RECEBI AS CHAVES.;Enviem a fatura para {A}, ao cuidado de {N.1}.;O acidente foi em frente à {A}.;Testemunhas: {G.1}; {G.2}".replace("; {G.2}", " e {G.2}"),
+    "nl": "De operatie is gedaan door {N.1}, met hulp van {N.2}.;{N.1} werd eerste.;Met {F.1} van de winkel hiernaast, liggen de sleutels bij jullie?;Huisbaas {N.1} betaalde de borg niet terug.;Mijn broertje {F.1} zit in de derde klas.;Van: {N.1}\nOnderwerp: Verlof\nGoedemorgen, morgen ben ik er niet.;De zaak van {N.1} tegen {N.2} is gisteren behandeld.;Handtekening: {N.1};{F.1} en {F.2} zijn in de zomer getrouwd.;Herinner {F.1} aan de les.;{L.1} was niet bij de vergadering.;Het artikel is van {N.1}.;Directeur {N.1} opende de avond.;Stuur de factuur naar {A}, ter attentie van {N.1}.;Het ongeluk gebeurde voor {A}.",
+}
+MORE["br"] = ("A cirurgia foi feita por {G.1}, com a ajuda de {N.2}.;{N.1} ficou em primeiro lugar.;Aqui é a {F.1} da loja do lado, as chaves estão aí?;O dono do apartamento, {G.1}, não devolveu o depósito.;Meu irmão caçula, o {F.1}, está no nono ano.;De: {G.1}\nAssunto: Férias\nBom dia, amanhã não vou.;Ação movida por {G.1} contra {G.2}.;Assinatura: {G.1};O {F.1} e a {F.2} casaram no verão.;"
+               "Lembra a {F.1} da aula.;O {L.1} faltou na reunião.;Foi a {N.1} quem escreveu o artigo.;EU, {G.1}, DECLARO QUE RECEBI AS CHAVES.;Mandem a nota fiscal para {A}, aos cuidados de {N.1}.;O acidente foi na frente da {A}.")
+NOBODY_MORE = {
+    "zh": "手术很成功，病人正在休息。;老师表扬了全班同学。;公告：电梯周一检修。;发件人：系统通知\n主题：密码已更改;小麦和高粱的收成不错。;董事长办公室在三楼。;房东要求提前一个月通知。;作者保留所有权利。;安静的地方适合读书。;签收人（签字）：",
+    "ja": "手術は無事に終わりました。;先生が生徒をほめました。;お知らせ：月曜日にエレベーターを点検します。;差出人：自動通知\n件名：パスワード変更;大家さんの許可が必要です。;代表取締役の挨拶;森の中の小さな店です。;著者は全ての権利を有します。;春の花が咲いています。;保護者氏名（署名）",
+    "ru": "Операция прошла успешно.;Учитель похвалил весь класс.;Объявление: в понедельник лифт не работает.;От кого: Служба уведомлений\nТема: пароль изменён;Хозяин квартиры просит предупредить за месяц.;Генеральный директор принимает по вторникам.;Автор сохраняет все права.;Любовь к порядку помогает в работе.;Подпись: ;Счёт оплачен Покупателем.",
+    "ar": "انتهت العملية بنجاح.;أثنى المعلم على الصف كله.;إعلان: المصعد معطل يوم الاثنين.;من: خدمة الإشعارات\nالموضوع: تغيير كلمة المرور;صاحب الشقة يطلب إشعارا قبل شهر.;المدير العام يستقبل يوم الثلاثاء.;جميع الحقوق محفوظة للمؤلف.;كان الربيع جميلا هذا العام.;التوقيع: ;فاز الفريق بالمركز الأول.",
+    "pt": "A cirurgia correu bem.;A professora elogiou a turma toda.;Aviso: o elevador está parado na segunda.;De: Serviço de Notificações\nAssunto: Palavra-passe alterada;O Conselho de Administração reúne na terça.;O Autor reserva todos os direitos.;A Primavera chegou cedo este ano.;Assinatura: ;O Cliente paga na entrega.;Relatório Anual de Contas",
+    "nl": "De operatie is goed gegaan.;De juf gaf de hele klas een compliment.;Mededeling: de lift staat maandag stil.;Van: Meldingen\nOnderwerp: Wachtwoord gewijzigd;De Raad van Bestuur komt dinsdag bijeen.;De Auteur behoudt alle rechten.;De Lente kwam vroeg dit jaar.;Handtekening: ;De Koper betaalt bij levering.;Jaarverslag en Jaarrekening",
+}
+NOBODY_MORE["br"] = NOBODY_MORE["pt"]
+
 # The same layouts and sentences without a person: whatever is hidden here as a name or place is needless
 NOBODY = {
     "zh": "请在周五之前提交申请表。;会议室已经预订，请准时参加。;系统升级后需要重新登录。;高级经理负责审批。;产品名称：办公椅\n数量：三把;项目,状态\n整理档案,完成\n核对账目,待定;参会人员：全体员工;负责人：待定;感谢大家的支持！;本公司成立多年，业务稳定。;黄金价格上涨，白银下跌。;方法简单，安全可靠。;关于调整工作时间的通知;任何问题请联系客服。",
@@ -121,6 +142,14 @@ def _person(fake, lang):
     return first, last, female, login or "post" + str(fake.pyint(10, 99))
 
 
+def _long(fake, lang, first, last, dice):
+    """Given names, family names of both sides and the words between them: "Ana Rita da Costa Reis"."""
+    if lang not in ("pt", "br"):
+        return f"{first} {last}"
+    name = f"{first}{dice.choice(['', ' ' + fake.first_name()])} {dice.choice(['', 'de ', 'da ', 'dos '])}{fake.last_name()} {last}"
+    return name.upper() if dice.random() < .3 else name
+
+
 def _address(fake, lang, dice):
     n, m, k = dice.randint(1, 190), dice.randint(1, 28), dice.randint(1, 9)
     if lang == "zh":
@@ -152,13 +181,18 @@ def documents():
             for i, layout in enumerate(layouts * 3):
                 fake.seed_instance(zlib.crc32(f"{lang}{part}{i}".encode()))
                 yield (lang, "read" if part == 0 else "check", *_filled(layout, lang, fake, random.Random(f"{lang}{part}{i}")))
+        for i, layout in enumerate(MORE[lang].split(";") * 4):
+            fake.seed_instance(zlib.crc32(f"{lang}more{i}".encode()))
+            yield (lang, "more", *_filled(layout, lang, fake, random.Random(f"{lang}more{i}")))
         for x in NOBODY[lang].split(";"):
             yield lang, "nobody", x, []
+        for x in NOBODY_MORE[lang].split(";"):
+            yield lang, "nobody more", x, []
 
 
 def _filled(layout, lang, fake, dice):
     people, text, spans, at = {}, "", [], 0
-    for m in re.finditer(r"\{([NFLEAW])(\d?)(?:\.(\d))?\}", layout):
+    for m in re.finditer(r"\{([NGFLEAW])(\d?)(?:\.(\d))?\}", layout):
         text, at = text + layout[at:m.start()], m.end()
         if m[1] in "AW":
             value = _address(fake, lang, dice)
@@ -166,8 +200,8 @@ def _filled(layout, lang, fake, dice):
             first, last, female, login = people.setdefault(m[3], _person(fake, lang))
             f, s = _case(first, m[2], female), _case(last, m[2], female)
             glue = "" if lang == "zh" or lang == "ja" and zlib.crc32(layout.encode()) % 2 else " "
-            value = {"N": s + glue + f if lang in ("zh", "ja") else f"{f} {s}", "F": f, "L": s, "E": login + "@example.com"}[m[1]]
-        spans.append((len(text), len(text) + len(value), {"N": "full", "F": "first", "L": "last", "E": "email", "A": "address", "W": "address"}[m[1]]))
+            value = {"N": s + glue + f if lang in ("zh", "ja") else f"{f} {s}", "F": f, "L": s, "E": login + "@example.com"}[m[1]] if m[1] != "G" else _long(fake, lang, f, s, dice)
+        spans.append((len(text), len(text) + len(value), {"N": "full", "G": "full", "F": "first", "L": "last", "E": "email", "A": "address", "W": "address"}[m[1]]))
         text += value
     return text + layout[at:], spans
 
@@ -198,28 +232,29 @@ def main():
     score, missed, nobody = defaultdict(lambda: [0, 0]), defaultdict(list), defaultdict(list)
     for (lang, part, text, spans), got in zip(docs, found):
         hidden = {i for a, b, *_ in got for i in range(a, b)}
-        if part == "nobody":
-            nobody[lang] += [(text[a:b], kind, rule) for a, b, kind, rule in got if kind in ("PERSON", "LOCATION", "COMPANY", "ADDRESS")]
+        if part.startswith("nobody"):
+            nobody[lang, part] += [(text[a:b], kind, rule) for a, b, kind, rule in got if kind in ("PERSON", "LOCATION", "COMPANY", "ADDRESS")]
         for a, b, kind in spans:
             ok = all(i in hidden for i in range(a, b) if text[i].isalnum())
             score[lang, part, kind][0] += ok
             score[lang, part, kind][1] += 1
-            if not ok and part == "read":
+            if not ok and part in ("read", "more"):
                 value = "".join("█" if i in hidden else text[i] for i in range(a, b))
                 missed[lang].append(f"{kind:8s} {text[max(0, a - 30):a]}[[{value}]]{text[b:b + 20]}".replace("\n", "/"))
     kinds = ("full", "first", "last", "address")
     print("        " + "".join(f"{k:>18s}" for k in kinds) + "      all   needless")
     for lang in LOCALES:
-        for part in ("read", "check"):
+        for part in ("read", "check", "more"):
             rows = [score[lang, part, k] for k in kinds]
-            print(f"{lang} {part:5s}" + "".join(f"{ok:10d}/{n:<4d}{ok / max(n, 1):4.0%}" for ok, n in rows) + f"   {sum(r[0] for r in rows) / sum(r[1] for r in rows):6.1%}" + (f"   {len(nobody[lang])}" if part == "read" else ""))
+            print(f"{lang} {part:5s}" + "".join(f"{ok:10d}/{n:<4d}{ok / max(n, 1):4.0%}" for ok, n in rows) + f"   {sum(r[0] for r in rows) / sum(r[1] for r in rows):6.1%}" + ({"read": f"   {len(nobody[lang, 'nobody'])}", "more": f"   {len(nobody[lang, 'nobody more'])}"}.get(part, "")))
     for lang in args.misses.split(",") if args.misses else ():
         print(f"## {lang}: {len(missed[lang])}")
         for x in random.Random(2).sample(missed[lang], min(args.count, len(missed[lang]))):
             print("  ", x)
     if args.needless:
-        for lang, x in nobody.items():
-            print(lang, x)
+        for (lang, part), x in nobody.items():
+            if part in ("nobody", "nobody more"):
+                print(lang, x)
 
 
 if __name__ == "__main__":
