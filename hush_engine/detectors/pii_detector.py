@@ -9331,7 +9331,7 @@ class PIIDetector:
         entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
                                   recognition_metadata={"recognizer_name": "LastGaps"})
                         for m in (*gaps(text, seen), *known(text, seen, english)) if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
-                        and not any(x < m.end and m.start < y for x, y in left_alone) and not clear_mistake(m.entity_type, text[m.start:m.end], text, m.start))
+                        and not any(x < m.end and m.start < y for x, y in left_alone) and not clear_mistake(m.entity_type, text[m.start:m.end], text, m.start, m.kind))
 
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width

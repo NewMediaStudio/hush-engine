@@ -156,10 +156,13 @@ county|country|root|no.|number|unit|unit price|data|port|superior court|supreme 
 my current street|the county|the city|the state|held in contempt of court""".replace("\n", "").split("|"))
 _NO_USER = re.compile(r"(?:\d+(?:ft|fps|mp|mm|cm|km|kg|lb|lbs|nd|rd|th|st|k|p)|(?:IC|LD|LC|EC)\d{2}|[HP]\d{3}|[A-Z]{2}256|(?i:e\.g|i\.e)|(?i:\w+\.(?:pdf|docx?|xlsx?|csv|json|xml|html?|png|jpe?g|txt|zip|py|js))|(?:self|requests|response|request|json|math|window|document|console)\.\w+)")
 _SNAKE = re.compile(r"[a-z]+(?:_[a-z]+){1,4}|[a-z]+(?:[A-Z][a-z]+){1,3}|(?:[A-Z][a-z]+){2,4}|[A-Z]?[a-z]+(?:-[a-z]+){1,3}")
+# "500.00", "92/100": a sum or a score. "3000", "1001-2000", "1st of each month": no date
+_AMOUNT = re.compile(r"\d{1,7}\.\d{1,2}|\d{1,3}/(?:\d0{1,2}|\d{1,2})|\d{1,3}(?:,\d{3})+(?:\.\d\d)?")
+_NO_DATE = re.compile(r"(?!(?:19|20)\d\d\b)\d{1,7}(?:[\-–](?!(?:19|20)\d\d\b)\d{1,7})?|(?:19|20)\d\d[\-–](?!(?:19|20)\d\d\b)\d{4}|(?!(?:19|20)\d\d\b)\d{4}[\-–](?:19|20)\d\d|\d{1,2}(?:st|nd|rd|th)(?: day)? of (?:each|every|the) month")
 _HELD_BY = re.compile(r"(?:user ?(?:name|id)?|login|handle|alias|nick(?:name)?|screen ?name)\W{0,6}(?:is|was)?\W{0,4}$", re.IGNORECASE)
 
 
-def clear_mistake(kind: str, value: str, text: str, start: int) -> bool:
+def clear_mistake(kind: str, value: str, text: str, start: int, source: str = "") -> bool:
     """A form's own word, a unit, a file name or a name in code. It says nothing about anybody."""
     value = value.strip(" \t\n*\"':,|")
     if kind in ("PERSON", "LOCATION", "COMPANY", "USERNAME", "MEDICAL", "ID") and value.lower() in _FIELDS:
@@ -172,10 +175,19 @@ def clear_mistake(kind: str, value: str, text: str, start: int) -> bool:
         if re.search(r"(?:\b(?:Mrs?|Ms|Dr|Prof|Sir|Dear|Judge)\.? |[A-Z][a-z]+ |[A-Z]\. )$", before) or re.match(r", [A-Z]", after):
             return False
         return not get_names_database().is_name(value.capitalize()) or bool(re.match(r"[*\"' \t]*(?:[:|(\n]|$)", after))
+    if kind == "ID" and (_AMOUNT.fullmatch(value) or source in ("column_unique", "column_device") and re.fullmatch(r"\d{1,3}", value)):
+        return True
+    if kind == "IP_ADDRESS" and re.fullmatch(r"255\.255\.\d{1,3}\.\d{1,3}|0\.0\.0\.0|127\.0\.0\.1", value):      # a mask, or "this computer"
+        return True
+    if kind == "DATE_TIME" and source == "word_model" and _NO_DATE.fullmatch(value) and not re.fullmatch(r"(?:[01]\d|2[0-3])[0-5]\d", value):       # "1730" is a time
+        return True
+    if kind == "CREDENTIAL" and re.fullmatch(r"[A-Z]?[a-z]{2,}(?:[\-/][A-Z]?[a-z]{2,})+|[a-z]+(?:_[a-z]+)+", value):
+        # "password: click-through" may be one
+        return _all_known(value) and not re.search(r"[:=][\s\"'*`]*$|\b(?:is|was) [\"'*`]*$", text[max(0, start - 12):start])
     if kind == "USERNAME" and not _HELD_BY.search(text[max(0, start - 30):start]):
         if _NO_USER.fullmatch(value):
             return True
-        if _SNAKE.fullmatch(value):
+        if _SNAKE.fullmatch(value) and value.lower() not in ("self-employed", "born-again") and not re.search(r":[\s*\"']{1,4}$", text[max(0, start - 6):start]):
             words = [w.lower() for w in re.findall(r"[A-Z]?[a-z]+", value)]
             from .name_evidence import get_names_database
             return all(w in _known() or w in ("id", "ip", "mac", "jwt", "vlan", "uuid", "api", "url", "eco", "pre", "post", "anti", "non", "ttl", "csrf") for w in words) and not any(get_names_database().is_first_name(w.capitalize()) for w in words)
@@ -183,7 +195,7 @@ def clear_mistake(kind: str, value: str, text: str, start: int) -> bool:
 
 
 def _needless(e, text: str) -> bool:
-    if clear_mistake(e.entity_type, e.text, text, e.start):
+    if clear_mistake(e.entity_type, e.text, text, e.start, e.pattern_name or ""):
         return True
     about = e.recognition_metadata or {}
     after = text[e.end:e.end + 20]
