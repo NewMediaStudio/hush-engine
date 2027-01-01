@@ -9323,13 +9323,13 @@ class PIIDetector:
         exact += rest_of_addresses(text, exact)
         exact += places_again(text, exact)
         exact += address_runs(text, [*entities, *exact])
-        both = [*entities, *exact]
-        exact += find_in_own_language(text, [(x.start, x.end) for x in both if x.entity_type == "PERSON"], [x.end for x in both if x.entity_type == "PHONE_NUMBER"])
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
         known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])
         known += last_names_alone(text, {(x.start, x.end, getattr(x, "kind", None) or getattr(x, "pattern_name", None) or "") for x in [*people, *known]})
-        return exact + known + list(complete_names(text, people + known)) + [
+        known += complete_names(text, people + known)
+        known += find_in_own_language(text, [(x.start, x.end) for x in [*people, *known]], [x.end for x in [*entities, *exact] if x.entity_type == "PHONE_NUMBER"])
+        return exact + known + [
             *lower_case_names(text), *lower_case_places(text)]
 
     def _deduplicate_entities(self, entities: List[PIIEntity]) -> List[PIIEntity]:

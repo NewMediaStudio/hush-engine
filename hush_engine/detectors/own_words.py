@@ -63,8 +63,8 @@ _FLOOR = (r"(?:(?:piso|planta|puerta|pta\.?|escalera|esc\.?|portal|bloque|blq\.?
           r"apto\.?|apt\.?|apartamento|ap\.?|andar|sala|bloco|bl\.?|cobertura|cob\.?|conjunto|conj\.?|cj\.?|quadra|qd\.?|lt\.?|fração|fracção|loja|cave|r/c|rés-do-chão|"
           r"app\.?|appt\.?|appartement|bureau|étage|bât\.?|bâtiment|porte|suite|résidence|escalier|unité|"
           r"scala|piano|palazzina|appartamento|"
-          r"wohnung|whg\.?|stock|og|etage|hinterhaus|vorderhaus|aufgang|bus|huis|verdieping|kamer|hs)(?:[ ]?(?:n\.?[ºo°][ ]?)?(?:\d{1,4}(?:[ºo°ª])?[A-Za-z]?|[A-Z]{1,2}\b))?|"
-          r"\d{1,2}[ ]?[.]?[ ]?[ºo°ªa](?:[ ]?(?:[A-Za-z]\b|izq\w*\.?|dcha\.?|derecha|izquierda|esq\.?|dto\.?|dt\.?|fte\.?|frente|andar|piso|planta))?|\d{1,2}(?:er|e|ème|ère)[ ]étage|\d{1,2}\.?[ ](?:OG|og|Stock|Etage|étage|verdieping|piano))(?!\w)")
+          r"wohnung|whg\.?|stock|og|etage|hinterhaus|vorderhaus|aufgang|bus|huis|verdieping|kamer|hs)(?:[ ]?(?:n\.?[ºo°][ ]?)?(?:\d{1,4}(?:[ºo°ª])?[A-Za-z]?|(?<=[ .])(?-i:[A-Z]{1,2})\b))?|"
+          r"\d{1,2}[ ]?[.]?[ ]?(?-i:[ºo°ªa])(?:[ ]?(?:[A-Za-z]\b|izq\w*\.?|dcha\.?|derecha|izquierda|esq\.?|dto\.?|dt\.?|fte\.?|frente|andar|piso|planta))?|\d{1,2}(?:er|e|ème|ère)[ ]étage|\d{1,2}\.?[ ](?:OG|og|Stock|Etage|étage|verdieping|piano))(?!\w)")
 _TAIL_CODE = (r"(?:(?:CEP|C\.?P\.?|cp)[ :]{0,2})?(?:\d{5}-\d{3}|\d{4}-\d{3}|(?:D-|F-|I-|E-|CH-|A-|B-|L-|NL-)?\d{4,5}|\d{4}[ ]?[A-Z]{2}|[A-Z]\d{4}[A-Z]{3}|[A-Z]\d[A-Z][ ]?\d[A-Z]\d)(?![\w]|[.,]\d)")
 _TAIL_NAME = rf"(?:{_CAP}\.?|[A-Z]\.)(?:[ \-](?:{_SMALL}[ ]){{0,2}}{_CAP}){{0,4}}(?:[ ]\((?:{_CAP}|[A-Z]{{2}})\))?(?:/[A-Z]{{2}}\b)?(?![\w])"
 _TAIL = [("floor", re.compile(_FLOOR, re.IGNORECASE)), ("code", re.compile(_TAIL_CODE)), ("name", re.compile(_TAIL_NAME)),
@@ -110,10 +110,12 @@ def _languages() -> Dict[str, Language]:
 @lru_cache(maxsize=8)
 def language_of(text: str) -> Optional[Language]:
     """The language with the most small words, if there are enough different ones. None for English."""
+    from .name_evidence import _ordinary_words
+    english = _ordinary_words()
     words = [w.lower() for w in _TOKEN.findall(text[:20000])]
     best, most = None, 0
     for language in _languages().values():
-        hits = [w for w in words if w in language.small]
+        hits = [w for w in words if w in language.small or (len(w) > 3 and w in language.ordinary and w not in english)]
         if len(hits) > most and len(set(hits)) >= 4 and len(hits) >= max(5, len(words) * 0.02):
             best, most = language, len(hits)
     return best
@@ -141,7 +143,17 @@ def ordinary_here(entity, text: str) -> bool:
     if not language:
         return False
     words = [w for w in _TOKEN.findall(entity.text) if len(w) > 1]
-    return bool(words) and all(_plain_word(language, w) for w in words)
+    if not words:
+        return False
+    if all(_plain_word(language, w) for w in words):
+        return True
+    # "Lugar de los hechos", "Centro de custo"
+    if entity.entity_type == "LOCATION" and not entity.pattern_name and len(words) > 1:
+        return _plain_word(language, words[0]) and all(w.islower() for w in words[1:])
+    # Nouns have capitals in German: "Kontoinhaber", "Innere Medizin"
+    names = _names_database()
+    return (language.code == "de" and entity.entity_type == "PERSON" and (entity.pattern_name or "") in ("", "speaker", "completed_name", "whole_name")
+            and not any(names.is_name(w) for w in words))
 
 
 def _people(text: str, language: Language, people: List[Tuple[int, int]]) -> Iterator[Match]:
@@ -193,11 +205,14 @@ def _people(text: str, language: Language, people: List[Tuple[int, int]]) -> Ite
         if names.is_first_name(m["first"]) and not _plain_word(language, m["last"]):
             yield Match(m.start(), m.end(), "PERSON", 0.85, "own_last_first")
     for m in _GLUED.finditer(text):
-        if names.is_first_name(m["first"]) and not _plain_word(language, m["next"]) and not _plain_word(language, m["first"]) and (names.is_name(m["next"]) or re.search(r"\d", m.group())):
+        if names.is_first_name(m["first"]) and (m["next"] in ("Van", "De", "Der", "Di", "Da") or not _plain_word(language, m["next"])) and not _plain_word(language, m["first"]) and (names.is_name(m["next"]) or re.search(r"\d", m.group())):
             yield Match(m.start(), m.end(), "PERSON", 0.85, "own_glued_name")
+    for m in _WITH_PARTICLE.finditer(text):
+        if names.is_first_name(m["first"]) and not _plain_word(language, m["first"]) and not _plain_word(language, m["last"]):
+            yield Match(m.start(), m.end(), "PERSON", 0.85, "own_whole_name")
     for m in _AFTER_ROLE.finditer(text):
         words = m["value"].split("_")
-        if all(names.is_name(w) and not _plain_word(language, w) for w in words):
+        if any(names.is_name(w) for w in words) and not any(_plain_word(language, w) for w in words) and m["value"] != m["value"].upper():
             yield Match(m.start("value"), m.end("value"), "PERSON", 0.85, "own_name_after_role")
 
 
@@ -205,7 +220,8 @@ _NAME_FIELD = re.compile(
     rf"(?<![^\W_])(?i:nombres?(?: completo)?|apellidos?|nom(?:_| )complet|nom(?: de famille)?|prénoms?|prenoms?|nome(?: completo)?|sobrenome|cognome|naam|voornaam|achternaam|volledige naam|nachname|vorname|name|"
     rf"ansprechpartner(?:in)?|contactpersoon|titular|titulaire|intestatario|filiação \((?:mãe|pai)\))[\"']?[ ]?[:=][ ]?[\"'“]?(?P<value>{_CAP}(?:[ ](?:{_CAP}|[A-Z]\.|de|da|do|dos|das|di|del|della|von|van|der|den|du|la|i|y|e)(?![^\W_]))*(?<=\w))(?![^\W_]|[@.]\w|[ ]?:)")
 _LAST_FIRST = re.compile(rf"(?<![\w,.])(?P<last>{_CAP}),(?P<first>{_CAP})(?![\w,])")
-_GLUED = re.compile(rf"(?<![^\W_])(?P<first>[{_UP}][a-zà-ž]{{2,}})(?P<next>[{_UP}][a-zà-ž]{{2,}})(?:[{_UP}][a-zà-ž]+|[{_UP}]{{1,2}}\d{{2,8}}|\d{{2,8}}){{0,5}}(?![^\W_])")
+_WITH_PARTICLE = re.compile(rf"(?<![\w.])(?P<first>[{_UP}][a-zà-ž]{{2,}})[ ](?:de|di|van|von|van de[rn]?|von de[rm]|dos|das|de la)[ ](?P<last>{_CAP})(?!\w)")
+_GLUED = re.compile(rf"(?<![^\W_])(?P<first>[{_UP}][a-zà-ž]{{2,}})(?P<next>[{_UP}][a-zà-ž]{{2,}})(?:[{_UP}][a-zà-ž]+|[{_UP}]{{1,2}}\d{{2,8}}|\d{{1,8}}){{0,6}}(?![^\W_])")
 _AFTER_ROLE = re.compile(rf"(?<=[A-Za-z]_)(?P<value>{_CAP}(?:_{_CAP})?)(?![\w@])")
 
 
@@ -231,7 +247,7 @@ def _addresses(text: str, language: Language) -> Iterator[Match]:
                 if not kind or re.match(r"[ ]?:", text[part.end():part.end() + 2]):
                     break
                 if kind == "name":
-                    plain_words = all(_plain_word(language, w) for w in _TOKEN.findall(part.group()) if len(w) > 1)
+                    plain_words = all(w.lower() in language.ordinary for w in _TOKEN.findall(part.group()) if len(w) > 1)
                     names += 1
                     if plain_words or names > 5 or (new_line and not re.match(rf"[^\n]{{0,40}}{_TAIL_CODE}", text[to:to + 60])):
                         break
@@ -259,6 +275,8 @@ def find_in_own_language(text: str, people: Iterable[Tuple[int, int]], phones: I
                 out.append(Match(m.start("value"), m.end("value"), kind, 0.9, name))
     for m in _COURT_FILE.finditer(text):
         out.append(Match(m.start(), m.end(), "ID", 0.9, "court_file"))
+    for m in re.finditer(r"(?<![\w+.\-])08(?:0[0-9]|[1-9]\d)[ .]\d\d[ .]\d\d[ .]\d\d(?![\w]|[.,]\d)", text) if language.code == "fr" else ():
+        out.append(Match(m.start(), m.end(), "PHONE_NUMBER", 0.85, "free_phone"))
     for end in set(phones):
         if m := language.extension.match(text, end):
             out.append(Match(m.start() + len(m.group()) - len(m.group().lstrip(" ,/(")), m.end(), "PHONE_NUMBER", 0.9, "phone_extension"))

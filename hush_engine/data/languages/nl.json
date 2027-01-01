@@ -1,6 +1,6 @@
 {
  "common": "het een van dat niet zijn aan voor met ook maar naar dan bij nog uit zou deze dit wordt worden heeft hebben kan geen wel door over tot onder mijn uw wij ik je hij zij ze wat waar moet wil alleen graag via werd omdat als om te en op",
- "titles": "dhr\\.?|mw\\.?|mevr\\.?|mevrouw|de heer|heer|mr\\.|drs\\.?|dr\\.?|ir\\.|ing\\.|prof\\.?|bc\\.",
+ "titles": "[Dd]hr\\.?|[Mm]w\\.?|[Mm]evr\\.?|[Mm]evrouw|[Dd]e heer|[Hh]eer|[Mm]r\\.|[Dd]rs\\.?|[Dd]r\\.?|[Ii]r\\.|[Ii]ng\\.|[Pp]rof\\.?|[Bb]c\\.",
  "months": "januari februari maart april mei juni juli augustus september oktober november december jan feb mrt apr mei jun jul aug sep sept okt nov dec",
  "born": "geboortedatum|geboren(?: op)?|geb\\.(?: datum)?|verjaardag|geb_datum",
  "street_end": "straat|laan|gracht|weg|plein|kade|dijk|singel|steeg|hof|dreef|pad|baan|plantsoen|markt|wal|haven|park|poort|burg|boulevard|str\\.|heuvel|veld|dam|kanaal|burgwal",
