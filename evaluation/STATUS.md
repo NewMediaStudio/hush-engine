@@ -6,14 +6,17 @@ Gemma 4 12B with the same list of what to hide 6.0%. The difference is 2.9 point
 
 Later that day the five LightGBM models were removed (`hush_engine/models/lgbm`, trained in February 2026). A second run on the same documents, with nothing else changed:
 
-| | With the five | Without |
-|---|---|---|
-| 1,633 documents, still showing something | 3.07% | 3.26% |
-| Ordinary text covered | 1.55% | 1.44% |
-| False alarms per document | 0.76 | 0.70 |
-| Exact-span F1 | 0.898 | 0.904 |
-| 534 REDACT documents, still showing something | 12.3% | 12.7% |
-| 5,889 practice documents, still showing something | 3.5% | 3.7% |
+| | With the five | Without | Without, new limits |
+|---|---|---|---|
+| 1,633 documents, still showing something | 3.07% | 3.26% | 2.83% |
+| Ordinary text covered | 1.55% | 1.44% | 1.48% |
+| False alarms per document | 0.76 | 0.70 | 0.72 |
+| Exact-span F1 | 0.898 | 0.904 | 0.901 |
+| 534 REDACT documents, still showing something | 12.3% | 12.7% | 12.0% |
+| 5,889 practice documents, still showing something | 3.5% | 3.7% | not run |
+
+The last column is a third run. `SURE` in `word_model.py` had been chosen on texts that included essays, so it was chosen again without them: 2 lower for texts of 30 words
+or more, the same for shorter ones. On 9,571 practice documents that hid what 44 of them still showed and broke none, for about 0.02 more false alarms per document.
 
 These documents are used now. The next version needs new ones for its last test.
 
