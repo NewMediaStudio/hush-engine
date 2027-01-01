@@ -88,7 +88,7 @@ def _born(lang: str, rng) -> str:
     y, m, d = rng.randint(1950, 2005), rng.randint(1, 12), rng.randint(1, 28)
     if lang in MONTHS:
         if lang == "ar" and rng.random() < 0.5:
-            return f"{d:02}/{m:02}/{y}".translate(str.maketrans("0123456789", "٠١٢٣٧٠٣٩٤٩"))
+            return f"{d:02}/{m:02}/{y}".translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
         return f"{d} {MONTHS[lang][m - 1]} {y}"
     return f"{y}년 {m}월 {d}일" if lang == "ko" else f"{y}年{m}月{d}日"
 
