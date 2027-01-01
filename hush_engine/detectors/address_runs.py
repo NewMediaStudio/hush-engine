@@ -19,7 +19,7 @@ _CAP = rf"[{_UP}][^\W\d_]*(?:['’\-.][^\W\d_]+)*\.?"
 _SMALL = r"(?:de|del|della|di|da|do|dos|das|du|des|la|le|les|el|al|of|on|upon|the|and|&|van|von|der|den|am|an|im|sur|sous|bis|ter|y|e|köz|utca|ulica|út)"
 _GAP = re.compile(r"[ ]?,[ ]?(?:\n[ \t]*)?|[ ]?\n[ \t]*|[ ]{1,2}[-–][ ]|[ ]?/[ ]?(?=\D)|\.[ ](?=[IVX]+[./])")
 # "Al Barsha 2", "Melati No. 48" of which the number was left
-_TAIL = re.compile(r"\.?[ ]\d{1,4}[A-Za-z]?(?=[ ]?(?:[,\n]|$))")
+_TAIL = re.compile(rf"(?:[ ]{_CAP}){{1,2}}(?=[ ]?,[ ]|[ ][-–][ ]\d)|" r"\.?[ ]\d{1,4}[A-Za-z]?(?=[ ]?(?:[,\n]|$))")
 _NO = r"(?:(?:No|NO|no|Nr|nr|Nº|nº|N°|n°|№|#)[.:]?[ ]?)"
 _UNIT = (r"(?i:flat|apartment|apartments|apto?|unit|suite|ste|studio|room|rm|floor|fl|level|lvl|storey|block|blk|building|bldg|tower|wing|house|villa|plot|lot|sector|phase|stage|pocket|gate|entrance|"
          r"door|shop|office|bureau|desk|dept|department|stairs?|staircase|penthouse|basement|b[âa]timent|b[âa]t|r[ée]sidence|appartement|appt|escalier|[ée]tage|porte|hall|piso|planta|puerta|escalera|esc|portal|bloque|"
@@ -28,7 +28,7 @@ _UNIT = (r"(?i:flat|apartment|apartments|apto?|unit|suite|ste|studio|room|rm|flo
          r"township|taluk|tehsil|dist|district|near|opp|opposite|behind|beside|next to|c/o|rd|poste restante|cedex|kilometre|km)")
 # "Flat 3B", "2. OG", "3rd floor", "RT 04/RW 07", "Near City Hospital", "H-48", "II/6"
 _ONE_UNIT = (
-    rf"(?:{_UNIT}\b\.?(?:[ ]?{_NO})?(?:[ ](?:{_CAP}|{_SMALL}\b)){{0,4}}(?:[ \-]?(?:\d{{1,5}}[A-Za-z]?|[A-Z]\d{{0,3}}|[IVX]{{1,5}})(?:[/\-][A-Z0-9]{{1,5}}(?:[ ]\d{{1,3}})?)?)?|"
+    rf"(?:{_UNIT}\b\.?(?:[ ]?{_NO})?(?:[ ](?:{_CAP}|{_SMALL}\b)){{0,4}}(?:[ \-]?(?:\d{{1,5}}[A-Za-z]?|[A-Z]\d{{0,3}}|[IVX]{{1,5}})(?:[/\-][A-Z0-9]{{1,5}}(?:[ ]\d{{1,3}})?)?\.?)?|"
     rf"(?:\d{{1,3}}(?:st|nd|rd|th|er|e|ème|º|ª|°|\.)?|[{_UP}][\w\-]+)[ ]{_UNIT}\b\.?|"
     rf"[A-Z]{{1,2}}[\-/]?\d{{1,4}}[A-Z]?|[IVX]{{1,5}}[./]{{1,2}}[ ]?\d{{1,3}}\.?|{_NO}\d{{1,5}}[A-Za-z]?(?:[/\-]\d{{1,4}})?|\d{{1,4}}[A-Z]?(?:/\d{{1,4}}[A-Z]?)?)(?![\w%]|[.,:]\d)")
 _A_UNIT = re.compile(rf"{_ONE_UNIT}(?:[ ]{_ONE_UNIT})?")
@@ -141,7 +141,7 @@ def address_runs(text: str, found: Iterable) -> Iterator[Match]:
                 sure = sure or sum(c.isdigit() for c in text[to:stop]) >= 4
             at = stop
         # Backward, part by part
-        at = begin
+        at, houses, was = begin, 0, (begin, sure)
         for _ in range(8):
             before = re.search(r"(?:^|(?<=[\n,:;|\"*(>]))[ \t]*([^\n,:;|\"*(>]{1,48})(?:[ ]?,[ ]?|[ ]?\n[ \t]*|,[ ]?\n[ \t]*|[ ][-–][ ])$", text[max(0, at - 70):at])
             if not before:
@@ -160,17 +160,22 @@ def address_runs(text: str, found: Iterable) -> Iterator[Match]:
                         break
                 if fits is not None:
                     break
-            if fits is None and at == begin and s > 0 and (m := _A_NAME.fullmatch(text, s, e)) and not _NO_PART.match(piece) and (known(s) or sure):
+            if fits is None and at == begin and s > 0 and (m := _A_NAME.fullmatch(text, s, e)) and not _NO_PART.match(piece) and not _COUNTED.match(piece):
                 at = s  # A district between a house and a town that were found: the part before it decides
                 continue
             if fits is None or (not sure and not re.search(r"\d", text[fits:e])):
                 break
-            if at != begin and not (re.search(r"\d", text[fits:e]) or known(s)):
+            unit = re.match(rf"{_UNIT}\b", text[fits:e]) and e - fits >= 5
+            if at != begin and not (re.search(r"\d", text[fits:e]) or known(s) or unit):
                 break
+            houses += 1 + bool(unit)
             begin, sure = fits, True
             at = begin
             if begin > s:
                 break
+        # "Table 4, Holt, Germany": one number before a country is no address
+        if not was[1] and houses == 1 and begin < was[0] and text[begin:was[0]].count(",") + text[begin:was[0]].count("\n") > 1:
+            begin, sure = was
         if sure and (unit := _UNIT_BEFORE.search(text[max(0, begin - 20):begin])):
             begin = max(0, begin - 20) + unit.start()
         if sure and (begin, end) != (a, b):
