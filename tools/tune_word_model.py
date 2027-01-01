@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from evaluation.study import OTHER  # noqa: E402
 from hush_engine.detectors import word_model as w  # noqa: E402
 
-STEPS = (-1, -0.5, 0, 0.5, 1, 1.5, 2, 3)
+STEPS = (-2, -1.5, -1, -0.5, 0, 0.5, 1, 2)
 
 
 def main():
@@ -36,7 +36,7 @@ def main():
             hidden[a:b] = b"\1" * (b - a)
         for a, b, label in d["spans"]:
             private[a:b] = bytes([1 + (label not in OTHER)]) * (b - a)
-        for a, b, kind, sure in model.find(text, dict.fromkeys(w.TYPES, STEPS[0])):
+        for a, b, kind, sure in model.find(text, dict.fromkeys(w.TYPES, STEPS[0]), -STEPS[0]):
             new = [i for i in range(a, b) if text[i].isalnum() and not hidden[i]]
             if new:
                 right = any(private[i] for i in new)

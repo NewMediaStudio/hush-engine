@@ -22,7 +22,7 @@ from .structured import Match
 
 KINDS = ["PERSON", "STREET", "PLACE", "NUMBER", "USERNAME", "SECRET", "FIRM", "WHEN", "CONTACT"]
 WORD = re.compile(r"[^\W_]+|[^\s]")
-BITS = 18
+BITS = 20
 _LABEL = re.compile(r"([^\W\d_][^\n:=|<>\"]{0,40}?)[\"'*`]*\s*(?::|=|\bis\b|#)[\s\"'*`#\[({]*$")
 
 
@@ -153,6 +153,7 @@ TYPES = {"PERSON": "PERSON", "STREET": "LOCATION", "PLACE": "LOCATION", "NUMBER"
 # How much better a kind has to score than "nothing", on average over the words, in natural logarithms
 SCORE = 0.85
 SURE = dict.fromkeys(TYPES, 0.5)
+LEAN = 0.0      # so much does "nothing" have to win by before a word is left alone
 
 
 class WordModel:
@@ -167,14 +168,16 @@ class WordModel:
             total += self.weights[column]
         return total
 
-    def find(self, text: str, sure=SURE) -> List[Tuple[int, int, str, float]]:
+    def find(self, text: str, sure=SURE, lean=LEAN) -> List[Tuple[int, int, str, float]]:
         """(start, end, kind, how sure) of every run of words of one kind."""
         page = describe(text)
         if not page.places:
             return []
         score = self.scores(page)
+        nothing = score[:, 0].copy()
+        score[:, 0] -= int(lean * self.scale)
         best, spans = score.argmax(1), []
-        margin = (score.max(1) - score[:, 0]) / self.scale
+        margin = (score.max(1) - nothing) / self.scale
         places, i, n = page.places, 0, len(best)
         while i < n:
             k = best[i]
