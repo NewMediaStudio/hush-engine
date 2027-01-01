@@ -2,12 +2,18 @@
 
     python -m evaluation.fields                     # coverage per language and kind, for both halves
     python -m evaluation.fields --misses pt,ru      # readable values of the "read" half
+    python -m evaluation.fields --left-out          # numbers only, and the rules do not know these wordings
 
 The halves share no label, no sentence and no value. So a rule that only knows the wordings of the
 read half shows here: its check half stays behind.
+
+With --left-out every word that these records use is taken out of the word lists of the rules, so the
+score says how well numbers are found after words that nobody thought of. The last column says how
+many ordinary codes (versions, standards, pages, articles for sale, amounts) are covered by mistake.
 """
 
 import argparse
+import json
 import os
 import random
 import re
@@ -46,6 +52,8 @@ RECORDS = {
         "phone": ("Telefoon;Mobiel|Tel.nr.;Telefoonnummer", "bel me op _ morgen|bereikbaar via _ na vijven"),
         "email": ("E-mail;E-mailadres|Mail;Mailadres", "mail naar _ graag|stuur het naar _ svp"),
         "customer": ("Klantnummer;Ordernummer;Polisnummer|Bestelnummer;Kenmerk;Meldingsnummer;Factuurnummer", "uw melding _ is ontvangen;bestelling _ is verzonden|ticket _ staat nog open;onder dossier _ geregistreerd"),
+        "user": ("Gebruikersnaam;Login|Accountnaam;Inlognaam", "zij logt in als _ op kantoor|het profiel van _ is geblokkeerd"),
+        "account": ("Rekeningnummer;Spaarrekening|Rek.nr.;Betaalrekening", "stort het op rekening _ graag|van rekening _ afgeschreven"),
         "staff": ("Personeelsnummer;Medewerkersnummer|Personeelsnr.;Medewerker-ID;Badgenummer", "medewerker _ heeft ingeklokt|pas _ is geblokkeerd"),
         "address": ("Adres;Woonadres|Bezoekadres;Factuuradres", "ik woon op de _ al jaren|bezorgen op _ voor zes uur"),
     },
@@ -56,6 +64,8 @@ RECORDS = {
         "phone": ("Телефон;Мобильный|Тел.;Контактный номер", "позвоните мне по _ завтра|мой номер _ для связи"),
         "email": ("Почта;E-mail|Эл. почта;Электронный адрес", "пишите на _ пожалуйста|отправьте на _ до пятницы"),
         "customer": ("Номер договора;Номер заказа;Обращение №|Полис №;Номер заявки;Лицевой счёт", "ваше обращение _ принято;заказ _ отправлен|по договору _ есть долг;заявка _ закрыта"),
+        "user": ("Логин;Имя пользователя|Учётная запись;Никнейм", "вошёл под логином _ ночью|аккаунт _ заблокирован"),
+        "account": ("Номер счёта;Р/с|Расчётный счёт;Счёт получателя", "переведите на счёт _ сегодня|со счёта _ списано"),
         "staff": ("Табельный номер;ID сотрудника|Табельный №;Номер пропуска", "сотрудник _ отметился|пропуск _ заблокирован"),
         "address": ("Адрес;Адрес проживания|Адрес доставки;Место жительства", "живу по адресу _ давно|проживает: _ с семьёй"),
     },
@@ -66,6 +76,9 @@ RECORDS = {
         "phone": ("الهاتف;الجوال|رقم الجوال;هاتف", "اتصل بي على _ غدا|رقمي هو _ للتواصل"),
         "email": ("البريد الإلكتروني;الإيميل|البريد;بريد إلكتروني", "راسلني على _ من فضلك|أرسله إلى _ قبل الجمعة"),
         "customer": ("رقم الطلب;رقم العميل;رقم البلاغ|رقم العقد;رقم الوثيقة;رقم المعاملة", "تم استلام الطلب رقم _ اليوم|القضية رقم _ مؤجلة"),
+        "user": ("اسم المستخدم;المستخدم|اسم الدخول;الحساب", "سجل الدخول باسم _ أمس|حساب _ موقوف"),
+        "passport": ("رقم الجواز;جواز السفر|رقم جواز السفر;الجواز", "جواز سفره _ منتهي|يحمل الجواز _ ساري"),
+        "account": ("رقم الحساب;الحساب البنكي|حساب التوفير;الحساب الجاري", "حول المبلغ إلى الحساب _ اليوم|من حسابي _ أمس"),
         "staff": ("الرقم الوظيفي;رقم الموظف|رقم البطاقة الوظيفية;معرف الموظف", "الموظف رقم _ سجل الدخول|بطاقة الموظف رقم _ موقوفة"),
     },
     "zh": {
@@ -75,9 +88,22 @@ RECORDS = {
         "phone": ("电话;手机|联系电话;手机号", "请打_找我|我的号码是_随时联系"),
         "email": ("邮箱;电子邮件|电子邮箱;邮件地址", "请发到_谢谢|回复至_即可"),
         "customer": ("订单号;客户编号;保单号|合同编号;工单号;病历号", "订单_已发货;工单_已关闭|您的申请_已受理;保单_已到期"),
+        "user": ("用户名;登录名|账户名;微信号", "他用_登录了系统;微信加我_|账号_已被锁定;她的微博是_"),
+        "passport": ("护照号;护照号码|护照;旅行证件", "护照_已过期|持护照_入境"),
+        "account": ("银行账号;账号|收款账户;卡号", "请转到账户_谢谢|从账户_扣款"),
         "staff": ("工号;员工编号|员工号;胸牌号", "员工_已打卡|工牌_已停用"),
         "address": ("地址;家庭住址|收货地址;通讯地址", "我住在_很多年了|请送到_门口"),
     },
+}
+NUMBERS = ("cpf", "rg", "cnh", "customer", "staff", "account", "health", "licence", "plate", "bsn", "passport", "national", "user")
+# Ordinary codes that must stay readable: _ is a number of four to seven digits
+READABLE = {
+    "pt": "Atualize para a versão 14._ hoje;O modelo XR-_ está em promoção;Veja a página _ do manual;Conforme a norma NBR _;A Lei nº _ trata disso;Foram vendidas _ unidades no mês;A peça ref. _ chegou ao estoque|"
+          "A build 7._ corrige o erro;A impressora LX-_ parou;Leia o parágrafo _ outra vez;Segundo a ISO _;O Decreto nº _ mudou a regra;O evento teve _ visitantes;O produto SKU-_ saiu de linha",
+    "nl": "Installeer versie 14._ vandaag;Het model XR-_ is uitverkocht;Zie pagina _ van het boek;Volgens norm NEN _;Er zijn _ stuks verkocht|Build 7._ lost de fout op;De printer LX-_ doet het niet;Lees paragraaf _ nog eens;Volgens ISO _;Er kwamen _ bezoekers",
+    "ru": "Установите версию 14._ сегодня;Модель XR-_ снята с продажи;Смотрите страницу _ справочника;По стандарту ГОСТ _;Продано _ штук за месяц|Сборка 7._ исправляет ошибку;Принтер LX-_ не работает;Прочтите параграф _ ещё раз;Согласно ISO _;Пришли _ посетителей",
+    "ar": "ثبت الإصدار 14._ اليوم;الطراز XR-_ غير متوفر;انظر الصفحة _ من الدليل;وفق المعيار ISO _;تم بيع _ وحدة هذا الشهر|النسخة 7._ تصلح الخطأ;الطابعة LX-_ لا تعمل;اقرأ الفقرة _ مرة أخرى;وفقا لمعيار IEC _;حضر _ زائر",
+    "zh": "请安装版本14._;型号XR-_已停产;请看第_页;依据标准GB _;本月售出_件|构建7._修复了错误;打印机LX-_坏了;请再读第_条;按照ISO _;共有_人参加",
 }
 LAYOUTS = [["{k}: {v}\n", '"{k}": "{v}",\n', "- {k}: {v}\n"], ["{k} | {v}\n", "{k} - {v}\n", "**{k}:** {v}\n", "<{k}>{v}</{k}>\n"]]
 AROUND = {
@@ -87,6 +113,14 @@ AROUND = {
     "ar": ("تم تعبئة هذا النموذج من قبل الفريق ولا حاجة للرد.\n", "البيانات أدناه مخصصة لخدمة العملاء فقط.\n"),
     "zh": ("本表由工作人员填写，无需回复。\n", "以下资料仅供客服使用。\n"),
 }
+
+
+def _latin(rng):
+    """Names in Latin letters for user names in other scripts."""
+    from faker import Faker
+    fake = Faker("id_ID")
+    fake.seed_instance(rng.random())
+    return fake
 
 
 def _plain(name):
@@ -117,13 +151,16 @@ def _value(kind, language, fake, rng):
     if kind == "first":
         return fake.first_name()
     if kind == "user":
-        a, b = (_plain(x) for x in (fake.first_name(), fake.last_name()))
+        latin = fake if language in ("pt", "nl") else _latin(rng)
+        a, b = (_plain(x) for x in (latin.first_name(), latin.last_name()))
         return rng.choice([f"{a}.{b}", f"{a[0]}{b}", f"{a}_{b}{n(2)}", f"{b}{n(3)}"])
     if kind == "social":
         return "@" + _plain(fake.first_name()) + rng.choice(["_", "."]) + _plain(fake.last_name()) + rng.choice(["", n(2)])
     if kind == "password":
         return rng.choice([f"{_plain(fake.first_name()).title()}@{n(4)}", f"{up(1)}{up(5).lower()}#{n(3)}!", f"{_plain(fake.last_name())}{n(4)}"])
     if kind == "account":
+        if language != "pt":
+            return {"nl": n(10), "ru": "40817810" + n(12), "ar": n(12), "zh": "62" + n(17)}[language]
         return rng.choice([f"{n(5)}-{n(1)}", f"{n(6)}-{n(1)}", f"{n(2)}.{n(3)}-{n(1)}"])
     if kind == "health":
         return rng.choice([f"{n(3)} {n(4)} {n(4)} {n(4)}", n(15), n(8)])
@@ -135,6 +172,8 @@ def _value(kind, language, fake, rng):
         return n(11)
     if kind == "bsn":
         return n(9)
+    if kind == "passport" and language in ("ar", "zh"):
+        return rng.choice([f"{up(1)}{n(8)}", f"{up(2)}{n(7)}"])
     if kind == "passport":
         return rng.choice([f"{n(4)} {n(6)}", f"{n(2)} {n(2)} {n(6)}", f"{n(4)} № {n(6)}"])
     if kind == "national":
@@ -142,6 +181,73 @@ def _value(kind, language, fake, rng):
     if kind == "staff":
         return rng.choice([n(5), n(6), f"{up(2)}-{n(4)}", f"{up(1)}{n(5)}", f"{n(4)}-{n(1)}"])
     return rng.choice([n(8), n(6), f"{up(3)}-20{n(2)}-{n(5)}", f"{up(2)}{n(7)}", f"20{n(2)}/{n(5)}", f"{up(3)}-{n(6)}", f"20{n(2)}.{n(6)}", f"{n(3)}-{n(6)}"])
+
+
+def readable_documents(language, half, rounds=6):
+    rng = random.Random(f"readable-{language}-{half}")
+    for _ in range(rounds):
+        for sentence in READABLE[language].split("|")[half].split(";"):
+            value = str(rng.randint(1100, 1900) if rng.random() < 0.3 else rng.randint(2100, 99999))
+            before, after = (AROUND[language][half] + sentence + "\n").split("_")
+            start = len(before) - len(re.search(r"[A-Z0-9.\-]*$", before).group())
+            yield before + value + after, start, len(before) + len(value)
+
+
+class _LeftOut:
+    """Reads the word lists of the rules without the words of these records."""
+
+    def __init__(self, ordinary=False):
+        self.ordinary = ordinary
+        text = " ".join([*READABLE.values()] if ordinary else ()) + " " + " ".join(x for r in RECORDS.values() for labels, sentences in r.values() for x in (labels, sentences)).lower()
+        self.words = {w for w in re.findall(r"[^\W\d_]+", text) if len(w) > (1 if re.search("[\u4e00-\u9fff]", w) else 2)}
+        self.chinese = " ".join(w for w in self.words if re.search("[\u4e00-\u9fff]", w))
+
+    def _known(self, part):
+        try:
+            pattern = re.compile(part, re.IGNORECASE)
+        except re.error:
+            return False
+        if re.search("[\u4e00-\u9fff]", part):
+            return bool(pattern.search(self.chinese))
+        return any(pattern.fullmatch(w) for w in self.words) or any(re.fullmatch(w + r"\b.*", part) for w in re.findall(r"^[^\W\d_]{4,}", part) if w in self.words)
+
+    def _without(self, words):
+        parts, depth, now = [], 0, ""
+        for i, c in enumerate(words):
+            depth += (c == "(") - (c == ")")
+            if c == "|" and not depth:
+                parts.append(now)
+                now = ""
+            else:
+                now += c
+        kept = [p for p in [*parts, now] if not self._known(p)]
+        return "|".join(kept) or "(?!)"
+
+    def loads(self, text):
+        keys = ("staff", "case", "national", "things", "people_numbers", "account", "health", "licence", "plate", "number_words", "user_words", "user")
+        keys += ("readable", "for_sale", "units", "amounts") if self.ordinary else ()
+        data = json.loads(text)
+        for d in [data, *[v for v in data.values() if isinstance(v, dict)]]:
+            for key in keys:
+                if isinstance(d.get(key), str):
+                    d[key] = self._without(d[key])
+        return data
+
+    def load(self, file):
+        return self.loads(file.read())
+
+
+def leave_out(ordinary=False):
+    """Call before the detector is made."""
+    from hush_engine.detectors import national_numbers, own_words
+    modules = [national_numbers, own_words]
+    try:
+        from hush_engine.detectors import numbers_by_place
+        modules.append(numbers_by_place)
+    except ImportError:
+        pass
+    for module in modules:
+        module.json = _LeftOut(ordinary)
 
 
 def documents(language, half, rounds=6):
@@ -163,14 +269,20 @@ def main():
     p.add_argument("--only", default=",".join(RECORDS))
     p.add_argument("--misses", default="", help="languages, with commas between them")
     p.add_argument("--count", type=int, default=40)
+    p.add_argument("--left-out", action="store_true")
+    p.add_argument("--ordinary-too", action="store_true", help="with --left-out: nor the words of the ordinary codes")
     args = p.parse_args()
     out, sys.stdout = sys.stdout, open(os.devnull, "w")
     from hush_engine.detectors import PIIDetector
+    if args.left_out:
+        leave_out(args.ordinary_too)
     detector = PIIDetector()
     for language in args.only.split(","):
         for half in (0, 1):
             count, missed = defaultdict(lambda: [0, 0]), []
             for text, a, b, kind in documents(language, half):
+                if args.left_out and kind not in NUMBERS:
+                    continue
                 hidden = {i for e in detector.analyze_text(text) for i in range(e.start, e.end)}
                 left = "".join("█" if i in hidden else text[i] for i in range(a, b))
                 good = not any(c.isalnum() for c in left)
@@ -178,9 +290,16 @@ def main():
                 count[kind][1] += good
                 if not good:
                     missed.append(f"{kind}  {text[max(0, a - 22):a]}[[{left}]]{text[b:b + 12]}".replace("\n", "/"))
+            over = []
+            for text, a, b in readable_documents(language, half):
+                if any(e.start < b and a < e.end and e.entity_type not in ("DATE_TIME", "FINANCIAL") for e in detector.analyze_text(text)):
+                    over.append("covered  " + text[:-1].split("\n")[-1])
             total, ok = (sum(x[i] for x in count.values()) for i in (0, 1))
-            print(f"{language} {('read', 'check')[half]:5s} {ok / total:6.1%}  " + " ".join(f"{k} {y / n:4.0%}" for k, (n, y) in count.items()), file=out)
+            print(f"{language} {('read', 'check')[half]:5s} {ok / total:6.1%}  " + " ".join(f"{k} {y / n:4.0%}" for k, (n, y) in count.items())
+                  + f"  | ordinary codes covered {len(over)} of {len(list(readable_documents(language, half)))}", file=out)
             if not half and language in args.misses.split(","):
+                for line in sorted(set(over)):
+                    print("   ", line, file=out)
                 for line in sorted(random.Random(1).sample(missed, min(args.count, len(missed)))):
                     print("   ", line, file=out)
 

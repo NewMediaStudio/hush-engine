@@ -37,6 +37,7 @@ from .ordinary_text import (
     respect_capitals,
     without_labels,
 )
+from .numbers_by_place import numbers_by_place, ordinary_code_here
 from .other_scripts import other_scripts
 from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
@@ -55,6 +56,8 @@ from .word_names import find_word_columns, word_names
 try:
     import phonenumbers
     from phonenumbers import NumberParseException
+    # Without this it compiles the same patterns for every number in a document: about a fifth of the whole time
+    getattr(phonenumbers, "enable_pattern_cache", lambda: None)()
     PHONENUMBERS_AVAILABLE = True
 except ImportError:
     PHONENUMBERS_AVAILABLE = False
@@ -9234,7 +9237,7 @@ class PIIDetector:
                           confidence=m.score, pattern_name=m.kind, recognition_metadata={"recognizer_name": "Letopis"})
                 for m in find_with_letopis(text))
 
-        entities = [e for e in entities if not not_a_name(e, text) and not ordinary_here(e, text)]
+        entities = [e for e in entities if not not_a_name(e, text) and not ordinary_here(e, text) and not ordinary_code_here(e, text)]
 
         # What is more than a guess: labelled values, exact formats, proven names and everything a user added
         spoken_for = [e for e in entities if not self._is_weak(e)]
@@ -9328,8 +9331,10 @@ class PIIDetector:
         switches = settings.get_enabled_integrations()
         # The model learned English only. In Spanish or German text it takes ordinary words for private ones
         # One Chinese or Korean letter says as much as three Latin ones
-        letters = [1 if ord(c) < 0x250 else -3 if ord(c) > 0x3000 else -1 for c in text if c.isalpha()]
-        english = not language_of(text) and -sum(x for x in letters if x < 0) * 3 <= sum(x for x in letters if x > 0)
+        english = not language_of(text)
+        if english and not text.isascii():
+            letters = [1 if ord(c) < 0x250 else -3 if ord(c) > 0x3000 else -1 for c in text if c.isalpha()]
+            english = -sum(x for x in letters if x < 0) * 3 <= sum(x for x in letters if x > 0)
         reading = read(text) if english and (switches.get("word_model") or switches.get("word_model_cuts")) else None
         # The learned model drops guesses that only one weak source made, if it is certain they are ordinary English
         if english and switches.get("word_model_cuts"):
@@ -9402,6 +9407,7 @@ class PIIDetector:
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
         known += written_facts(text)
+        known += numbers_by_place(text, [*entities, *exact, *known])
         known += other_scripts(text, [(x.start, x.end) for x in [*people, *known]])
         known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])
         known += last_names_alone(text, {(x.start, x.end, getattr(x, "kind", None) or getattr(x, "pattern_name", None) or "") for x in [*people, *known]})

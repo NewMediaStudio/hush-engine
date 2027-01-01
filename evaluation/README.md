@@ -73,7 +73,7 @@ The rules for other languages were written after studying documents from REDACT 
 None of their texts or values are in this repository. `python -m evaluation.study FILE` scores such a set, and `python -m evaluation.names_in_layouts` and
 `python -m evaluation.values_in_layouts` test our own invented names, addresses, numbers and passwords.
 `python -m evaluation.languages FILE` scores a set per language, and `python -m evaluation.western` tests six languages with invented names and addresses.
-`python -m evaluation.fields` tests invented records in Portuguese, Dutch, Russian, Arabic and Chinese; its two halves share no label, sentence or value.
+`python -m evaluation.fields` tests invented records in Portuguese, Dutch, Russian, Arabic and Chinese; its two halves share no label, sentence or value. With `--left-out` the rules do not know any of its words for numbers either.
 
 ## The word model
 

@@ -1,0 +1,98 @@
+{
+ "pt": {
+  "number_words": "n[úu]meros?|n\\.?[ºo°]|c[óo]digos?|identificad\\w+|identifica[çc]\\w+|registros?|inscri\\w+|matr[íi]cul\\w+|protocol\\w+|process\\w+|pedid\\w+|contrat\\w+|client\\w+|cadastr\\w+|contas?|chamad\\w+|ocorr[êe]nci\\w+|ap[óo]lic\\w+|sinistr\\w+|propost\\w+|funcion[áa]ri\\w+|servidor\\w*|colaborador\\w*|crach[áa]s?|boletos?|faturas?|notas? fisca\\w+|recibos?|guias?|senhas?|cart(?:ão|ões|eira)|document\\w+|benef[íi]ci\\w+|paciente|aluno|ordem|ordens|referente|refer[êe]ncia|ticket|reserva|assinatura|extrato|prontu[áa]rio|requeriment\\w+|solicita\\w+|ficha|dossi[êe]|encomenda|remessa|rastreio|t[íi]tulo|fatura",
+  "readable": "vers(?:ão|ões)|build|modelos?|p[áa]ginas?|p[áa]g\\.?|normas?(?: [A-Z]{2,5})?|lei(?: complementar| federal| estadual| municipal)?|leis|decretos?|portarias?|resolu[çc][ãõ]\\w+|par[áa]grafos?|artigos?|art\\.|cap[íi]tulos?|se[çc][ãõ]\\w+|figuras?|tabelas?|pe[çc]as?|produtos?|impressoras?|tamanho|s[ée]rie|cl[áa]usulas?|linhas?|salas?|volume|edi[çc][ãa]o|isbn|sku|lote|norma t[ée]cnica|s[úu]mula|porta|ano|anos",
+  "units": "unidade|visitante|pe[çc]a|pessoa|cliente|mensage|vez|vezes|ano|dia|hora|minuto|metro|quil|reais|real|euro|d[óo]lar|mil|milh|ponto|item|itens|usu[áa]rio|funcion[áa]rio|habitante|participante|vers|p[áa]gina|palavra|litro|grama|aluno|voto|assento|lugar|registro|pedido|caracter|linha|arquivo|documento|casa|caso|km|kg|mm|cm|m²|kwh|rpm|calorias|kcal",
+  "amounts": "quantidade|qtd\\.?|total|valor(?:es)?|pre[çc]os?|saldo|popula[çc][ãa]o|[áa]rea|dist[âa]ncia|peso|cerca de|mais de|menos de|at[ée]|aproximadamente|quase|soma|m[ée]dia",
+  "user_words": "usu[áa]ri\\w+|utilizador\\w*|logins?|perfil|conta|apelido|nome de usu[áa]rio|acesso|credencial|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "modelos?|impressoras?|produtos?|pe[çc]as?(?: ref\\.?)?|vers(?:ão|ões)|sku"
+ },
+ "es": {
+  "number_words": "n[úu]meros?|n\\.?[ºo°]|n[úu]m\\.?|c[óo]digos?|identifica\\w+|registros?|inscri\\w+|matr[íi]cul\\w+|protocol\\w+|expedient\\w+|pedid\\w+|[óo]rden\\w*|orden|contrat\\w+|client\\w+|cuentas?|incidencia\\w*|p[óo]liz\\w+|siniestr\\w+|propuest\\w+|emplead\\w+|trabajador\\w*|tarjetas?|recibos?|facturas?|folios?|documento\\w*|afilia\\w+|paciente|alumn\\w+|referencia|ticket|reserva|suscripci[óo]n|historia|solicitud\\w*|ficha|env[íi]o|gu[íi]a|rastreo|legajo|credencial|radicad\\w+|causa|autos|caso|reclam\\w+|tr[áa]mite|t[íi]tulo",
+  "readable": "versi[óo]n(?:es)?|build|modelos?|p[áa]ginas?|p[áa]g\\.?|normas?(?: [A-Z]{2,5})?|ley|leyes|decretos?|reales? decretos?|resoluci\\w+|p[áa]rrafos?|art[íi]culos?|art\\.|cap[íi]tulos?|secci\\w+|figuras?|tablas?|piezas?|productos?|impresoras?|talla|serie|cl[áa]usulas?|l[íi]neas?|salas?|volumen|edici[óo]n|isbn|sku|lote|puerta|a[ñn]os?",
+  "units": "unidad|visitante|pieza|persona|cliente|mensaje|vez|veces|a[ñn]o|d[íi]a|hora|minuto|metro|kil[óo]m|euro|d[óo]lar|peso|sol|mil|mill|punto|art[íi]culo|usuario|emplead|habitante|participante|p[áa]gina|palabra|litro|gramo|alumno|voto|asiento|plaza|registro|pedido|car[áa]cter|l[íi]nea|archivo|documento|caso|km|kg|mm|cm|m²|kwh|rpm|calor|kcal",
+  "amounts": "cantidad|total|valor(?:es)?|precios?|saldo|poblaci[óo]n|superficie|distancia|peso|cerca de|m[áa]s de|menos de|hasta|aproximadamente|casi|unos|unas|suma|media",
+  "user_words": "usuari\\w+|perfil|cuenta|alias|apodo|acceso|credencial|nombre de usuario|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "modelos?|impresoras?|productos?|piezas?(?: ref\\.?)?|versi[óo]n(?:es)?|sku"
+ },
+ "fr": {
+  "number_words": "num[ée]ros?|n[°º]|n\\.?[ºo°]|codes?|identifi\\w+|matricul\\w+|immatricul\\w+|inscri\\w+|dossiers?|commandes?|contrats?|clients?|cliente|comptes?|sinistres?|polices?|r[ée]f[ée]rences?|r[ée]f\\.?|factures?|re[çc]us?|tickets?|r[ée]servations?|abonn\\w+|adh[ée]r\\w+|employ[ée]\\w*|salari[ée]\\w*|agent|badges?|cartes?|patient\\w*|demandes?|r[ée]clamations?|affaires?|proc[ée]dure|colis|envoi|suivi|bon|devis|permis|passeport|assur[ée]\\w*|allocataire|[ée]l[èe]ve|[ée]tudiant\\w*",
+  "readable": "versions?|build|mod[èe]les?|pages?|p\\.|normes?(?: [A-Z]{2,5})?|lois?|d[ée]crets?|arr[êe]t[ée]s?|paragraphes?|articles?|art\\.|chapitres?|sections?|figures?|tableaux?|pi[èe]ces?|produits?|imprimantes?|taille|s[ée]rie|clauses?|lignes?|salles?|volume|[ée]dition|isbn|sku|lot|porte|ann[ée]es?",
+  "units": "unit[ée]|visiteu|pi[èe]ce|personne|client|message|fois|an|ann[ée]e|jour|heure|minute|m[èe]tre|kilo|euro|dollar|franc|mille|milli|point|article|utilisateu|employ[ée]|habitant|participant|page|mot|litre|gramme|[ée]l[èe]ve|voix|place|commande|caract[èe]re|ligne|fichier|document|cas|km|kg|mm|cm|m²|kwh|tr/min|calor|kcal",
+  "amounts": "quantit[ée]|total|valeurs?|prix|solde|population|surface|distance|poids|environ|plus de|moins de|jusqu['’][àa]|pr[èe]s de|presque|somme|moyenne",
+  "user_words": "utilisat\\w+|identifiant|profil|compte|pseudo|surnom|acc[èe]s|connexion|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "mod[èe]les?|imprimantes?|produits?|pi[èe]ces?(?: r[ée]f\\.?)?|versions?|sku"
+ },
+ "it": {
+  "number_words": "numer[oi]|n\\.?[ºo°]|n\\.|codic[ei]|identificativ\\w+|matricol\\w+|iscri\\w+|protocoll\\w+|pratic\\w+|ordin[ei]|contratt\\w+|client[ei]|cont[oi]|sinistr\\w+|polizz\\w+|riferiment\\w+|rif\\.?|fattur\\w+|ricevut\\w+|ticket|prenotazion\\w+|abbonament\\w+|dipendent\\w+|impiegat\\w+|badge|tesser\\w+|cart[ae]|pazient[ei]|richiest\\w+|reclam\\w+|fascicol\\w+|spedizion\\w+|pacco|preventiv\\w+|patent[ei]|passaport\\w+|segnalazion\\w+|documento|cartell\\w+",
+  "readable": "version[ei]|build|modell[oi]|pagin[ae]|pag\\.?|p\\.|norm[ae](?: [A-Z]{2,5})?|legg[ei]|decret[oi]|d\\.?lgs\\.?|paragraf[oi]|articol[oi]|art\\.|capitol[oi]|sezion[ei]|figur[ae]|tabell[ae]|pezz[oi]|prodott[oi]|stampant[ei]|taglia|serie|clausol[ae]|righ?[ae]|sal[ae]|volume|edizione|isbn|sku|lotto|porta|ann[oi]",
+  "units": "unit[àa]|visitator|pezz|person|client|messagg|volt|ann|giorn|or[ae]|minut|metr|chil|euro|dollar|franch|mila|milion|punt|articol|utent|dipendent|abitant|partecipant|pagin|parol|litr|gramm|student|vot|post|ordin|caratter|rig|file|document|cas|km|kg|mm|cm|m²|kwh|calor|kcal",
+  "amounts": "quantit[àa]|totale|valor[ei]|prezz[oi]|saldo|popolazione|superficie|distanza|peso|circa|pi[ùu] di|oltre|meno di|fino a|quasi|somma|media",
+  "user_words": "utent[ei]|nome utente|profilo|account|accesso|credenzial\\w+|soprannome|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "modell[oi]|stampant[ei]|prodott[oi]|pezz[oi](?: rif\\.?)?|version[ei]|sku"
+ },
+ "de": {
+  "number_words": "\\w*nummern?|nr\\.?|\\w*kennung|\\w*zeichen|\\w*code|kennziffer|id|\\w*auftrag\\w*|\\w*bestellung\\w*|\\w*vertrag\\w*|kund\\w+|\\w*konto|\\w*akte\\w*|\\w*vorgang\\w*|\\w*schaden\\w*|\\w*police|\\w*referenz|ref\\.?|\\w*rechnung\\w*|\\w*beleg\\w*|ticket\\w*|\\w*buchung\\w*|mitarbeiter\\w*|personal\\w*|\\w*ausweis\\w*|\\w*karte|patient\\w*|\\w*antrag\\w*|\\w*fall\\w*|sendung\\w*|paket\\w*|\\w*angebot\\w*|mitglied\\w*|versichert\\w*|sch[üu]ler\\w*|matrikel\\w*|\\w*meldung\\w*|f[üu]hrerschein\\w*|\\w*pass\\w*|reklamation\\w*",
+  "readable": "versionen|version|build|modell\\w*|seiten?|s\\.|norm(?:en)?(?: [A-Z]{2,5})?|din(?: en)?(?: iso)?|gesetz|paragraph\\w*|§|absatz|artikel|art\\.|kapitel|abschnitt|abbildung|tabelle|teil|produkt\\w*|drucker|gr[öo][ßs]e|serie|baureihe|klausel|zeilen?|raum|band|auflage|isbn|sku|charge|gate|jahr|jahre",
+  "units": "st[üu]ck|besucher|teil|person|kund|nachricht|mal|jahr|tag|stund|minut|meter|kilo|euro|dollar|franken|tausend|million|punkt|artikel|nutzer|benutzer|mitarbeiter|einwohner|teilnehmer|seite|w[öo]rt|liter|gramm|sch[üu]ler|stimm|pl[äa]tz|bestellung|zeichen|zeile|datei|dokument|f[äa]ll|uhr|km|kg|mm|cm|m²|kwh|u/min|kalor|kcal",
+  "amounts": "menge|anzahl|summe|gesamt|wert|preis|saldo|einwohnerzahl|fl[äa]che|entfernung|gewicht|etwa|rund|ca\\.|[üu]ber|unter|bis zu|fast|insgesamt|durchschnitt",
+  "user_words": "\\w*benutzer\\w*|\\w*nutzer\\w*|anmeldename|anmeldung|kennung|profil\\w*|konto|zugang|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "modell\\w*|\\w*drucker|produkt\\w*|ersatzteil\\w*|version(?:en)?|sku"
+ },
+ "nl": {
+  "number_words": "\\w*nummers?|nr\\.?|\\w*code|\\w*kenmerk|id|\\w*bestelling\\w*|\\w*order\\w*|\\w*contract\\w*|klant\\w*|\\w*rekening\\w*|\\w*dossier\\w*|\\w*zaak\\w*|\\w*schade\\w*|\\w*polis\\w*|\\w*referentie|ref\\.?|\\w*factuur\\w*|ticket\\w*|\\w*boeking\\w*|\\w*reservering\\w*|\\w*medewerk\\w*|\\w*personeel\\w*|\\w*pas|\\w*kaart|pati[ëe]nt\\w*|\\w*aanvra\\w*|\\w*melding\\w*|\\w*klacht\\w*|\\w*zending\\w*|pakket\\w*|\\w*offerte\\w*|lid|leden|verzekerd\\w*|student\\w*|leerling\\w*|\\w*rijbewijs|\\w*paspoort|badge|incident\\w*|\\w*verzoek\\w*",
+  "readable": "versies?|build|model(?:len)?|pagina(?:'s)?|blz\\.?|p\\.|norm(?:en)?(?: [A-Z]{2,5})?|nen(?:-en)?(?:-iso)?|wet|paraaf|paragraaf|paragrafen|alinea|artikel(?:en)?|art\\.|hoofdstuk|sectie|afbeelding|tabel|onderdeel|product\\w*|printer|maat|serie|clausule|regels?|zaal|kamer|deel|druk|isbn|sku|batch|gate|jaar",
+  "units": "stuk|bezoeker|onderde|person|mens|klant|bericht|keer|maal|jaar|jaren|dag|uur|uren|minu|meter|kilo|euro|dollar|duizend|miljoen|punt|artikel|gebruiker|medewerker|inwoner|deelnemer|pagina|woord|liter|gram|leerling|stem|plaats|plek|bestelling|teken|regel|bestand|document|gevall|km|kg|mm|cm|m²|kwh|calor|kcal",
+  "amounts": "aantal|hoeveelheid|totaal|waarde|prijs|saldo|bevolking|oppervlakte|afstand|gewicht|ongeveer|circa|ca\\.|meer dan|minder dan|tot|bijna|ruim|gemiddeld|som",
+  "user_words": "\\w*gebruiker\\w*|inlog\\w*|accountnaam|profiel\\w*|account\\w*|toegang|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "model(?:len)?|\\w*printer|product\\w*|onderdeel|versies?|sku"
+ },
+ "ru": {
+  "number_words": "номер\\w*|№|код\\w*|идентификатор\\w*|регистрационн\\w+|договор\\w*|контракт\\w*|заказ\\w*|клиент\\w*|сч[её]т\\w*|дел[оауе]м?|обращени\\w+|заявк\\w+|заявлени\\w+|полис\\w*|убыт\\w+|ссылк\\w+|накладн\\w+|квитанци\\w+|тикет\\w*|брон\\w+|сотрудник\\w*|работник\\w*|табельн\\w+|пропуск\\w*|удостоверени\\w+|карт[аыуе]|картой|пациент\\w*|абонент\\w*|жалоб\\w+|посылк\\w+|отправлени\\w+|паспорт\\w*|прав[а]?|протокол\\w*|предписани\\w+|постановлени\\w+|лицензи\\w+|аккаунт\\w*|учетн\\w+|учётн\\w+|документ\\w*|инцидент\\w*|запрос\\w*|серии|серия",
+  "readable": "верси\\w+|сборк\\w+|модел\\w+|страниц\\w*|стр\\.|стандарт\\w*(?: [А-ЯA-Z]{2,5})?|гост(?: р)?|снип|сп|закон\\w*|указ\\w*|параграф\\w*|стать\\w+|ст\\.|глав\\w+|раздел\\w*|рисун\\w+|таблиц\\w+|детал\\w+|артикул\\w*|товар\\w*|принтер\\w*|размер\\w*|пункт\\w*|п\\.|строк\\w+|зал\\w*|том\\w*|издани\\w+|isbn|sku|партии|партия|год\\w*",
+  "units": "штук|посетител|деталь|детал|человек|люд|клиент|сообщен|раз|лет|год|дн|день|час|минут|метр|кило|рубл|евро|доллар|тысяч|миллион|балл|товар|пользовател|сотрудник|жител|участник|страниц|слов|литр|грамм|учен|голос|мест|заказ|знак|символ|строк|файл|документ|случа|единиц|км|кг|мм|см|м²|кв|ккал|шт|тыс|млн|руб",
+  "amounts": "количеств\\w+|кол-во|итого|всего|сумм\\w+|цен\\w+|стоимост\\w+|остат\\w+|населени\\w+|площад\\w+|расстояни\\w+|вес|около|более|менее|до|почти|примерно|продано|куплено|средн\\w+",
+  "user_words": "логин\\w*|пользовател\\w+|уч[её]тн\\w+|аккаунт\\w*|профил\\w+|ник\\w*|инстаграм\\w*|телеграм\\w*|вконтакте|вк|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "модел\\w+|принтер\\w*|товар\\w*|артикул\\w*|детал\\w+|верси\\w+|sku"
+ },
+ "ar": {
+  "number_words": "رقم|أرقام|الرقم|برقم|رقمه|رقمها|رقمي|رمز|الرمز|كود|الكود|معرف|المعرف|(?:ال|بال|لل)?(?:طلب|عقد|عميل|عميل[ةه]|حساب|قضي[ةه]|بلاغ|شكوى|معامل[ةه]|وثيق[ةه]|بوليص[ةه]|مرجع|فاتور[ةه]|إيصال|تذكر[ةه]|حجز|موظف|موظف[ةه]|بطاق[ةه]|هوي[ةه]|مريض|ملف|شحن[ةه]|طرد|جواز|رخص[ةه]|سجل|اشتراك|عضوي[ةه]|طالب|مستند|إقام[ةه]|قيد|مطالب[ةه]|حال[ةه]|شار[ةه])",
+  "readable": "(?:ال|وال|بال)?(?:إصدار|اصدار|نسخ[ةه]|طراز|موديل|صفح[ةه]|ص|معيار(?: [A-Z]{2,5})?|قانون|مرسوم|فقر[ةه]|ماد[ةه]|فصل|قسم|شكل|جدول|قطع[ةه]|منتج|طابع[ةه]|مقاس|سلسل[ةه]|بند|سطر|قاع[ةه]|مجلد|طبع[ةه]|عام|سن[ةه])|لمعيار",
+  "units": "وحد[ةه]|زائر|قطع|شخص|عميل|رسال|مر[ةه]|مرات|سن|عام|يوم|أيام|ساع|دقيق|متر|كيلو|كم|ريال|درهم|دينار|جنيه|دولار|يورو|ألف|مليون|نقط|منتج|مستخدم|موظف|نسم|مشارك|صفح|كلم|لتر|غرام|جرام|طالب|صوت|مقعد|طلب|حرف|سطر|ملف|حال",
+  "amounts": "(?:ال)?(?:كمي[ةه]|عدد|مجموع|إجمالي|قيم[ةه]|سعر|رصيد|سكان|مساح[ةه]|مساف[ةه]|وزن|متوسط)|حوالي|أكثر من|أقل من|حتى|تقريبا|نحو",
+  "user_words": "(?:ال|بال|لل)?(?:مستخدم|دخول|حساب|ملف الشخصي|معرف)|حساب[يهكا]{1,2}|باسم|انستغرام|إنستغرام|تويتر|تيليجرام|تلغرام|فيسبوك|سناب|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "(?:ال|بال)?(?:طراز|موديل|طابع[ةه]|منتج|قطع[ةه]|إصدار)|sku"
+ },
+ "zh": {
+  "number_words": "编号|編號|号码|號碼|单号|單號|代码|代碼|[一-鿿]{1,4}[号號码碼]|ID|订单|訂單|合同|合約|客户|客戶|账户|帳戶|账号|帳號|案件|保单|保單|工单|工單|申请|申請|发票|發票|收据|收據|预约|預約|员工|員工|工牌|胸牌|病历|病歷|快递|快遞|包裹|证件|證件|护照|護照|驾照|駕照|会员|會員|学号|學號|投诉|投訴|档案|檔案|卡",
+  "readable": "版本号?|版|构建|型号|型號|机型|机型|第|标准(?:[ ]?[A-Z]{2,5})?|標準|依据[A-Z]{2,5}|法规|打印机|印表機|产品|產品|商品|零件|尺寸|系列|货号|批次|页码|图|表",
+  "units": "[页頁条條款章节節件个個人名位份次张張台年月日号號楼樓元円块塊万萬亿億千米克升度分秒岁歲字行篇家辆輛部本套箱包公里平方美欧歐]|人民币|小时|分钟",
+  "amounts": "数量|數量|总计|總計|合计|合計|共计?|金额|金額|价格|價格|余额|餘額|人口|面积|面積|距离|距離|重量|约|約|超过|超過|近|共有|售出|平均",
+  "user_words": "用户名?|用戶名?|使用者\\w{0,2}|账户名?|帳戶名?|账号|帳號|登录名?|登入|昵称|暱稱|微信号?|微博|抖音号?|小红书|QQ|ID|网名|飞书|钉钉|推特|脸书|臉書|主页|个人资料|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "型号|型號|打印机|印表機|产品|產品|商品|货号|版本|sku"
+ },
+ "ja": {
+  "number_words": "番号|コード|[一-鿿ァ-ヶー]{1,6}(?:番号|ID|コード|No)|ID|注文|契約|顧客|お客様|口座|案件|事件|保険|チケット|申請|請求書|領収書|予約|社員|職員|カード|患者|荷物|免許|旅券|会員|学籍|問い合わせ|受付|伝票",
+  "readable": "バージョン|ビルド|型番|モデル|ページ|第|規格(?:[ ]?[A-Z]{2,5})?|法律|プリンター|製品|商品|部品|サイズ|シリーズ|品番|ロット|図|表",
+  "units": "[ページ頁条項章節件個人名枚台年月日号階円万億千米度分秒歳字行冊本箱点回倍]|キロ|メートル|ドル|ユーロ|時間",
+  "amounts": "数量|合計|総数|金額|価格|残高|人口|面積|距離|重量|約|以上|ほぼ|平均",
+  "user_words": "ユーザー\\w{0,2}|アカウント名?|ログイン\\w{0,2}|プロフィール|ハンドル|ニックネーム|ID|インスタ\\w*|ツイッター|ライン|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "型番|モデル|プリンター|製品|商品|品番|バージョン|sku"
+ },
+ "ko": {
+  "number_words": "번호|코드|[가-힣]{1,6}(?:번호|코드)|ID|아이디|주문|계약|고객|계좌|사건|보험|티켓|신청|청구서|영수증|예약|직원|사원|사번|카드|환자|택배|송장|면허|여권|회원|학번|문의|접수|민원|증권",
+  "readable": "버전|빌드|모델|페이지|제|표준(?:[ ]?[A-Z]{2,5})?|규격|법률|프린터|제품|상품|부품|사이즈|시리즈|품번|로트|그림|표",
+  "units": "[개명건장원년월일시분초호층회번만억천조항쪽점권대배]|페이지|사람|달러|유로|킬로|미터|시간|살",
+  "amounts": "수량|총|합계|총액|금액|가격|잔액|인구|면적|거리|무게|약|이상|거의|평균",
+  "user_words": "사용자\\w{0,2}|아이디|계정\\w{0,1}|로그인|프로필|닉네임|인스타\\w*|트위터|카카오톡?|카톡|텔레그램|핸들|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "모델|프린터|제품|상품|품번|버전|sku"
+ },
+ "hi": {
+  "number_words": "नंबर|नम्बर|संख्या|क्रमांक|कोड|आईडी|ऑर्डर|अनुबंध|ग्राहक|खाता|खाते|मामला|मामले|केस|पॉलिसी|दावा|दावे|टिकट|आवेदन|बिल|चालान|रसीद|बुकिंग|कर्मचारी|कार्ड|मरीज|मरीज़|पार्सल|लाइसेंस|पासपोर्ट|सदस्य|शिकायत|संदर्भ|फ़ाइल|फाइल|बैज",
+  "readable": "संस्करण|वर्ज़न|वर्जन|बिल्ड|मॉडल|पृष्ठ|पेज|मानक(?: [A-Z]{2,5})?|कानून|अधिनियम|धारा|अनुच्छेद|अध्याय|खंड|चित्र|तालिका|पुर्जा|उत्पाद|प्रिंटर|आकार|श्रृंखला|वर्ष|साल",
+  "units": "इकाई|आगंतुक|टुकड़|लोग|ग्राहक|संदेश|बार|साल|वर्ष|दिन|घंट|मिनट|मीटर|किलो|रुप|यूरो|डॉलर|हज़ार|हजार|लाख|करोड़|अंक|उत्पाद|उपयोगकर्ता|कर्मचारी|पृष्ठ|शब्द|लीटर|ग्राम|छात्र|वोट|सीट",
+  "amounts": "मात्रा|कुल|योग|राशि|कीमत|मूल्य|शेष|जनसंख्या|क्षेत्रफल|दूरी|वजन|लगभग|करीब|से अधिक|से कम|तक|औसत",
+  "user_words": "यूज़रनेम|यूजरनेम|यूज़र|उपयोगकर्ता\\w*|लॉगिन|प्रोफ़ाइल|प्रोफाइल|खाता|खाते|इंस्टाग्राम|ट्विटर|टेलीग्राम|हैंडल|instagram|insta|twitter|facebook|linkedin|telegram|tiktok|github|discord|skype|slack|snapchat|youtube|twitch|reddit|whatsapp|wechat|weibo|line id|kakao\\w*|vk|login|username|user|handle|nick(?:name)?|alias|account|profile",
+  "for_sale": "मॉडल|प्रिंटर|उत्पाद|पुर्जा|संस्करण|sku"
+ }
+}
