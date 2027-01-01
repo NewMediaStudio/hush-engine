@@ -61,6 +61,8 @@ _ENDINGS = set("json html jpeg docx xlsx pptx conf config yaml toml local tiff h
 _WHO = re.compile(r"\b(?i:such as|including|clerk|manager|agent|author|user|username|login|account|contact|between|and|by|to|for|from),? [*\"'`]{0,3}(?P<v>[a-z]{9,22}(?:-[a-z]{3,10})?)(?=[*\"'`]{0,3}[,.;:\n)]| and\b)")
 
 
+# "contact Petraal.Quillfeather", "- **petraal.quillfeather**", "| petraal.quillfeather"
+_LEADS_TO_USER = re.compile(r"(?:\b(?i:contact|clerk|manager|agent|author|user|username|login|account|supervisor|colleague|from|and|by|to|with|signed),?:? [*\"']{0,3}|[-•*] \*\*|\| )$")
 _WORDLIKE = re.compile(r"(?:ity|time|tide|tion|sion|ment|ness|ship|able|ible|ally|ing|ism|ist|ists|ville|land|burg|town|wise|like|less|ful|ware|works?|base|book|down|ical|ous|ed|ly)$")
 
 
@@ -85,7 +87,7 @@ def _users(text: str) -> Iterator[Match]:
             yield Match(*m.span(), "USERNAME", 0.8, "two_names_joined")
     for m in _DOTTED.finditer(text):        # "petra.quillfeather", "petraal-quill"
         a, b = m["a"].lower(), m["b"].lower()
-        if a in names.first_names and a not in ordinary and b not in ordinary and b not in _ENDINGS:
+        if a not in ordinary and b not in ordinary and b not in _ENDINGS and (a in names.first_names or _LEADS_TO_USER.search(text, max(0, m.start() - 24), m.start())):
             yield Match(*m.span(), "USERNAME", 0.8, "first_dot_last_name")
     for m in _WHO.finditer(text):           # "contact our clerk, petraquill,"
         word = m["v"]

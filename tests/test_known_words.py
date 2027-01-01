@@ -23,6 +23,8 @@ def found(text, seen=()):
     ("Component QK7RANDOTWLM arrived", "QK7RANDOTWLM"),
     ("signed by Tamble and Sons", "Tamble and Sons"),
     ("The file came from petra.quillfeather yesterday.", "petra.quillfeather"),
+    ("- **zorvan.quillfeather** : uploads the files", "zorvan.quillfeather"),
+    ("For questions, contact Zorvan.Quillfeather before noon.", "Zorvan.Quillfeather"),
     ("Please contact our clerk, petraquillo, about it.", "petraquillo"),
     ("Call (212) 555-01... for help", "(212) 555-01"),
     ("The PIN for the side door is 4471.", "4471"),
