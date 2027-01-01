@@ -46,7 +46,7 @@ def test_it_finds_values_by_what_is_around_them(text, value):
 
 def test_the_engine_uses_it(detector, switch, monkeypatch):
     text = "Zug zug zug 42"
-    monkeypatch.setattr("hush_engine.detectors.pii_detector.find_unseen", lambda t, seen, reading: [word_model.Match(0, 3, "USERNAME", 0.85, "word_model")])
+    monkeypatch.setattr("hush_engine.detectors.pii_detector.find_unseen", lambda t, seen, *_, reading=None: [word_model.Match(0, 3, "USERNAME", 0.85, "word_model")])
     switch(False)
     assert visible(detector, text, "Zug")
     switch(True)

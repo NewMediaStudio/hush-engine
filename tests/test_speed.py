@@ -17,6 +17,7 @@ from hush_engine.detectors.national_numbers import find_national_numbers
 from hush_engine.detectors.numbers_by_place import _arabic_codes, _context, _find, _user_names
 from hush_engine.detectors.own_words import _addresses, _languages, find_in_own_language
 from hush_engine.detectors.place_parts import find_place_columns, find_place_parts
+from hush_engine.detectors.second_reader import read_again, still_readable, takes_back
 from hush_engine.detectors.spoken_values import find_spoken_values
 from hush_engine.detectors.structured import Match, find_structured
 from hush_engine.detectors.word_model import find_unseen
@@ -36,7 +37,15 @@ def _widen_every_code(text):
         whole_code(text, *m.span(), "ID")
 
 
+def _second_reading(text):
+    text = "a " * 40 + text
+    found = [(m.start, m.end, m.entity_type) for m in find_unseen(text, [])] + [(i, i + 3, "PERSON") for i in range(0, len(text), 40)]
+    again = read_again(text, [(*f, False) for f in found])
+    still_readable(text, found, again), takes_back(text, found, again)
+
+
 FUNCTIONS = {
+    "second_reading": _second_reading,
     "whole_addresses": lambda t: whole_addresses(t, t), "whole_code": _widen_every_code, "find_unseen": lambda t: find_unseen("a " + t, []),
     "own_languages": lambda t: [(list(_addresses(t, x)), find_in_own_language(f"{x.sample} {t}", [(i, i + 3) for i in range(0, len(t), 40)])) for x in _languages().values()],
     "numbers_by_place": lambda t: [list(f(t, w, c, bytearray(len(t) + 1))) for c, w in _context().items() for f in (_find, lambda t, w, c, _: _user_names(t, w, c), lambda t, w, c, _: _arabic_codes(t, w))],

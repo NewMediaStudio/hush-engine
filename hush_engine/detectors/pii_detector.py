@@ -7,7 +7,7 @@ Supports locale-aware detection for international documents.
 import re
 import threading
 from dataclasses import dataclass, replace
-from typing import Dict, List, Optional, Sequence, Set
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import pandas as pd
 from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
@@ -46,6 +46,7 @@ from .other_scripts import other_scripts
 from .own_words import find_in_own_language, language_of, ordinary_here
 from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
+from .second_reader import read_again, still_readable, takes_back
 from .spoken_values import find_spoken_values
 from .structured import find_structured
 from .tidy_finds import clear_mistake, tidy
@@ -9302,6 +9303,22 @@ class PIIDetector:
                 e.start, e.end = whole_code(text, e.start, e.end, e.entity_type)
                 e.text = text[e.start:e.end]
 
+        entities = self._second_look(text, entities, spoken_for, left_alone, lower)
+
+        # Detection ran on normalized text. Report positions in the caller's text,
+        # otherwise every redaction after a collapsed space or removed zero-width
+        # character lands on the wrong characters.
+        if offsets is not None:
+            for e in entities:
+                e.start, e.end = offsets.to_original(e.start, e.end)
+                if not (e.pattern_name or "").startswith("encoded_"):
+                    e.text = original_text[e.start:e.end]
+
+        return entities
+
+    def _second_look(self, text: str, entities: List[PIIEntity], spoken_for: List[PIIEntity], left_alone: List[Tuple[int, int]], lower) -> List[PIIEntity]:
+        """Reads the text again with what the rules found: drops mere guesses and adds what is still readable."""
+        settings = get_config()
         switches = settings.get_enabled_integrations()
         # The model learned English only. In Spanish or German text it takes ordinary words for private ones
         # One Chinese or Korean letter says as much as three Latin ones
@@ -9310,6 +9327,7 @@ class PIIDetector:
             letters = [1 if ord(c) < 0x250 else -3 if ord(c) > 0x3000 else -1 for c in text if c.isalpha()]
             english = -sum(x for x in letters if x < 0) * 3 <= sum(x for x in letters if x > 0)
         reading = read(text) if english and (switches.get("word_model") or switches.get("word_model_cuts")) else None
+        again = read_again(text, self._for_the_second_reader(entities, spoken_for)) if reading and switches.get("second_reader", True) else None
         # The learned model drops guesses that only one weak source made, if it is certain they are ordinary English
         if english and switches.get("word_model_cuts"):
             weak = [e for e in entities if self._only_a_guess(e, spoken_for)]
@@ -9322,7 +9340,7 @@ class PIIDetector:
             seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
             more = [PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score,
                               pattern_name=m.kind, recognition_metadata={"recognizer_name": "WordModel"})
-                    for m in find_unseen(text, seen, reading=reading)]
+                    for m in [*find_unseen(text, seen, reading=reading), *(still_readable(text, seen, again) if again else [])]]
             entities.extend(e for e in tidy(text, more, self._is_ours) if settings.is_enabled(e.entity_type) and e.confidence >= (settings.user_threshold(e.entity_type) or 0)
                             and not any(a < e.end and e.start < b for a, b in left_alone)
                             and not implausible(e, text, lower) and not only_ordinary_words(e, text) and not not_a_name(e, text))
@@ -9332,17 +9350,14 @@ class PIIDetector:
                                   recognition_metadata={"recognizer_name": "LastGaps"})
                         for m in (*gaps(text, seen), *known(text, seen, english)) if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
                         and not any(x < m.end and m.start < y for x, y in left_alone) and not clear_mistake(m.entity_type, text[m.start:m.end], text, m.start, m.kind))
-
-        # Detection ran on normalized text. Report positions in the caller's text,
-        # otherwise every redaction after a collapsed space or removed zero-width
-        # character lands on the wrong characters.
-        if offsets is not None:
-            for e in entities:
-                e.start, e.end = offsets.to_original(e.start, e.end)
-                if not (e.pattern_name or "").startswith("encoded_"):
-                    e.text = original_text[e.start:e.end]
-
+        if again and switches.get("word_model_cuts"):
+            ours = [e for e in entities if self._is_ours(e)]
+            back = {id(e) for e, gone in zip(ours, takes_back(text, [(e.start, e.end, e.entity_type) for e in ours], again)) if gone}
+            entities = [e for e in entities if id(e) not in back]
         return entities
+
+    def _for_the_second_reader(self, entities: List[PIIEntity], spoken_for: List[PIIEntity]) -> List[Tuple[int, int, str, bool]]:
+        return [(e.start, e.end, e.entity_type, self._only_a_guess(e, spoken_for)) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
 
     def _is_ours(self, e: PIIEntity) -> bool:
         """Not from a recognizer that a user added, nor from encoded text, where the positions are not those of the words."""

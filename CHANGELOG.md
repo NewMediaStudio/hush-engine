@@ -12,6 +12,8 @@ The next version, after 1.15.0.
 ### Added
 - User names made of two words with a dot, PINs inside a sentence, tracking codes written as `name=code`, long hashes, and order, invoice and ticket numbers
 - Phone numbers that a narrow column cuts short: "(212) 555-01..."
+- A second reading of English texts, built in and on by default (18 MB, no new dependency, no network). It sees what the rules and the word model found in the whole text, hides more of what was missed,
+  and takes back names, firms and places that are ordinary words. `enabled_integrations["second_reader"] = False` switches it off. See `evaluation/README.md`
 - A second look at small pictures at twice their size, for small, faint text (#12)
 
 ### Changed

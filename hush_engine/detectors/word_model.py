@@ -174,11 +174,16 @@ class WordModel:
 
     def scores(self, page: Page) -> np.ndarray:
         """[word, kind]: whole numbers, the first column is "nothing"."""
+        return self.parts(page)[0]
+
+    def parts(self, page: Page) -> Tuple[np.ndarray, np.ndarray]:
+        """The scores, and how strongly each mixture answers to each word."""
         total = np.zeros((len(page.places), self.rows.shape[1]), np.int32)
         for column in page.rows.T:
             total += self.rows[column]
         total, kinds = total.astype(np.int64), len(KINDS) + 1
-        return total[:, :kinds] * self.times + np.maximum(total[:, kinds:] + self.start, 0) @ self.mix
+        mixed = np.maximum(total[:, kinds:] + self.start, 0)
+        return total[:, :kinds] * self.times + mixed @ self.mix, mixed
 
     def find(self, text: str, sure=SURE, lean=LEAN, reading=None) -> List[Tuple[int, int, str, float]]:
         """(start, end, kind, how sure) of every run of words of one kind."""
