@@ -217,7 +217,12 @@ def test_wide_brackets_are_read_as_normal_ones(tmp_path):
 ], ids=["Japanese", "Chinese", "Korean", "Russian", "Arabic", "Hindi"])
 def test_pictures_in_other_writing(tmp_path, text, private, kept):
     """Before 1.15.0 the text recognition read Latin and Cyrillic letters only."""
+    import Vision
+
     from hush_engine import FileRouter
+    known, _ = Vision.VNRecognizeTextRequest.alloc().init().supportedRecognitionLanguagesAndReturnError_(None)
+    if "राहुल" in text and "hi-IN" not in known:
+        pytest.skip("macOS reads Hindi from version 27")
     source, saved = tmp_path / "source.png", tmp_path / "saved.png"
     draw(text, source)
     router = FileRouter()

@@ -222,8 +222,27 @@ def main():
     elsewhere = dict(x.split("=", 1) for x in args.elsewhere)
     for v in SUPPORTED:
         if v not in installs:
-            add(f"Tests, Python {v}", True if v in elsewhere else None, elsewhere.get(v, "no such Python here"))
+            add(f"Tests, Python {v}", *(tested_elsewhere(elsewhere[v], commit) if v in elsewhere else (None, "no such Python here")))
     return finish(version, commit, results, began, work)
+
+
+def tested_elsewhere(where, commit):
+    """Did that GitHub run pass, on this commit? Waits up to 30 minutes for it to end."""
+    link = re.search(r"github\.com/([^/]+/[^/]+)/actions/runs/(\d+)", where)
+    if not link:
+        return None, f"{where}: only a link to a GitHub run can be checked"
+    for _ in range(60):
+        seen = subprocess.run(["gh", "run", "view", link[2], "--repo", link[1], "--json", "status,conclusion,headSha"],
+                              capture_output=True, text=True)
+        if seen.returncode:
+            return None, f"{where}: {seen.stderr.strip()[:200]}"
+        seen = json.loads(seen.stdout)
+        if seen["headSha"] != commit:
+            return False, f"{where} tested another commit, {seen['headSha'][:7]}"
+        if seen["status"] == "completed":
+            return seen["conclusion"] == "success", f"{where}: {seen['conclusion']}"
+        time.sleep(30)
+    return None, f"{where} has not ended"
 
 
 def finish(version, commit, results, began, work):

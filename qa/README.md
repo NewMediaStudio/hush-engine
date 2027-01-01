@@ -8,7 +8,7 @@ On a Mac, with the final commit pushed:
     python tools/release_qa.py --python python3.10 --python python3.11 --python python3.12
 
 It works on a copy, builds the package, and tests what people will install. It writes `qa/<version>.md`; commit that file.
-If a Python version was tested by GitHub instead, add `--elsewhere "3.12=<link to the run>"`.
+If a Python version was tested by GitHub instead, add `--elsewhere "3.12=<link to the run>"`. The script waits for that run, and it must have passed on the same commit.
 
 | Check | It blocks the release when |
 |---|---|
