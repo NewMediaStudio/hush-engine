@@ -25,6 +25,7 @@ import scipy.sparse as sp
 
 sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
 import word_model_texts  # noqa: E402
+
 from hush_engine.detectors.word_model import BITS, FOLDER, KINDS, P2, P3, S2, S3, S4, TEMPLATES, W, describe  # noqa: E402
 
 LABELS = {

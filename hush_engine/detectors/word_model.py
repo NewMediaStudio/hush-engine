@@ -36,6 +36,7 @@ def _hash(s: str) -> int:
 def _lists():
     from hush_engine.data.cities_database import get_cities_db
     from hush_engine.data.names_database import get_names_database
+
     from .name_evidence import _ordinary_words
     names = get_names_database()
     return names.first_names, names.last_names, _ordinary_words(), get_cities_db()

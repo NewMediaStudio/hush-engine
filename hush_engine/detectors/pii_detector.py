@@ -19,6 +19,7 @@ from .addresses import whole_addresses
 from .context_evidence import find_by_context, places_again, rest_of_addresses
 from .free_codes import find_free_codes, rest_of_codes, same_again
 from .labelled_ids import find_columns, find_labelled_ids, whole_code
+from .last_gaps import gaps
 from .lower_case import lower_case_names, lower_case_places
 from .name_evidence import (
     complete_names,
@@ -30,6 +31,8 @@ from .name_evidence import (
 )
 from .names_abroad import find_people_columns, names_abroad
 from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
+from .national_numbers import find_national_numbers
+from .numbers_by_place import numbers_by_place, ordinary_code_here
 from .ordinary_text import (
     QuickContextEnhancer,
     not_a_name,
@@ -38,21 +41,18 @@ from .ordinary_text import (
     respect_capitals,
     without_labels,
 )
-from .numbers_by_place import numbers_by_place, ordinary_code_here
 from .other_scripts import other_scripts
+from .own_words import find_in_own_language, language_of, ordinary_here
 from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
-from .national_numbers import find_national_numbers
-from .own_words import find_in_own_language, language_of, ordinary_here
 from .spoken_values import find_spoken_values
 from .structured import find_structured
+from .tidy_finds import tidy
 from .told_addresses import told_addresses
 from .whole_names import whole_names
-from .last_gaps import gaps
-from .tidy_finds import tidy
 from .word_model import find_unseen, mere_guesses, read
-from .written_facts import written_facts
 from .word_names import find_word_columns, word_names
+from .written_facts import written_facts
 
 # Phone number validation using Google's libphonenumber
 try:

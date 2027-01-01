@@ -13,7 +13,6 @@ from hush_engine.data.names_database import get_names_database
 
 from .addresses import _UP, _everyday
 from .lower_case import _english
-from .own_words import language_of
 from .name_evidence import (
     _AMBIGUOUS,
     _MORE_OFTEN_A_THING,
@@ -24,6 +23,7 @@ from .name_evidence import (
     _words_in_lower_case,
 )
 from .names_addresses import _MONTH, _NOT_NAMES, _ROLES
+from .own_words import language_of
 from .structured import Match
 
 _WORD = rf"[{_UP}][^\W\d_]*(?:['’\-][^\W\d_]+)*"

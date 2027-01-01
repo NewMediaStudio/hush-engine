@@ -7,7 +7,6 @@ All of it is invented here. No text comes from a test set.
 """
 
 import ast
-import random
 import re
 import string
 import sys

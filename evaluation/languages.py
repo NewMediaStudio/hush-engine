@@ -15,9 +15,9 @@ import random
 from collections import Counter, defaultdict
 
 from . import runner
+from .documents import Document
 from .scoring import score_document
 from .study import _span
-from .documents import Document
 
 
 def _run(row):
