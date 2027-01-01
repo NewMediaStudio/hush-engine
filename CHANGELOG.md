@@ -87,6 +87,7 @@ see the README.
 - Labels such as "Account number:" and "-year-old" stay readable beside a hidden value.
 
 ### Fixed
+- Pictures: PNG, JPEG and HEIC only, whatever the file is called, and text under transparent parts is no longer kept in the saved copy
 
 - **Web addresses at the end of a sentence** are hidden. A full stop, a closing bracket or a "/" after the address used to leave all of it readable.
 - **Names inside file names, logins and codes:** a name found once is hidden in "Vossk_1040.pdf", "scan-vossk-2.png" and "LunaraVossk7" too. In pictures, PDFs and
