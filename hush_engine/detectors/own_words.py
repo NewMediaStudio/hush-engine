@@ -55,18 +55,18 @@ _COURT_FILE = re.compile(r"(?<![\w./\-])(?:\d{1,4}[ ][A-Z][A-Za-z]{0,3}[ ]\d{1,6
 
 # --- Addresses --------------------------------------------------------------------------------
 
-_HOUSE = r"(?:n\.?[ºo°][ ]?|n[°º][ ]?|nr\.?[ ]?|núm\.?[ ]?|num\.?[ ]?|número[ ]|No\.?[ ]?|#[ ]?|Lote[ ]|lote[ ]|km\.?[ ]?|KM[ ]?)?(?:\d{1,2}\.\d{3}|\d{1,5})(?!\d)(?:[ ]?[A-Za-z](?![\w]))?(?:[ ]?[\-/–][ ]?\d{1,4}[A-Za-z]?)?(?:[ ](?:bis|ter|sur|norte|este|oeste)\b)?(?![\w%€]|[.,]\d)"
+_HOUSE = r"(?:[nN]\.?[ºo°][ ]?|nr\.?[ ]?|núm\.?[ ]?|num\.?[ ]?|número[ ]|No\.?[ ]?|#[ ]?|Lote[ ]|lote[ ]|km\.?[ ]?|KM[ ]?)?(?:\d{1,2}\.\d{3}|\d{1,5}|[Ss]/[Nn])(?!\d)(?:[ ]?[A-Za-z](?![\w]))?(?:[ ]?[\-/–][ ]?\d{1,4}[A-Za-z]?)?(?:[ ](?:bis|ter|sur|norte|este|oeste)\b)?(?![\w%€]|[.,]\d)"
 _SMALL = r"(?:de|del|da|do|das|dos|di|du|des|della|dei|delle|dell['’]|d['’]|la|las|los|le|les|lo|el|e|y|of|van|von|der|den|dem|het|ter|ten|sur|sous|aux?|à|a|l['’]|san|santa|in|en)"
-_STREET_NAME = rf"(?:(?:\d{{1,2}}|{_SMALL}|{_CAP}\.?|[{_UP}]\.)[ ]?(?:(?<=[ '’])|(?=[,\n]))){{1,7}}"
+_STREET_NAME = rf"(?:(?:\d{{1,3}}[A-Za-z]?(?:[ ]bis)?[ªa]?|{_SMALL}|{_CAP}\.?|[{_UP}]\.)[ ]?(?:(?<=[ '’])|(?=[,\n]))){{1,7}}"
 _TAIL_GAP = re.compile(r"[ ]?[,;][ ]*\n?[ ]*|[ ][\-–—·][ ]|[ ]?\n[ ]*|[ ]\(|[ ]")
-_FLOOR = (r"(?:(?:piso|planta|puerta|pta\.?|escalera|esc\.?|portal|bloque|blq\.?|edificio|edif\.?|departamento|depto\.?|dpto\.?|dto\.?|interior|int\.?|local|nave|of\.?|oficina|torre|casa|manzana|mz\.?|lote|"
+_FLOOR = (r"(?:(?:piso|planta|puerta|pta\.?|escalera|esc\.?|portal|bloque|blq\.?|edificio|edif\.?|departamento|depto\.?|dpto\.?|dto\.?|interior|int\.?|local|nave|of\.?|oficina|torre|casa|manzana|mz\.?|lote|etapa|sector|urb\.?|barrio|mirador|"
           r"apto\.?|apt\.?|apartamento|ap\.?|andar|sala|bloco|bl\.?|cobertura|cob\.?|conjunto|conj\.?|cj\.?|quadra|qd\.?|lt\.?|fração|fracção|loja|cave|r/c|rés-do-chão|"
           r"app\.?|appt\.?|appartement|bureau|étage|bât\.?|bâtiment|porte|suite|résidence|escalier|unité|"
           r"scala|piano|palazzina|appartamento|"
           r"wohnung|whg\.?|stock|og|etage|hinterhaus|vorderhaus|aufgang|bus|huis|verdieping|kamer|hs)(?:[ ]?(?:n\.?[ºo°][ ]?)?(?:\d{1,4}(?:[ºo°ª])?[A-Za-z]?|(?<=[ .])(?-i:[A-Z]{1,2})\b))?|"
           r"\d{1,2}[ ]?[.]?[ ]?(?-i:[ºo°ªa])(?:[ ]?(?:[A-Za-z]\b|izq\w*\.?|dcha\.?|derecha|izquierda|esq\.?|dto\.?|dt\.?|fte\.?|frente|andar|piso|planta))?|\d{1,2}(?:er|e|ème|ère)[ ]étage|\d{1,2}\.?[ ](?:OG|og|Stock|Etage|étage|verdieping|piano))(?!\w)")
-_TAIL_CODE = (r"(?:(?:CEP|C\.?P\.?|cp)[ :]{0,2})?(?:\d{5}-\d{3}|\d{4}-\d{3}|(?:D-|F-|I-|E-|CH-|A-|B-|L-|NL-)?\d{4,5}|\d{4}[ ]?[A-Z]{2}|[A-Z]\d{4}[A-Z]{3}|[A-Z]\d[A-Z][ ]?\d[A-Z]\d)(?![\w]|[.,]\d)")
-_TAIL_NAME = rf"(?:{_CAP}\.?|[A-Z]\.)(?:[ \-](?:{_SMALL}[ ]){{0,2}}{_CAP}){{0,4}}(?:[ ]\((?:{_CAP}|[A-Z]{{2}})\))?(?:/[A-Z]{{2}}\b)?(?![\w])"
+_TAIL_CODE = (r"(?:(?:CEP|C\.?P\.?|cp)[ :]{0,2})?(?:\d{5}-\d{3}|\d{4}-\d{3}|\d{8}(?=[ ][A-Z])|(?:D-|F-|I-|E-|CH-|A-|B-|L-|NL-)?\d{4,5}|\d{6}(?=,)|\d{4}[ ]?[A-Z]{2}|[A-Z]\d{4}[A-Z]{3}|[A-Z]\d[A-Z][ ]?\d[A-Z]\d)(?![\w]|[.,]\d)")
+_TAIL_NAME = rf"(?:{_CAP}\.?|[A-Z]\.)(?:[ \-](?:{_SMALL}[ ]){{0,2}}{_CAP}){{0,4}}(?:[ ]\((?:{_CAP}|[A-Z]{{2}})\))?(?:[ ]?/[ ]?[A-Z]{{2}}\b|,[ ][A-Z]{{2,4}}(?=[ ,]))?(?![\w])"
 _TAIL = [("floor", re.compile(_FLOOR, re.IGNORECASE)), ("code", re.compile(_TAIL_CODE)), ("name", re.compile(_TAIL_NAME)),
          ("between", re.compile(rf"entre[ ]{_STREET_NAME}", re.IGNORECASE)), ("house", re.compile(r"(?:\d{1,2}\.\d{3}|\d{1,4})[A-Za-z]?(?![\w%€]|[.,]\d)"))]
 
@@ -83,9 +83,11 @@ def _languages() -> Dict[str, Language]:
         particle = d["particles"]
         name = rf"(?:{_INITIALS}[ ]?)?{_CAP}(?:(?:[ ]|(?<=\.))(?:(?:{particle})[ ]|d['’])?(?:{_CAP}|[A-Z]\.(?=[ ]))){{0,5}}"
         streets = []
+        code = r"(?=,[ ]?\n?[ ]?(?:\d{4}-\d{3}|(?:[A-Z]{1,2}-)?\d{4,5})[ ])"  # "avenue Salmon, 52819 Vaux"
         if "street_before" in d:
             kind = _signs(d["street_before"])
             streets += [re.compile(rf"(?<![\w.])(?:{kind})[ ]?(?-i:{_STREET_NAME})(?:[ ]?,)?[ ]?(?-i:{_HOUSE})", re.IGNORECASE),
+                        re.compile(rf"(?<![\w.])(?:{kind})[ ](?-i:{_STREET_NAME}){code}", re.IGNORECASE),
                         re.compile(rf"(?<![\w.,/\-])\d{{1,5}}(?:[ ]?(?:bis|ter|[A-Da-d]\b))?,?[ ](?:{kind})[ ](?-i:{_STREET_NAME})", re.IGNORECASE)]
         if "street_end" in d:
             streets += [re.compile(rf"(?<![\w.])(?-i:{_CAP}\.?[ ]){{0,3}}(?-i:[{_UP}])?[^\W\d_\n]*?(?:[ \-])?(?:{d['street_end']})[ ](?-i:{_HOUSE})", re.IGNORECASE),
@@ -107,6 +109,10 @@ def _languages() -> Dict[str, Language]:
     return out
 
 
+# Small words that English, addresses on the internet or abbreviations have too
+_ALSO_ENGLISH = frozenset("do no com me on as at an in is it or so to he us we of plus son sans sur as door over under met uit van per tot men al se ha si ci mi ne par fait sent mais mit am auf est des les para bis ma sa ai vi lo la le".split())
+
+
 @lru_cache(maxsize=8)
 def language_of(text: str) -> Optional[Language]:
     """The language with the most small words, if there are enough different ones. None for English."""
@@ -115,8 +121,8 @@ def language_of(text: str) -> Optional[Language]:
     words = [w.lower() for w in _TOKEN.findall(text[:20000])]
     best, most = None, 0
     for language in _languages().values():
-        hits = [w for w in words if w in language.small or (len(w) > 3 and w in language.ordinary and w not in english)]
-        if len(hits) > most and len(set(hits)) >= 4 and len(hits) >= max(5, len(words) * 0.02):
+        hits = [w for w in words if (w in language.small and w not in _ALSO_ENGLISH) or (len(w) > 3 and w in language.ordinary and w not in english)]
+        if len(hits) > most and len(set(hits)) >= 3 and len(hits) >= max(3, len(words) * (0.012 if len(set(hits)) >= 7 else 0.03)):
             best, most = language, len(hits)
     return best
 
@@ -133,25 +139,32 @@ def _plain_word(language: Language, word: str) -> bool:
     return len(low) > 5 and bool(language.endings.fullmatch(low)) and not _names_database().is_first_name(word.capitalize())
 
 
+_ARTICLES = {"es": ("El", "La", "Los", "Las", "Un", "Una"), "pt": ("O", "A", "Os", "As", "Um", "Uma"), "fr": ("Le", "La", "Les", "Un", "Une"), "it": ("Il", "Lo", "La", "I", "Gli", "Le", "Un", "Una"),
+             "de": ("Der", "Die", "Das", "Den", "Dem", "Ein", "Eine", "Einen", "Im", "Am"), "nl": ("De", "Het", "Een")}
+
+
 def ordinary_here(entity, text: str) -> bool:
     """"Telefone de contato", "Staatsangehörigkeit": words of the document's language taken for a name or place."""
     if entity.entity_type not in ("PERSON", "LOCATION", "COMPANY") or re.search(r"\d", entity.text):
         return False
-    if (entity.pattern_name or "").startswith("own_"):
+    if (entity.pattern_name or "").startswith("own_") and entity.pattern_name != "own_whole_name":
         return False
     language = language_of(text)
     if not language:
         return False
-    words = [w for w in _TOKEN.findall(entity.text) if len(w) > 1]
+    words = [w for w in _TOKEN.findall(entity.text) if len(w) > 1 and not (len(w) < 4 and w.islower())]
     if not words:
         return False
     if all(_plain_word(language, w) for w in words):
+        return True
+    # "Le Conseil", "Das Gemüse", but "Le Pen" and "De Vries" are names
+    names = _names_database()
+    if entity.entity_type == "PERSON" and len(words) > 1 and words[0] in _ARTICLES[language.code] and not any(names.is_name(w) for w in words[1:]):
         return True
     # "Lugar de los hechos", "Centro de custo"
     if entity.entity_type == "LOCATION" and not entity.pattern_name and len(words) > 1:
         return _plain_word(language, words[0]) and all(w.islower() for w in words[1:])
     # Nouns have capitals in German: "Kontoinhaber", "Innere Medizin"
-    names = _names_database()
     return (language.code == "de" and entity.entity_type == "PERSON" and (entity.pattern_name or "") in ("", "speaker", "completed_name", "whole_name")
             and not any(names.is_name(w) for w in words))
 
