@@ -109,6 +109,26 @@ def _passwords(text: str) -> Iterator[Match]:
 _QUOTED_EMAIL = re.compile(r"(?<![\w\"])\"[^\"\s@]{2,64}\"@(?:[\w\-]{1,63}\.){1,4}[A-Za-z]{2,12}(?!\w)")
 
 
+# Addresses with a mistake or a disguise: "a..b@host.org", "a.b@host,org", "a.b[at]host(dot)org", "a.b arroba host punto org"
+_HOST = r"[A-Za-zÀ-ž][\w\-]{1,62}"
+_ODD_EMAILS = [
+    re.compile(rf"(?<![\w@/:.%+\-])(?=[^\s@%]{{0,60}}[A-Za-z])[\w.+\-/]{{2,64}}(?:@{{1,2}}|%40){_HOST}(?:\.{{1,2}}{_HOST}){{0,4}}(?:,(?:com|org|net|de|nl|fr|es|it|pt|br|ca|uk|eu))?(?![\w@/])", re.ASCII),
+    re.compile(rf"(?<![\w@/])[\w.+\-]{{2,64}}[ ]?[\[({{][ ]?(?i:at|arroba|ät|apenstaartje|chiocciola|arobase)[ ]?[\])}}][ ]?{_HOST}(?:[ ]?(?:\.|[\[({{][ ]?(?i:dot|punto|ponto|punt|point|punkt)[ ]?[\])}}])[ ]?{_HOST}){{1,3}}"),
+    re.compile(rf"(?<![\w@/])[\w.+\-]{{2,64}}[ ](?i:arroba|apenstaartje|chiocciola|arobase|klammeraffe)[ ]{_HOST}(?:(?:\.|[ ](?i:dot|punto|ponto|punt|point|punkt)[ ]){_HOST}){{1,3}}"),
+]
+
+
+def _odd_emails(text: str) -> Iterator[Match]:
+    for m in _ODD_EMAILS[0].finditer(text) if "@" in text or "%40" in text else ():
+        name, host = re.split("@+|%40", m.group(), maxsplit=1)
+        # "react@latest" and "root@server" are no addresses, "j.bakker@zorgplein" is
+        if "." in host or "," in host or (re.search(r"[a-z]\.[a-z]", name) and "/" not in name):
+            yield Match(m.start(), m.end(), "EMAIL_ADDRESS", 0.9, "odd_email")
+    for pattern in _ODD_EMAILS[1:]:
+        for m in pattern.finditer(text):
+            yield Match(m.start(), m.end(), "EMAIL_ADDRESS", 0.9, "odd_email")
+
+
 def _quoted_emails(text: str) -> Iterator[Match]:
     for m in _QUOTED_EMAIL.finditer(text):
         yield Match(m.start(), m.end(), "EMAIL_ADDRESS", 0.95, "quoted_email")
@@ -118,4 +138,4 @@ _QUICK = {_birth_dates: re.compile(_BIRTH_WORD, re.IGNORECASE), _passwords: re.c
 
 
 def find_spoken_values(text: str) -> List[Match]:
-    return [m for finder in (_birth_dates, _staff, _networks, _passwords, _quoted_emails) if finder not in _QUICK or _QUICK[finder].search(text) for m in finder(text)]
+    return [m for finder in (_birth_dates, _staff, _networks, _passwords, _quoted_emails, _odd_emails) if finder not in _QUICK or _QUICK[finder].search(text) for m in finder(text)]

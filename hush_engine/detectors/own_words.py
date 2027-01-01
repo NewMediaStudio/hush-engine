@@ -85,7 +85,8 @@ def _languages() -> Dict[str, Language]:
         d = json.loads(path.read_text(encoding="utf-8"))
         months = "|".join(sorted(map(re.escape, d["months"].split()), key=len, reverse=True))
         date = (rf"(?P<value>(?:\d{{1,2}}|1er|1[ºo°])\.?[ ](?:de[ ])?(?:{months})\.?(?:,?[ ](?:de[l]?[ ])?\d{{4}})?|\d{{1,2}}[./\- ]\d{{1,2}}[./\- ](?:\d{{4}}|\d\d)|\d{{4}}-\d\d-\d\d|(?:{months})[ ](?:de[ ])?\d{{4}}|"
-                rf"\d{{1,2}}[\-/](?:{months})[\-/]\d{{2,4}})(?!\w)")
+                rf"\d{{1,2}}[\-/](?:{months})[\-/]\d{{2,4}}|\d{{1,2}}[\-/. ](?:\d{{1,2}}|{months})[\-/. ]['’]\d\d|\d{{1,2}}[ ](?:dias[ ])?(?:de[ ])?(?:{months})[ ]de[l]?[ ](?:\d{{4}}|\d\d)|"
+                rf"[a-zß]{{3,24}}(?:[ ](?:de[ ])?|\.[ ])(?:{months})[ ](?:de[l]?[ ])?\d{{4}}|(?:19[2-9]\d|200\d))(?!\w|[./\-]\d)")
         title = _signs(d["titles"])
         particle = d["particles"]
         name = rf"(?:{_INITIALS}[ ]?)?{_CAP}(?:(?:[ ]|(?<=\.))(?:(?:{particle})[ ]|d['’])?(?:{_CAP}|[A-Z]\.(?=[ ]))){{0,5}}"
