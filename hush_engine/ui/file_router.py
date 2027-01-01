@@ -976,7 +976,6 @@ class FileRouter:
 
         # Detect QR codes
         try:
-            from PIL import Image
             img = open_picture(input_path)
             qr_detections = self.qr_detector.detect_qr_codes(img)
             for qr in qr_detections:
