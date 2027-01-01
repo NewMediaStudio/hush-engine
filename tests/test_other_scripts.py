@@ -108,3 +108,33 @@ def test_digits_of_other_scripts_keep_their_place():
     assert text[slice(*offsets.to_original(a, a + 9))] == "EK7716402"
     a = clean.index("123")
     assert text[slice(*offsets.to_original(a, a + 3))] == "١٢٣"
+
+
+@pytest.mark.parametrize("text, value", [
+    ("电话：+86 21 6001 2233 转 314", "+86 21 6001 2233 转 314"),
+    ("Тел.: 8 (495) 900-11-22, звоните утром", "8 (495) 900-11-22"),
+    ("昵称：海边的风\n年龄：30", "海边的风"),
+    ("地址：杭州市西湖区文二路77号银泰大厦9楼B座", "杭州市西湖区文二路77号银泰大厦9楼B座"),
+    ("주소는 부산광역시 해운대구 해운대로 88, 우동 아파트 302호입니다", "부산광역시 해운대구 해운대로 88, 우동 아파트 302호"),
+    ("密碼: blue77sky!", "blue77sky!"),
+    ("Пароль: sun2031moon", "sun2031moon"),
+    ("家庭住址: Storgata 12, 0184 Oslo", "Storgata 12, 0184 Oslo"),
+    ("Спросите у Кости, когда он вернётся.", "Кости"),
+    ("他1979年3月5日出生于杭州", "1979年3月5日"),
+    ("[10:31] 상담원: 생년월일이 어떻게 되세요?\n[10:32] 고객: 1981년 2월 9일이요", "1981년 2월 9일"),
+])
+def test_parts_that_used_to_stay_visible(detector, text, value):
+    at = text.index(value)
+    assert not any(c.isalnum() for c in hidden(detector, text)[at:at + len(value)])
+
+
+@pytest.mark.parametrize("text", [
+    "会议定于2031年5月4日举行，请提前到场。",
+    "Договор действует до 30 апреля 2031 года.",
+    "회의는 2031년 5월 4일에 열립니다.",
+    "يبدأ الاجتماع في الساعة ١٠:٣٠ صباحا",
+    "[2031-05-04 10:31:07] 系统已经重新启动，请稍候再试。",
+    "고객 번호: 확인 중",
+])
+def test_times_and_dates_that_are_no_birthday_stay(detector, text):
+    assert hidden(detector, text) == text

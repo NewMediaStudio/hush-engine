@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Whole documents in Chinese (simplified and traditional), Japanese, Korean, Russian, Arabic and Hindi: names, home addresses and dates, such as 1971年10月9日, 3 октября 1974 г. and 27 नवंबर 1968. Names are told by what they are made of and where they stand: who speaks in a chat, a form label, a title, the line under a closing formula.
+- Whole documents in Chinese (simplified and traditional), Japanese, Korean, Russian, Arabic and Hindi: names, home and work addresses, dates of birth, chat names, passwords behind a label, and phone numbers with their extension. Names are told by what they are made of and where they stand: who speaks in a chat, a form label, a title, the line under a closing formula.
 - Digits in Arabic, Persian, Hindi and Thai writing count as 0 to 9 for every detector, and a number or email address that touches Chinese, Japanese or Korean letters is found.
 - Names and home addresses in Chinese, Japanese, Korean, Cyrillic, Arabic, Thai, Greek, Hebrew and Hindi writing inside English documents: after a label, beside the same name in Latin letters, in the shape of a name, and at every later mention.
 - **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of
@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Handles:** user names on social networks with or without @, and logins made of a first and a last name.
 - **Passports:** numbers anywhere near a mention of travel papers, and the machine-readable lines. One-time codes, and network addresses with a range, mask or port.
 - `python -m evaluation.study` scores the engine on a file of outside documents and counts the documents that still show each type.
+
+### Changed
+
+- In documents mainly in these scripts, times of day, time stamps and dates written in words or in Arabic or Hindi digits stay readable. Dates in 0-9 digits without a time are hidden as before.
 
 ### Fixed
 
