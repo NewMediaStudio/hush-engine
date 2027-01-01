@@ -31,8 +31,8 @@ _ALSO = ("French Guiana|French Polynesia|French Southern Territories|South Georg
 _NOT_COUNTRIES = {"jordan", "chad", "guinea", "us"}
 
 
-@lru_cache(maxsize=1)
-def _places() -> "re.Pattern":
+@lru_cache(maxsize=2)
+def _places(cities: bool = True) -> "re.Pattern":
     from hush_engine.data.cities_database import ALL_CITIES
     from hush_engine.data.countries_database import COUNTRIES
 
@@ -44,7 +44,8 @@ def _places() -> "re.Pattern":
         return re.sub(r"(?<!^)\b(And|Of|The|De|Del|La|Du)\b", lambda m: m[0].lower(), re.sub(r"(?<![^\W\d_])(?<!['’])[^\W\d_]", lambda m: m[0].upper(), name))
     names = {titled(c) for c in {*COUNTRIES, *_MORE_COUNTRIES} if len(c) > 3 and c not in _NOT_COUNTRIES and "." not in c} | set(_REGIONS.split("|")) | {"USA", "UAE"} | set(_ALSO.split("|"))
     # "Reading", "Mobile", "Nice"
-    names |= {titled(c) for c in ALL_CITIES if len(c) > 3 and not all(w in ordinary for w in c.lower().split())}
+    if cities:
+        names |= {titled(c) for c in ALL_CITIES if len(c) > 3 and not all(w in ordinary for w in c.lower().split())}
     names |= {n.upper() for n in names}
     return re.compile(r"(?<![\w@.\-/#=&])(?:" + "|".join(sorted(map(re.escape, names), key=len, reverse=True)) + r")(?![\w@=]|[./]\w|-(?!based\b)\w)")
 
@@ -124,12 +125,12 @@ _VALUES = [(re.compile(p, f), t, n) for p, f, t, n in (
 )]
 
 
-def known(text: str, seen: List[Tuple[int, int, str]]) -> List[Match]:
-    """Matches for letters that no find in `seen` (start, end, type) covers."""
+def known(text: str, seen: List[Tuple[int, int, str]], english: bool = True) -> List[Match]:
+    """Matches for letters that no find in `seen` (start, end, type) covers. "Plano" is a town in English and a plan in Portuguese."""
     hidden = bytearray(len(text))
     for a, b, _ in seen:
         hidden[a:b] = b"\1" * (b - a)
-    found = [Match(*m.span(), "LOCATION", 0.8, "known_place") for m in _places().finditer(text)]
+    found = [Match(*m.span(), "LOCATION", 0.8, "known_place") for m in _places(english).finditer(text)]
     from .name_evidence import _ordinary_words, work_words
     ordinary = _ordinary_words() | work_words() | {"passport"}
     found += [Match(*(m.span("v") if "v" in p.groupindex else m.span()), t, 0.8, n) for p, t, n in _VALUES for m in p.finditer(text)

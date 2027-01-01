@@ -9362,7 +9362,7 @@ class PIIDetector:
         seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
         entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
                                   recognition_metadata={"recognizer_name": "LastGaps"})
-                        for m in (*gaps(text, seen), *known(text, seen)) if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
+                        for m in (*gaps(text, seen), *known(text, seen, english)) if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
                         and not any(x < m.end and m.start < y for x, y in left_alone))
 
         # Detection ran on normalized text. Report positions in the caller's text,

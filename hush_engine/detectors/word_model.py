@@ -160,6 +160,8 @@ SCORE = 0.85
 SURE = dict.fromkeys(("PERSON", "STREET", "PLACE", "NUMBER", "USERNAME", "SECRET", "WHEN"), -2.0)
 # The rest of a name that is hidden in part, and a value that is sure elsewhere in the text, need less
 LEAN = 2.5
+# In a cell, a line from a picture or a note there is too little to go by, so it has to be surer
+SURE_IN_SHORT, LEAN_IN_SHORT = {"PERSON": 1.0, "STREET": 1.0, "PLACE": 3.0, "NUMBER": 2.0, "USERNAME": 2.0, "SECRET": 2.0, "WHEN": 3.0}, 1.5
 
 
 class WordModel:
@@ -262,6 +264,7 @@ def _trimmed(text: str, a: int, b: int) -> Tuple[int, int]:
 _CLOCK = re.compile(rf"{_HOUR}(?:\s*(?:to|until|and|[-–—])\s*{_HOUR})?|[\d.]+\s*(?:hours?|hrs?|minutes?|mins?|seconds?|days?|weeks?|months?|years?)", re.IGNORECASE)
 
 
+_DAY = re.compile(r"\b(?:jan|feb|mar(?:ch)?\b|apr|may\b|june?\b|july?\b|aug|sep|oct|nov|dec|mon(?:day)?\b|tues?|wed|thurs?|fri(?:day)?\b|sat(?:urday)?\b|sun(?:day)?\b)", re.IGNORECASE)
 _OTHER_LETTERS = re.compile(r"[\u0370-\u1DFF\u1F00-\u1FFF\u2C00-\uA71F\uA800-\uFAFF\uFB1D-\uFEFC\U00020000-\U0003FFFF]")
 
 
@@ -270,11 +273,11 @@ def _possible(value: str, kind: str) -> bool:
         return False
     digits = sum(c.isdigit() for c in value)
     if kind == "NUMBER":            # "29%", "10-K"
-        return digits > 2 and not value.endswith("%")
+        return digits > (3 if value.strip().isdigit() else 2) and not value.endswith("%")
     if kind in ("STREET", "PLACE"):     # "2014"
         return digits > 4 or any(c.isalpha() for c in value)
     if kind == "WHEN":              # opening hours and "20 minutes" are for the rules to judge
-        return not _CLOCK.fullmatch(value)
+        return not _CLOCK.fullmatch(value) and (digits > 0 or bool(_DAY.search(value)))
     return kind != "PERSON" or sum(c.isalpha() for c in value) > 1
 
 
@@ -288,6 +291,7 @@ def read(text: str):
 
 
 CERTAIN = 8.0       # so much has "nothing" to win by, in every word of a guess
+A_LINE = 30
 ENOUGH = 40         # words. A cell, a line from a picture or a note gives too little to go by
 _ENGLISH = frozenset("the a an and or of to in on for with by from at is are was be this that as it we you your our please not all any will has have".split())
 
@@ -329,18 +333,22 @@ def mere_guesses(text: str, guesses: Sequence[Tuple[int, int]], reading) -> List
     return out
 
 
-def find_unseen(text: str, covered: Sequence[Tuple], sure=SURE, reading=None) -> List[Match]:
+def find_unseen(text: str, covered: Sequence[Tuple], sure=None, reading=None) -> List[Match]:
     """What the model finds that `covered`, the (start, end, type) of everything found so far, leaves readable."""
     model = _model()
     # A number in a cell of its own could be anything
     if model is None or not any(c.isalpha() for c in text):
         return []
+    reading = reading or read(text)
+    short = len(reading[0]) < A_LINE
+    lean = LEAN_IN_SHORT if short else LEAN
+    sure = sure or (SURE_IN_SHORT if short else SURE)
     hidden, out = bytearray(len(text)), []
     names = [(a, b) for a, b, kind in covered if kind == "PERSON"]
     for a, b, _ in covered:
         hidden[a:b] = b"\1" * (b - a)
     guesses = []
-    for a, b, kind, score in model.find(text, dict.fromkeys(sure, -LEAN), LEAN, reading):
+    for a, b, kind, score in model.find(text, dict.fromkeys(sure, -lean), lean, reading):
         if kind in ("NUMBER", "USERNAME", "SECRET"):
             a, b = _whole(text, a, b)
         if kind not in ("USERNAME", "SECRET"):
