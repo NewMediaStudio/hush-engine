@@ -11,7 +11,15 @@ from typing import Iterable, Iterator, List, Set, Tuple
 from hush_engine.data.names_database import get_names_database
 
 from .addresses import _UP, _everyday
-from .name_evidence import _AMBIGUOUS, _MORE_OFTEN_A_THING, _NEVER, _is_country, _name_words, _unusual, _words_in_lower_case
+from .name_evidence import (
+    _AMBIGUOUS,
+    _MORE_OFTEN_A_THING,
+    _NEVER,
+    _is_country,
+    _name_words,
+    _unusual,
+    _words_in_lower_case,
+)
 from .names_addresses import _MONTH, _NOT_NAMES, _ROLES
 from .structured import Match
 
@@ -29,6 +37,19 @@ _TITLED = re.compile(r"\b(?i:mr|mrs|ms|miss|mx|dr|prof|herr|frau|señora?|mme|si
 _WITH_PARTICLE = re.compile(rf"(?<![\w@./\-])(?P<first>{_WORD})[ ](?P<particle>{_SURE})[ ](?P<last>{_WORD}(?:[ ]{_WORD})?)(?![\w@]|[-.]\w)")
 _LAST_BEFORE = re.compile(rf"(?:^|(?<=[\n\t|;\"]))[ ]*(?P<last>(?:{_PARTICLES}[ ])?{_WORD}(?:[ ]{_WORD})?), ?$")
 _ENDS = re.compile(r"(?:[ ][A-Z]\.?)?[ ]*(?:$|[\n\t|;\"<(])")
+
+# "Rosalind Ibarra-Cole": a listed first name, and a last name of which one half is listed
+_DOUBLE = re.compile(rf"(?<![\w@./\-])(?P<first>{_WORD})(?:[ ](?:{_WORD}|[A-Z]\.))?[ ](?P<one>[{_UP}][^\W\d_]+)-(?P<two>[{_UP}][^\W\d_]+)(?![\w@]|[-.]\w)")
+# "Principal: Tilling, Maude" in a field of its own
+_TURNED = re.compile(rf"(?:^|[:|;\t]\**)[ \t]*(?P<name>(?P<last>(?:{_PARTICLES}[ ])?{_WORD}(?:[ ]{_WORD})?),[ ](?P<first>{_WORD})(?:[ ](?:{_WORD}|[A-Z]\.?))?)[ \t*]*(?=$|[\n|;\t])", re.MULTILINE)
+# {"displayName": "Rosalind Fay Pemberwick"}, not {"fileName": ...}
+_NAME_FIELD = re.compile(rf"(?i:display|full|legal|customer|client|patient|contact|person|owner|holder|employee|member|guest|tenant|author|recipient|sender|applicant|student)[ _\-]?(?i:name)[\"']?[ ]?[:=>][ ]?[\"']?"
+                         rf"(?P<name>{_WORD}(?:[ ](?:{_PARTICLES}[ ])?(?:{_WORD}|[A-Z]\.)){{1,4}})(?=[ ]*(?:$|[\"'\n<|;,]))")
+# "hi its maude tilling here": one listed first name, and a word nobody uses otherwise
+_SMALL_LETTERS = re.compile(r"\b(?i:it['’]?s|i['’]?m|i am|this is|name['’]?s|name is|regards,?|thanks,?|cheers,?)\s+(?P<name>(?P<first>[^\W\d_]{3,})[ ](?P<last>[^\W\d_]{4,}))(?![\w@])")
+# "Dear Ann Lee & Mallory Ibarra-Banks"
+_SECOND = re.compile(rf"[ ](?:&|and)[ ](?P<name>{_WORD}(?:[ ](?:{_PARTICLES}[ ])?{_WORD}){{1,3}})(?![\w@])")
+_TITLE_BEFORE = re.compile(r"(?<!\w)(?:Mx|Mr|Mrs|Ms|Miss|Dr|Prof)\.?[ ]$")
 
 _IN_QUOTES = re.compile(rf"(?<![\w@./\-])(?P<first>{_WORD})[ ](?:\"|“|‘|'|\()(?P<nick>{_WORD})(?:\"|”|’|'|\))(?P<last>[ ](?:{_PARTICLES}[ ])?{_WORD})?(?![\w@])")
 _CALLED = re.compile(rf"\b(?i:goes by(?: the name)?|(?:just |please )?call me|(?:calls?|called) (?:him|her|them|me)|nicknamed|nickname(?: is|:)?|preferred name(?: is|:)?|prefers(?: to be called| to go by)?|"
@@ -70,6 +91,9 @@ def _whole(text: str, a: int, b: int, lower: Set[str]) -> Tuple[int, int]:
     if not words or len(words) > 5:
         return a, b
     person = _first(words[0]) or len(words) > 1 and (any(_last(w) for w in words[1:]) or all(_unusual(w, lower) for w in words))
+    if half := re.compile(rf"(?:-[{_UP}][^\W\d_]+){{1,2}}(?![\w@])").match(text, b):       # "Ibarra" of "Ibarra-Banks"
+        if len(words) > 1 or _last(words[0]):
+            b = half.end()
     for _ in range(3):
         if re.match(r"['’][sS]\b", text[b:b + 2]) or not (m := _AFTER.match(text, b)):
             break
@@ -97,6 +121,8 @@ def _whole(text: str, a: int, b: int, lower: Set[str]) -> Tuple[int, int]:
         parts = [w for w in re.findall(_WORD, m["last"]) if not re.fullmatch(_CAPITAL, w)]
         if parts and all(_unusual(w, lower) or _last(w) and not _a_word(w) for w in parts):
             a = m.start("last")
+    if title := _TITLE_BEFORE.search(text, max(0, a - 6), a):
+        a = title.start()
     return a, b
 
 
@@ -130,10 +156,29 @@ def whole_names(text: str, people: Iterable[Tuple[int, int]]) -> Iterator[Match]
         words = re.findall(_WORD, m["last"])
         if (_first(m["first"]) or _unusual(m["first"], lower) and _unusual(words[0], lower)) and not _a_word(words[0]) and not _a_word(m["first"]):
             found.add(_whole(text, m.start(), m.start("last") + len(words[0]), lower))
+    for m in _NAME_FIELD.finditer(text):
+        if not any(_everyday(w) or _NOT_NAMES.fullmatch(w.lower()) for w in re.findall(_WORD, m["name"])):
+            found.add(m.span("name"))
+    for m in _SMALL_LETTERS.finditer(text):
+        last = m["last"]
+        if m["name"].islower() and _first(m["first"].title()) and not _a_word(m["first"]) and not _a_word(last) and _unusual(last.title(), set()) and not re.search(r"(?:ing|ed|ly)$", last[-3:]) or (
+                m["name"].islower() and _first(m["first"].title()) and not _a_word(m["first"]) and _last(last.title()) and not _a_word(last)):
+            found.add(m.span("name"))
+    for m in _DOUBLE.finditer(text):
+        if _first(m["first"]) and (_last(m["one"]) or _last(m["two"])):
+            found.add(m.span())
+    for m in _TURNED.finditer(text):
+        words = re.findall(_WORD, m["last"])
+        if _first(m["first"]) and all((_last(w) or _unusual(w, lower)) and not _a_word(w) for w in words if not re.fullmatch(_CAPITAL, w)):
+            found.add(m.span("name"))
     for a, b, word in _nicknames(text, spans, lower):
         found.add((a, b))
         again.add(word)
     for a, b in spans:
+        if " " in text[a:b] and (m := _SECOND.match(text, b)):
+            words = re.findall(_WORD, re.sub(r"['’][sS]$", "", m["name"]))
+            if all(_unusual(w, lower) or (_first(w) or _last(w)) and not _a_word(w) for w in words if not re.fullmatch(_CAPITAL, w)):
+                found.add((m.start("name"), m.end("name")))
         whole = _whole(text, a, b, lower)
         if whole[0] < a or whole[1] > b:
             found.add(whole)

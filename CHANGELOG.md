@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of
+  all Latin alphabets, nicknames ("goes by", "call me", in quotes or brackets), and later mentions in small letters or capitals.
+- **Addresses after words that announce them** ("resides at", "Address:", "delivered to") in any country's order, without a known street word or postcode. Indian
+  addresses, and street words in small letters ("5 Harrow viaduct").
+- `evaluation/study.py` counts the documents that still show a value. `evaluation/names_in_layouts.py` tests invented names in 54 layouts.
+
 ### Fixed
 
 - **Names inside file names, logins and codes:** a name found once is hidden in "Vossk_1040.pdf", "scan-vossk-2.png" and "LunaraVossk7" too. In pictures, PDFs and
