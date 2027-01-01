@@ -15,8 +15,6 @@ from hush_engine.detectors.last_gaps import gaps
     ("The lease is governed by the laws of Karnataka.", "Karnataka"),
     ("By order of the State of Oregon.", "Oregon"),
     ("Phase 1: 01/2031 to spring", "01/2031"),
-    ("Open from 9:17 AM on weekdays.", "9:17 AM"),
-    ("Session 10:05 - 11:35 in room two", "11:35"),
     ("The swift bic, QWERTUS34BLA, was used.", "QWERTUS34BLA"),
     ("Paid with the card ending in 4410.", "4410"),
     ("My password is horsebattery", "horsebattery"),
@@ -32,7 +30,7 @@ def test_found(text, value):
 @pytest.mark.parametrize("text", [
     "The password policy is strict. A password manager helps.", "Your password is required. The password is expired.", "Prepared by the finance department for everyone.",
     "It grows in the northern region and under the laws of nature.", "The decoders, including encoders, are written by hand.", "Call 3 people and order 200 chairs.",
-    "See chapter 10.4 and version 1.12.3.", "Users, including members, should contact support.", "He is just Right.\nRatio 16:9 in HD",
+    "The shop is open from 9:20 AM to 5:40 PM, Sundays 10:05 - 11:35.", "See chapter 10.4 and version 1.12.3.", "Users, including members, should contact support.", "He is just Right.\nRatio 16:9 in HD",
 ])
 def test_ordinary_text_stays(text):
     assert [text[m.start:m.end] for m in gaps(text, [])] == []
