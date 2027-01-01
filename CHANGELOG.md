@@ -101,7 +101,7 @@ see the README.
 - **Letopis (optional):** it works with tokenizers 1.0, released on 15 December 2026, which new installs on Python 3.11 and later get. Before, the model did not load and scans ran without it. Version 1.0 no longer says where in the text a token is, so the engine works that out itself, with the same results as before.
 
 ### Removed
-- The tests, tools and results that used student essays from a Kaggle competition. Its rules allow no commercial use
+- The tests, tools and results that used student essays from a Kaggle competition. Its rules allow no commercial use. The word and name lists that were counted from them stay
 - The five small LightGBM models from February 2026 (names, places, firms, addresses, dates) and the tools that trained them. The address and company checks keep their written rules, and the engine's own word model does the rest.
   The setting `lgbm_ner` no longer does anything, and the `lightgbm` package is not needed for the tests or to work on the engine
 - `hush_engine.calibration`, which nothing started

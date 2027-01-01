@@ -20,7 +20,7 @@ These documents are used now. The next version needs new ones for its last test.
 Weakest: Arabic, Brazilian Portuguese and simplified Chinese. The word model reads only English so far.
 
 What follows is the record of earlier rounds, oldest first. Numbers there belong to the version they name.
-Until 1 January 2027 these rounds were also measured on student essays from a Kaggle competition. Its rules allow no commercial use, so the essays and their results are gone from here.
+Until 1 January 2027 these rounds were also measured on student essays from a Kaggle competition. Its rules allow no commercial use, so the essays and their results are gone from here. What was counted from them stays: `common_words.txt`, `name_words.txt` and a block of names in `curated_names.py`.
 
 # 1.13.0
 
