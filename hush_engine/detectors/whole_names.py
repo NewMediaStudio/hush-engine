@@ -96,12 +96,13 @@ def _last(word: str) -> bool:
 
 # Words of forms and contracts that the list of everyday words leaves out
 _PAPER_WORDS = {"consignor", "consignee", "identifier", "identifiers", "biometric", "petition", "bankruptcy", "allowance", "mileage", "cancellation", "cancellations", "beneficiary", "signatory", "addendum", "annex",
-                "invoice", "remittance", "waiver", "disclosure", "reimbursement", "deductible", "premiums", "diagnostics", "prescription", "logistics", "compliance", "confidentiality"}
+                "invoice", "remittance", "waiver", "disclosure", "reimbursement", "deductible", "premiums", "diagnostics", "prescription", "logistics", "compliance", "confidentiality",
+                "lycée", "valley", "africa", "asia", "europe", "america", "oceania", "antarctica"}
 
 
 def _a_word(word: str) -> bool:
     low = word.lower()
-    return low in _PAPER_WORDS or bool(re.search(r"^i['’]|['’](?:re|ll|ve|t)$", low)) or _everyday(word) or low in _name_words() or low in _NEVER or low in _ROLES or bool(_MONTH.match(low) or _NOT_NAMES.fullmatch(low)) or _is_country(word)
+    return low in _PAPER_WORDS or bool(re.search(r"^i['’]|['’](?:re|ll|ve|t)$", low)) or _everyday(word) or low in _name_words() or low in _NEVER or low in _ROLES or bool(_MONTH.match(low) or _NOT_NAMES.fullmatch(low)) or _is_country(word) or _is_country(_fold(word))
 
 
 def _accented(word: str) -> bool:

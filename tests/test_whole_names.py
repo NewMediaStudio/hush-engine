@@ -50,3 +50,8 @@ def test_ordinary_text_stays(visible, text):
     words = [w for w in text.replace("(", "").replace(")", "").split() if w not in ("Monday", "nine.")]
     left = visible(text)
     assert all(w in left.replace("(", "").replace(")", "") for w in words), left
+
+
+def test_countries_and_continents_are_no_people(visible):
+    left = visible("She studied at a Lycée in México, and later she taught 30 students in Africa.")
+    assert all(word in left for word in ("Lycée", "México", "Africa"))
