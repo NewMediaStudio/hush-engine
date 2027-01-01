@@ -140,6 +140,9 @@ def _numbers(text: str) -> Iterator[Match]:
 
 _TRAVEL = re.compile(r"passport|passeport|reisepass|pasaporte|passaporto|travel document|\bvisa (?:application|number|holder|stamp|interview)|immigration|border (?:control|guard|officer|police)|boarding pass|"
                      r"residence permit|consulate|embassy|customs (?:officer|declaration)", re.IGNORECASE)
+# Weaker signs: only for numbers with letters, and only near them
+_NEAR_TRAVEL = re.compile(r"travel(?:l?er|l?ers)?\b|\bborder\b|\bvisas?\b|nationality|citizenship|customs|identity (?:document|check|papers)|\bID check|check-in|entry stamp|\bembass|\bconsul", re.IGNORECASE)
+_PASSPORT_LETTERS = re.compile(r"(?<![\w\-./+#$€£])(?:[A-Z]{1,2}\d{6,8}[A-Z]?|[A-Z]\d{2}[A-Z]\d{2}[A-Z]\d{2}|\d{2}[A-Z]{2}\d{5}|[A-Z]{2}[ ]\d{6,7})(?![\w\-]|[.,]\d)")
 _PASSPORT = re.compile(r"(?<![\w\-./+#$€£])(?:[A-Z]{1,2}\d{6,8}|\d{2}[A-Z]{2}\d{5}|[CFGHJKLMNPRTVWXYZ](?=[A-Z]*\d)[CFGHJKLMNPRTVWXYZ0-9]{8}|[1-9]\d{8}|[A-Z]{1,2}[ ]\d{3}[ ]?\d{3,4}|\d{3}[ ]\d{3}[ ]\d{3})(?![\w\-]|[.,]\d|[ ](?:people|visitors|passengers|euros?|dollars))")
 
 
@@ -150,6 +153,9 @@ def _passports(text: str) -> Iterator[Match]:
     """In a document about travel papers, a number with the shape of a passport number is one."""
     for m in _MACHINE_LINE.finditer(text):
         yield Match(m.start(), m.end(), "PASSPORT", 0.95, "machine_readable_line")
+    for m in _PASSPORT_LETTERS.finditer(text):
+        if _NEAR_TRAVEL.search(text, max(0, m.start() - 150), m.end() + 100) or _TRAVEL.search(text, max(0, m.start() - 300), m.end() + 300):
+            yield Match(m.start(), m.end(), "PASSPORT", 0.85, "passport_shape")
     about = [m.start() for m in _TRAVEL.finditer(text)][:200]
     if not about:
         return
