@@ -46,6 +46,7 @@ from .spoken_values import find_spoken_values
 from .structured import find_structured
 from .told_addresses import told_addresses
 from .whole_names import whole_names
+from .last_gaps import gaps
 from .tidy_finds import tidy
 from .word_model import find_unseen, mere_guesses, read
 from .written_facts import written_facts
@@ -9347,6 +9348,12 @@ class PIIDetector:
             entities.extend(e for e in tidy(text, more, self._is_ours) if settings.is_enabled(e.entity_type) and e.confidence >= (settings.user_threshold(e.entity_type) or 0)
                             and not any(a < e.end and e.start < b for a, b in left_alone)
                             and not implausible(e, text, lower) and not only_ordinary_words(e, text) and not not_a_name(e, text))
+
+        seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
+        entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
+                                  recognition_metadata={"recognizer_name": "LastGaps"})
+                        for m in gaps(text, seen) if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
+                        and not any(x < m.end and m.start < y for x, y in left_alone))
 
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width
