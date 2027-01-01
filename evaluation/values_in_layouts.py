@@ -53,6 +53,41 @@ The Old Rectory, Church End, Little Marlow, Bucks
 Jl. Melati No. 48, RT 04/RW 07, Kebayoran Baru, Jakarta Selatan 12160, Indonesia
 482/7 Soi Sukhumvit 48, Khlong Toei, Bangkok 10110, Thailand""".split("\n")
 
+# Street words in small letters, invented towns, Indian house numbers, military post
+PLAIN = """Studio 3 Holt mews, West Ann
+48/12, Quarry Nagar, Bokaro
+07 Marsh ford, Lake Annmouth
+H.No. 482, Tallow Zila, Brackpur 482177
+482 Kestrel Brook Apt. 177
+Flat 48p Ann camp, Holtmouth, ZE4 8QT
+0 Saltmere plaza
+482, Lamp Marg
+USS Holt, FPO AE 48217
+Kestrelborough, MA 48217
+PSC 4821, Box 177, APO AP 48217
+48 Otter Fields Suite 482, North Ivy, TX 48217, Andorra
+Marsh stravenue, Oakfurt
+482 Lantern club, East Oak, Zambia
+82, Otter Chowk, Brackpur, Mizoram
+48 Lamp Islands, Port Ivy, New Hampshire
+Flat 82, Juniper landing, South Kestrelstad
+4821 Ivy Manors, Saint Helena
+H.No. 04 Kettle Ganj, Oakganj-482177
+482 Birch overpass
+Flat No. 48 Otter Path, Lampur 482177, Tripura
+9 Heron Square, Lake Ivyton, GU 04821, Cook Islands
+Studio 48, Tuba prairie, Ottermouth, E4 8QT
+482 Tuba Key, Juniperberg
+Flat 05 Ivy trail, New Lamp
+48217 Otter Trace Suite 048, Kettlechester, Palau
+82/482 Marsh Road, Ottergarh
+Unit 4821 Box 0482, DPO AA 48217
+482 Ann Unions, Tubaside, Wyoming 48217
+Otterhaven, Timor-Leste""".split("\n")
+IN_RECORDS = ["Shipper: {}, Phone: 555-0148", "residing at {}, born on 1984-05-06.", "Incident at {} on 2024-05-06 was closed.", "| 2024-05-06 | {} | -48.00 |", "Consignee: {}/Items: 2", "Customer 48217, {}, Visa 4821",
+              "Order ORD-48217 is on its way to {}.", "Inspection of the site {} (passed)", "Anna Holt, {}, +1 482 555 0148", "Permit for {} granted to the owner.", "[\"{}\", \"none\"]", "**Location:** {}\n**Time:** 14:30",
+              "Driver: Holt; Pickup: {}; Weight: 48 kg", "Emergency contact: Anna, {}. Blood type O", "The fire at {} spread fast.", "<address>{}</address>"]
+
 IN_TEXT = ["Please send the papers to {} before Friday.", "She has lived at {} since 2019.", "Address: {}", "He works at {} and takes the bus.",
            "| Anna | {} | active |", "Kind regards,\nAnna Holt\n{}\n", "The parcel for {} was returned.", "Our office moved from {} last spring.",
            "{\"name\": \"A. Holt\", \"address\": \"{}\"}", "Deliver to: {}\nCarrier: road", "We met outside {}, where the meeting took place.", "- {}\n- to be confirmed",
@@ -62,6 +97,7 @@ ON_LINES = ["Ship to:\n{}", "Anna Holt\n{}", "{}\n\nDear Anna,", "From:\n{}\nDat
 KINDS = {
     "address": (ADDRESSES, IN_TEXT),
     "address on lines": ([a.replace(", ", "\n") for a in ADDRESSES], ON_LINES),
+    "plain address": (PLAIN, IN_RECORDS),
     "passport": ("482193377|X4821933|C4821933K|PA4821933|L8982190C3|C01X21T93|48AB21933|XK482193|A48219337|EK4821933|G48219337|Z4821933|YA4821933|48 2193377|N4821933|AB 482193|P482193A|E48219337|FH482193|K4821933E".split("|"),
                  ["The traveller showed {} at the border.", "Visa application: holder {}, single entry.", "At immigration she handed over her document, {}, and waited.", "Document no. {} expires in May; the consulate will renew it.",
                   "Travel papers: {}", "Embassy notes: lost document {} reported by the holder.", "Check-in: Holt/Anna, nationality British, {}, seat 14A", "The officer at passport control wrote down {}.",

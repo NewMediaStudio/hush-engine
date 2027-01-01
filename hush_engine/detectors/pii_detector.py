@@ -14,6 +14,7 @@ from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
+from .address_runs import address_runs
 from .addresses import whole_addresses
 from .context_evidence import find_by_context, places_again, rest_of_addresses
 from .free_codes import find_free_codes, rest_of_codes, same_again
@@ -9319,6 +9320,7 @@ class PIIDetector:
         exact += told_addresses(text)
         exact += rest_of_addresses(text, exact)
         exact += places_again(text, exact)
+        exact += address_runs(text, [*entities, *exact])
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
         known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])
