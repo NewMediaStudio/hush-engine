@@ -18,6 +18,7 @@ from .address_runs import address_runs
 from .addresses import whole_addresses
 from .context_evidence import find_by_context, places_again, rest_of_addresses
 from .free_codes import find_free_codes, rest_of_codes, same_again
+from .known_words import known
 from .labelled_ids import find_columns, find_labelled_ids, whole_code
 from .last_gaps import gaps
 from .lower_case import lower_case_names, lower_case_places
@@ -9361,7 +9362,7 @@ class PIIDetector:
         seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
         entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
                                   recognition_metadata={"recognizer_name": "LastGaps"})
-                        for m in gaps(text, seen) if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
+                        for m in (*gaps(text, seen), *known(text, seen)) if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
                         and not any(x < m.end and m.start < y for x, y in left_alone))
 
         # Detection ran on normalized text. Report positions in the caller's text,
