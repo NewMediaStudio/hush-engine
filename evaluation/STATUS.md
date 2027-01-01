@@ -255,8 +255,8 @@ Merged with the third round on IDs and secrets and the second on false alarms. T
 
 ## Names and addresses, the rare misses (31 December 2026, unreleased)
 One readable value spoils a document, so this round counts documents, with all optional models off. On half of an outside set whose misses were not read, documents that
-still show a name or address went from 13.9% to 5.7% (half that was read: 13.5% to 2.5%), with no more false alarms.
+still show a name or address went from 13.9% to 5.4% (half that was read: 13.5% to 2.1%), with about 2% more false alarms.
 - New: `detectors/whole_names.py` (all parts of a name, nicknames, later mentions), `detectors/told_addresses.py` (addresses after words that announce one), and
   `NamesOfADocument` in `same_person.py` (a name in file names and codes, across blocks, pages and columns).
-- Invented names from 20 groups of languages in 54 layouts: part of a name still shows in 9.5% of cases, from 28%.
-- Still open: two unlisted names together in a sentence ("Fiorenza Colantuoni paid"), unlisted names in small letters, a lone unlisted first name, lone towns after "in".
+- Invented names from 20 groups of languages in 54 layouts: part of a name still shows in 7.1% of cases, from 28%. Composed and decomposed accents give the same result.
+- Still open: two unlisted names without accents at the start of a sentence ("Fiorenza Colantuoni paid"), unlisted names in small letters, a lone unlisted first name, lone towns after "in".
