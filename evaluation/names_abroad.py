@@ -111,8 +111,8 @@ NOBODY_LAST = {
 }
 NOBODY_LAST["br"] = NOBODY_LAST["pt"]
 
-# Written after the rules were finished, and only ever counted: no rule was made from what is missed here
-UNSEEN = {
+# Counted once before the last changes to the rules
+THIRD = {
     "zh": "我妹妹和{N.1}订婚了。;{N.1}丢了一把雨伞，被{N.2}捡到。;昨天体检时，护士给{N.1}量了血压。;{N.1}的论文得了满分。;合唱团由{N.1}指挥。;听说{N.1}搬家了。;保单受益人为{N.1}。;{N.1}欠{N.2}五千块。;主席宣布{N.1}当选。;寻人：{N.1}，走失时穿蓝色外套。;{N.1}拍的照片真好看！;下一位，{N.1}。;汇款已转到{N.1}账户。;明年{N.1}就退休了。",
     "ja": "妹が{N.1}と婚約しました。;{N.1}が傘をなくし、{N.2}が拾った。;看護師が{N.1}の血圧を測った。;合唱団の指揮は{N.1}です。;{L.1}が引っ越したそうだ。;保険金受取人は{N.1}とする。;{L.1}は{L.2}に五万円を借りている。;議長は{N.1}の当選を告げた。;次の方、{L.1}さん、どうぞ。;{F.1}が撮った写真はきれいだ。;来年、{L.1}も定年です。;迷子のお知らせ：{F.1}ちゃん、五歳。;振込先は{N.1}名義の口座です。",
     "ru": "Моя сестра обручилась с {N5.1}.;{N.1} потеряла зонт, а {N.2} его нашла.;Медсестра измерила {N3.1} давление.;Хором дирижирует {N.1}.;Говорят, {L.1} переезжает.;Выгодоприобретатель по полису: {N.1}.;{L.1} должен {L3.2} пять тысяч.;Председатель объявил, что избран {N.1}.;Следующий, {L.1}!;Фотографии {F2.1} всем понравились.;В следующем году {F.1} выходит на пенсию.;Пропал человек: {N.1}, был в синей куртке.;Перевод ушёл на счёт {N2.1}.;Кто видел {F2.1}?",
@@ -120,8 +120,8 @@ UNSEEN = {
     "pt": "A minha irmã ficou noiva de {N.1}.;{N.1} perdeu o guarda-chuva e {N.2} encontrou-o.;A enfermeira mediu a tensão a {G.1}.;O coro é dirigido por {N.1}.;Dizem que {L.1} vai mudar de casa.;Beneficiário da apólice: {G.1}.;{F.1} deve cinco mil euros a {F.2}.;O presidente anunciou a eleição de {G.1}.;A seguir, {N.1}!;As fotografias da {F.1} ficaram lindas.;Para o ano {F.1} reforma-se.;Desaparecido: {G.1}, vestia casaco azul.;A transferência foi para a conta de {N.1}.;Quem viu o {F.1}?",
     "nl": "Mijn zus is verloofd met {N.1}.;{N.1} verloor een paraplu en {N.2} vond hem.;De zuster mat de bloeddruk van {N.1}.;Het koor staat onder leiding van {N.1}.;Ze zeggen dat {L.1} gaat verhuizen.;Begunstigde van de polis: {N.1}.;{F.1} is {F.2} vijfduizend euro schuldig.;De voorzitter maakte bekend dat {N.1} gekozen is.;De volgende, {N.1}!;De foto's van {F.1} zijn prachtig.;Volgend jaar gaat {F.1} met pensioen.;Vermist: {N.1}, droeg een blauwe jas.;Het geld ging naar de rekening van {N.1}.;Wie heeft {F.1} gezien?",
 }
-UNSEEN["br"] = UNSEEN["pt"].replace("encontrou-o", "achou").replace("a tensão a", "a pressão de").replace("euros", "reais").replace("Para o ano {F.1} reforma-se", "Ano que vem {F.1} se aposenta").replace("A seguir", "Próximo")
-NOBODY_UNSEEN = {
+THIRD["br"] = THIRD["pt"].replace("encontrou-o", "achou").replace("a tensão a", "a pressão de").replace("euros", "reais").replace("Para o ano {F.1} reforma-se", "Ano que vem {F.1} se aposenta").replace("A seguir", "Próximo")
+NOBODY_THIRD = {
     "zh": "护士给病人量了血压。;合唱团下周演出。;听说楼上搬家了。;主席宣布会议开始。;下一位，请进。;明年房租会上涨。;照片拍得真好看！;保单将于下月到期。;金属和石油都涨价了。;田里的庄稼长高了。;他住在江边的老房子里。;时间来得及，别着急。",
     "ja": "看護師が血圧を測った。;合唱団は来週公演します。;議長は開会を告げた。;次の方、どうぞ。;来年、家賃が上がります。;写真はきれいに撮れた。;保険は来月で切れます。;金と銀が値上がりした。;田の稲が伸びた。;川の近くの古い家に住む。;森の空気はおいしい。;中の人に聞いてください。",
     "ru": "Медсестра измерила давление.;Хор выступает на следующей неделе.;Говорят, соседи переезжают.;Председатель открыл собрание.;Следующий, пожалуйста!;В следующем году вырастет аренда.;Фотографии всем понравились.;Полис заканчивается через месяц.;Золото и нефть подорожали.;Любовь к музыке у нас общая.;Дом стоит у реки.;Роман вышел в прошлом году.",
@@ -129,7 +129,7 @@ NOBODY_UNSEEN = {
     "pt": "A enfermeira mediu a tensão.;O coro atua na próxima semana.;Dizem que os vizinhos vão mudar.;O Presidente abriu a sessão.;A seguir, por favor!;Para o ano a renda sobe.;As fotografias ficaram lindas.;A apólice termina daqui a um mês.;O Ouro e o Petróleo subiram.;A casa fica perto do Rio.;O Romance saiu no ano passado.;A Lua está cheia.",
     "nl": "De zuster mat de bloeddruk.;Het koor treedt volgende week op.;Ze zeggen dat de buren verhuizen.;De Voorzitter opende de zitting.;De volgende, graag!;Volgend jaar stijgt de huur.;De foto's zijn prachtig.;De polis loopt over een maand af.;Goud en Olie werden duurder.;Het huis staat bij de Rivier.;De Roman verscheen vorig jaar.;De Maan is vol.",
 }
-NOBODY_UNSEEN["br"] = NOBODY_UNSEEN["pt"]
+NOBODY_THIRD["br"] = NOBODY_THIRD["pt"]
 
 # The same layouts and sentences without a person: whatever is hidden here as a name or place is needless
 NOBODY = {
@@ -221,7 +221,7 @@ def documents():
             for i, layout in enumerate(layouts * 3):
                 fake.seed_instance(zlib.crc32(f"{lang}{part}{i}".encode()))
                 yield (lang, "read" if part == 0 else "check", *_filled(layout, lang, fake, random.Random(f"{lang}{part}{i}")))
-        for part, texts in (("more", MORE), ("last", LAST), ("unseen", UNSEEN)):
+        for part, texts in (("more", MORE), ("last", LAST), ("third", THIRD)):
             for i, layout in enumerate(texts[lang].split(";") * 4):
                 fake.seed_instance(zlib.crc32(f"{lang}{part}{i}".encode()))
                 yield (lang, part, *_filled(layout, lang, fake, random.Random(f"{lang}{part}{i}")))
@@ -231,8 +231,8 @@ def documents():
             yield lang, "nobody more", x, []
         for x in NOBODY_LAST[lang].split(";"):
             yield lang, "nobody last", x, []
-        for x in NOBODY_UNSEEN[lang].split(";"):
-            yield lang, "nobody unseen", x, []
+        for x in NOBODY_THIRD[lang].split(";"):
+            yield lang, "nobody third", x, []
 
 
 def _filled(layout, lang, fake, dice):
@@ -289,9 +289,9 @@ def main():
     kinds = ("full", "first", "last", "address")
     print("         " + "".join(f"{k:>18s}" for k in kinds) + "      all   needless")
     for lang in LOCALES:
-        for part in ("read", "check", "more", "last", "unseen"):
+        for part in ("read", "check", "more", "last", "third"):
             rows = [score[lang, part, k] for k in kinds]
-            print(f"{lang} {part:6s}" + "".join(f"{ok:10d}/{n:<4d}{ok / max(n, 1):4.0%}" for ok, n in rows) + f"   {sum(r[0] for r in rows) / sum(r[1] for r in rows):6.1%}" + ({"read": f"   {len(nobody[lang, 'nobody'])}", "more": f"   {len(nobody[lang, 'nobody more'])}", "last": f"   {len(nobody[lang, 'nobody last'])}", "unseen": f"   {len(nobody[lang, 'nobody unseen'])}"}.get(part, "")))
+            print(f"{lang} {part:6s}" + "".join(f"{ok:10d}/{n:<4d}{ok / max(n, 1):4.0%}" for ok, n in rows) + f"   {sum(r[0] for r in rows) / sum(r[1] for r in rows):6.1%}" + ({"read": f"   {len(nobody[lang, 'nobody'])}", "more": f"   {len(nobody[lang, 'nobody more'])}", "last": f"   {len(nobody[lang, 'nobody last'])}", "third": f"   {len(nobody[lang, 'nobody third'])}"}.get(part, "")))
     for lang in args.misses.split(",") if args.misses else ():
         print(f"## {lang}: {len(missed[lang])}")
         for x in random.Random(2).sample(missed[lang], min(args.count, len(missed[lang]))):
