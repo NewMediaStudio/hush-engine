@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In a form of two columns, a row such as "First Name | Ines" is no longer read as the heading of the table, so the labels below it ("Date of Birth") are not taken for names.
 - Not taken for people any more: the "N" of "N/A", "Dear Valued Customer", the next label after an empty name field, and the names of products, chemicals and drugs, makes of cars, and labels such as "Price per unit".
 - Names and home addresses in Chinese, Japanese, Korean, Cyrillic, Arabic, Thai, Greek, Hebrew and Hindi writing inside English documents: after a label, beside the same name in Latin letters, in the shape of a name, and at every later mention.
+- **Names that are also words** (Grace, Hope, Mark, Baker, Young, Price): hidden where the words around leave only a person, such as a title, a label, a greeting, a column or list of people, a last name next to it, an email address
+  with the same name, or "Price said". Every later mention follows. "Mark the box", "May 2026", "Young people" and "Price: 20" stay readable, also where they were hidden before.
 - **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of
   all Latin alphabets, nicknames ("goes by", "call me", in quotes or brackets), and later mentions in small letters, in capitals or without accents.
 - **Names English does not know:** words with letters such as ț, ł, ğ, ø or ậ, two unknown names inside a sentence, and one name after "managed by" or before "said".

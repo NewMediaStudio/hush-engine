@@ -48,6 +48,7 @@ from .told_addresses import told_addresses
 from .whole_names import whole_names
 from .word_model import find_unseen, mere_guesses, read
 from .written_facts import written_facts
+from .word_names import find_word_columns, word_names
 
 # Phone number validation using Google's libphonenumber
 try:
@@ -9372,7 +9373,7 @@ class PIIDetector:
     @staticmethod
     def _column_matches(original_text: str, offsets) -> List:
         # Tabs and rows of spaces are gone from the normalized text, and they hold a table together
-        found = find_columns(original_text) + find_place_columns(original_text)
+        found = find_columns(original_text) + find_place_columns(original_text) + find_word_columns(original_text)
         if offsets is None:
             return found
         spans = [(m, *offsets.to_normalized(m.start, m.end)) for m in found]
@@ -9394,6 +9395,7 @@ class PIIDetector:
         known += other_scripts(text, [(x.start, x.end) for x in [*people, *known]])
         known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])
         known += last_names_alone(text, {(x.start, x.end, getattr(x, "kind", None) or getattr(x, "pattern_name", None) or "") for x in [*people, *known]})
+        known += word_names(text, [*people, *known])
         known += complete_names(text, people + known)
         known += find_in_own_language(text, [(x.start, x.end) for x in [*people, *known]], [x.end for x in [*entities, *exact] if x.entity_type == "PHONE_NUMBER"])
         return exact + known + [

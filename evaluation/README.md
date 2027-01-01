@@ -89,6 +89,8 @@ None of their texts or values are in this repository. `python -m evaluation.stud
 
 `enabled_integrations["word_model_cuts"] = False` switches only this off. `--without-cuts` does so in the evaluation.
 
+`python -m evaluation.practice_word_names` has the same names in other wordings, and the same words as words: "Mark the box", "May 2026". `--later` runs the set that was written after the rules: totals only.
+
 - **Training texts:** Nemotron-PII, NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which is made-up text. Every document of our test and study sets, and near copies of them, were taken out first.
   In three of four documents the names, addresses, user names and codes are swapped for invented ones, a third of them names in no list, so that the model learns what stands around a value.
   `tools/word_model_texts.py` does that, and adds texts of its own full of invented people, and texts with nothing private: prose, contracts, tables, logs, code and Python's own manual texts.
