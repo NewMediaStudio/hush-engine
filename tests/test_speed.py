@@ -7,19 +7,22 @@ import time
 import pytest
 
 from hush_engine.detectors import PIIDetector
+from hush_engine.detectors.address_runs import address_runs
 from hush_engine.detectors.addresses import whole_addresses
 from hush_engine.detectors.labelled_ids import find_columns, find_labelled_ids, whole_code
 from hush_engine.detectors.lower_case import lower_case_names, lower_case_places
 from hush_engine.detectors.name_evidence import names_by_position, numbers_and_usernames
 from hush_engine.detectors.names_addresses import find_names_and_addresses
 from hush_engine.detectors.place_parts import find_place_columns, find_place_parts
-from hush_engine.detectors.structured import find_structured
+from hush_engine.detectors.spoken_values import find_spoken_values
+from hush_engine.detectors.structured import Match, find_structured
 from hush_engine.detectors.word_model import find_unseen
 
 SIZE = 5000
 _UNITS = {
     "one long word": "a", "digits": "1234567890", "at signs": "a@", "apostrophes": "'", "newlines": "\n", "commas": ",", "tabs": "\t", "json": '{"a": "b", "city": 12}, ',
-    "csv": "Dana Whitlock,Port Ulwick,Called back late\n", "password": "password ", "capital words": "Aaa Bbb ", "all capitals": "AAA BBB ", "joined capitals": "Aaa-Bbb-", "chat": "[10:00] Abc: hi\n",
+    "csv": "Dana Whitlock,Port Ulwick,Called back late\n", "password": "password ", "capital words": "Aaa Bbb ", "all capitals": "AAA BBB ", "joined capitals": "Aaa-Bbb-", "house numbers": "12 Aaa, ", "flats": "Flat 2, ", "passphrase": "password is aaa bbb ccc ", "birth": "born on the ", "network": "1.2.3.4,", "colons": "ab:",
+    "chat": "[10:00] Abc: hi\n",
 }
 TEXTS = {name: (unit * (SIZE // len(unit) + 1))[:SIZE] for name, unit in _UNITS.items()}
 TEXTS["hex run"] = "".join(random.Random(1).choices("ABCDEFabcdef0123456789+/", k=SIZE))
@@ -32,9 +35,10 @@ def _widen_every_code(text):
 
 FUNCTIONS = {
     "whole_addresses": lambda t: whole_addresses(t, t), "whole_code": _widen_every_code, "find_unseen": lambda t: find_unseen("a " + t, []),
+    "address_runs": lambda t: list(address_runs(t, [Match(i, i + 9, "LOCATION", 0.9, "street") for i in range(0, len(t), 40)])),
     **{f.__name__: (lambda t, f=f: list(f(t))) for f in (
         find_place_parts, find_place_columns, find_labelled_ids, find_columns, lower_case_names, lower_case_places, names_by_position, numbers_and_usernames,
-        find_names_and_addresses, find_structured)},
+        find_names_and_addresses, find_structured, find_spoken_values)},
 }
 
 

@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Names English does not know:** words with letters such as ț, ł, ğ, ø or ậ, two unknown names inside a sentence, and one name after "managed by" or before "said".
 - **Addresses after words that announce them** ("resides at", "Address:", "delivered to") in any country's order, without a known street word or postcode. Indian
   addresses, and street words in small letters ("5 Harrow viaduct").
+- **All parts of an address:** flat, floor, staircase, building, district, postcode and country beside a street or town that was found, and whole addresses of many
+  countries told by their parts ("Trg Vrta 5/III, 10000 Zagreb, Croatia", "Flat 4, Block C, ...").
+- **Rare wordings:** birth dates in words, Roman numerals or other languages, staff and badge numbers after the word, passport numbers with letters near travel words,
+  IPv6 addresses with a port or mask, IP addresses with a mask, and passwords named after the value ("... as the password") or made of plain words.
+- `evaluation/values_in_layouts.py` tests invented addresses, passports, birth dates, badges, network addresses and passwords in many wordings.
 - `evaluation/names_in_layouts.py` tests invented names in 54 layouts.
 - **Numbers without a label:** customer, order, case, ticket, booking and other reference numbers are found by their shape or a word such as "my case 48217", also in lists and quotes. Order numbers of up to five digits stay readable. A number found once is hidden again when it is spaced differently, shortened, or named by its last digits.
 - **Handles:** user names on social networks with or without @, and logins made of a first and a last name.
@@ -25,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Web addresses at the end of a sentence** are hidden. A full stop, a closing bracket or a "/" after the address used to leave all of it readable.
 - **Names inside file names, logins and codes:** a name found once is hidden in "Vossk_1040.pdf", "scan-vossk-2.png" and "LunaraVossk7" too. In pictures, PDFs and
   spreadsheets this also works when the name stands in another block of text, on another page or in another column.
 
