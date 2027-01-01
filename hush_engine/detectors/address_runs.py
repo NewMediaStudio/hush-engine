@@ -10,6 +10,7 @@ import re
 from bisect import bisect_right
 from typing import Iterable, Iterator, List, Optional, Tuple
 
+from ..data.cities_database import get_cities_db
 from .addresses import _CODE, _COUNTRY, _RARE, _REGION, _USUAL
 from .context_evidence import _country_at
 from .structured import _MONTH, Match
@@ -19,7 +20,7 @@ _CAP = rf"[{_UP}][^\W\d_]*(?:['’\-.][^\W\d_]+)*\.?"
 _SMALL = r"(?:de|del|della|di|da|do|dos|das|du|des|la|le|les|el|al|of|on|upon|the|and|&|van|von|der|den|am|an|im|sur|sous|bis|ter|y|e|köz|utca|ulica|út)"
 _GAP = re.compile(r"[ ]?,[ ]?(?:\n[ \t]*)?|[ ]?\n[ \t]*|[ ]{1,2}[-–][ ]|[ ]?/[ ]?(?=\D)|\.[ ](?=[IVX]+[./])")
 # "Al Barsha 2", "Melati No. 48" of which the number was left
-_TAIL = re.compile(rf"(?:[ ]{_CAP}){{1,2}}(?=[ ]?,[ ]|[ ][-–][ ]\d)|" r"\.?[ ]\d{1,4}[A-Za-z]?(?=[ ]?(?:[,\n]|$))")
+_TAIL = re.compile(rf"-{_CAP}|(?:[ ]{_CAP}){{1,2}}(?=[ ]?,[ ]|[ ][-–][ ]\d)|" r"\.?[ ]\d{1,4}[A-Za-z]?(?=[ ]?(?:[,\n]|$))")
 _NO = r"(?:(?:No|NO|no|Nr|nr|Nº|nº|N°|n°|№|#)[.:]?[ ]?)"
 _UNIT = (r"(?i:flat|apartment|apartments|apto?|unit|suite|ste|studio|room|rm|floor|fl|level|lvl|storey|block|blk|building|bldg|tower|wing|house|villa|plot|lot|sector|phase|stage|pocket|gate|entrance|"
          r"door|shop|office|bureau|desk|dept|department|stairs?|staircase|penthouse|basement|b[âa]timent|b[âa]t|r[ée]sidence|appartement|appt|escalier|[ée]tage|porte|hall|piso|planta|puerta|escalera|esc|portal|bloque|"
@@ -30,18 +31,21 @@ _UNIT = (r"(?i:flat|apartment|apartments|apto?|unit|suite|ste|studio|room|rm|flo
 _ONE_UNIT = (
     rf"(?:{_UNIT}\b\.?(?:[ ]?{_NO})?(?:[ ](?:{_CAP}|{_SMALL}\b)){{0,4}}(?:[ \-]?(?:\d{{1,5}}[A-Za-z]?|[A-Z]\d{{0,3}}|[IVX]{{1,5}})(?:[/\-][A-Z0-9]{{1,5}}(?:[ ]\d{{1,3}})?)?\.?)?|"
     rf"(?:\d{{1,3}}(?:st|nd|rd|th|er|e|ème|º|ª|°|\.)?|[{_UP}][\w\-]+)[ ]{_UNIT}\b\.?|"
-    rf"[A-Z]{{1,2}}[\-/]?\d{{1,4}}[A-Z]?|[IVX]{{1,5}}[./]{{1,2}}[ ]?\d{{1,3}}\.?|{_NO}\d{{1,5}}[A-Za-z]?(?:[/\-]\d{{1,4}})?|\d{{1,4}}[A-Z]?(?:/\d{{1,4}}[A-Z]?)?)(?![\w%]|[.,:]\d)")
+    rf"(?:Of|of|Cra|Esq|entr|fl|bl|sc|ap|nr|Nr|jud|Brgy|Barangay|Box|BOX|Ward|Zona|tv|th)\.?[ ](?:\d{{1,5}}[A-Za-z]?|[A-Z](?![\w.])|(?<=jud\.[ ]){_CAP}|(?<=Brgy\.[ ]){_CAP}(?:[ ]{_CAP}){{0,2}})|"
+    rf"\d{{1,2}}[.]?[ºª°oa]?[ ](?:tv|th|mf|kl|[EeDd]sq|[Dd]to|[Dd]cha|[Ii]zq)\b\.?|\d{{1,2}}[nrta][ ]\d{{1,2}}[a-z]|\d{{1,4}}F|{_CAP}-(?:gu|dong|ro|gil|si|myeon|eup|ku|cho|shi)\b|{_CAP}(?:[ ]{_CAP})?[ ](?:Ward|District|Province|Region|Governorate|Plaza|Tower|House|Gardens)|"
+    rf"[A-Z]{{1,2}}[\-/]?\d{{1,4}}(?:/\d{{1,3}})?[A-Z]?|[IVX]{{1,5}}[./]{{1,2}}[ ]?\d{{1,3}}\.?|{_NO}\d{{1,5}}[A-Za-z]?(?:[/\-]\d{{1,4}})?|\d{{1,4}}[A-Z]?(?:[/\-]\d{{1,4}}[A-Z]?)?)(?![\w%]|[.,:]\d)")
 _A_UNIT = re.compile(rf"{_ONE_UNIT}(?:[ ]{_ONE_UNIT})?")
-_A_CODE = re.compile(rf"(?:(?:{_CAP}[ ]){{0,2}}(?:{_CODE}|\d{{4,6}}|[A-Z]\d[A-Z0-9][ ][A-Z0-9]{{4}}|[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}})(?:[ ](?:{_CAP}|{_SMALL}\b)){{0,4}})(?![\w%]|[.,:]\d)")
+_A_CODE = re.compile(rf"(?:(?:{_CAP}[ ]){{0,2}}(?:{_CODE}|[A-Z]{{1,2}}-?\d{{4,5}}|\d{{3}}[ ]\d\d|\d{{3}}(?=[ ][{_UP}])|\d{{4,7}}|[A-Z]\d[A-Z0-9][ ][A-Z0-9]{{4}}|[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}})(?:[ ](?:{_CAP}|{_SMALL}\b)){{0,4}}(?:[ ]\d{{1,2}})?)(?![\w%]|[.,:]\d)")
 _A_REGION = re.compile(rf"(?:{_REGION}|{_COUNTRY})(?![\w'’])")
 # "Bajcsy köz 7", "Kossuth Lajos utca 48", "12 Mill End"
-_A_STREET = re.compile(rf"(?:{_CAP}(?:[ ](?:{_CAP}|{_SMALL}\b)){{0,4}}[ ]{_NO}?\d{{1,4}}[a-zA-Z]?\.?|\d{{1,5}}[A-Za-z]?,?[ ]{_CAP}(?:[ ](?:{_CAP}|{_SMALL}\b)){{0,4}})(?![\w%])")
+_A_STREET = re.compile(rf"(?:{_CAP}(?:[ ][a-zà-ž]{{3,6}}(?=[ ][{_UP}]))?(?:[ ](?:{_CAP}|{_SMALL}\b)){{0,4}}[ ]{_NO}?\d{{1,4}}[a-zA-Z]?(?:[/\-](?:\d{{1,4}}|[IVX]{{1,4}})[a-zA-Z]?){{0,3}}\.?|\d{{1,5}}[A-Za-z]?,?[ ]{_CAP}(?:[ ](?:{_CAP}|{_SMALL}\b)){{0,4}}(?:[ ]\d{{1,3}}-\d{{1,3}})?)(?![\w%])")
 _A_NAME = re.compile(rf"{_CAP}(?:[ \-](?:{_CAP}|{_SMALL}\b)){{0,4}}(?:[ ]\d{{1,3}}[A-Z]?)?(?![\w'’])")
 _COUNTED = re.compile(r"(?i:chapter|page|day|week|version|figure|table|gate|flight|lesson|grade|match|group|season|episode|part|volume|step|section|article|item|question|window|iphone|round|team|channel|track|size|type|class|model|year|top|"
                       r"highway|covid|apollo|formula|windows|task|note|form|exhibit|appendix|line|rule|act|title|order|invoice|case|ticket)\b")
-_NO_PART = re.compile(rf"(?:{_MONTH})\b|(?i:phone|tel|mobile|cell|fax|email|e-mail|dob|ssn|date|attn|dear|hi|hello|total|amount|invoice|order|account|customer|patient|id|mr|mrs|ms|dr|prof|miss|sir|regards|best|thanks|thank|"
+_NO_PART = re.compile(rf"(?:{_MONTH})\b|(?i:phone|tel(?![ ]Aviv)|mobile|cell|fax|email|e-mail|dob|ssn|date|attn|dear|hi|hello|total|amount|invoice|order|account|customer|patient|id|mr|mrs|ms|dr|prof|miss|sir|regards|best|thanks|thank|"
                       r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|he|she|it|we|they|you|i|this|that|these|those|his|her|our|your|my|please|contact|call|note|from|to|and|but|or|if|when|signed|by|age|aged|born)\b")
-_TOWN = rf"{_CAP}(?:[ \-](?:{_CAP}|{_SMALL}\b)){{0,3}}"
+_TOWN_WORD = rf"(?:St\.|Mt\.|Ft\.|{_CAP[:-3]})"
+_TOWN = rf"{_TOWN_WORD}(?:[ \-](?:{_TOWN_WORD}|{_SMALL}\b)){{0,3}}"
 # "07 Marsh ford, Lake Annmouth", "Studio 3 Holt mews": the street word in small letters
 _SMALL_STREET = re.compile(
     rf"(?<![\w.,$€£#\-/])(?:(?i:flat|studio|unit|apt|suite)\.?[ ]\d{{1,4}}[a-z]?,?[ ])?(?P<no>\d{{1,5}}[a-zA-Z]?,?[ ])?{_CAP}(?:[ ]{_CAP})?[ ](?P<word>(?-i:[a-z]{{3,11}}))(?P<town>,[ ]{_TOWN}(?![\w'’]))?(?!\w)")
@@ -72,6 +76,65 @@ def _sure(text: str, a: int, b: int) -> bool:
     return any(c.isdigit() for c in piece) and sum(c.isalpha() for c in piece) >= 3
 
 
+# --- Addresses of which nothing was found -------------------------------------------------------
+
+_BEGIN = re.compile(rf"(?:^|(?<=[\n|:\"'(>\t*])[ ]{{0,2}}|(?<=[ ](?:at|to|in|of|is))[ ]|(?<=[ ](?:from|near))[ ]|(?<=[ ](?:for|and))[ ]|(?<=[,;])[ ])(?=[{_UP}0-9])", re.MULTILINE)
+_DIGIT_NEAR = re.compile(r"\d")
+_MONTH_IN = re.compile(rf"\b{_MONTH}\b", re.IGNORECASE)
+
+
+def _whole_runs(text: str) -> Iterator[Tuple[int, int]]:
+    """A house, a postcode with its town and a known country or town, one after the other."""
+    cities = get_cities_db()
+    done = 0
+    for begin in _BEGIN.finditer(text):
+        at = start = begin.end()
+        if start < done or not _DIGIT_NEAR.search(text, start, start + 60) or _NO_PART.match(text, at):
+            continue
+        house = units = code = place = parts = 0
+        end, names = start, 0
+        while parts < 10:
+            kind = None
+            if (stop := _country_at(text, at)) > 0 and _end(text, stop):
+                kind = "place"
+            else:
+                for name, pattern in (("unit", _A_UNIT), ("house", _A_STREET), ("code", _A_CODE), ("name", _A_NAME)):
+                    m = pattern.match(text, at)
+                    if m and m.end() - at <= 50 and _end(text, m.end()) and (units + house or not _COUNTED.match(text, at)) and not _MONTH_IN.search(m.group()):
+                        kind, stop = name, m.end()
+                        break
+            if kind is None or (_NO_PART.match(text, at) and kind != "place"):
+                break
+            part = text[at:stop]
+            words = re.sub(r"[\d\-/]+[A-Z]?\b|^[A-Z]{1,2}-", " ", part).strip()
+            if kind == "house" and _A_CODE.fullmatch(part) and re.match(r"\d{3,6}\b", part) and house:
+                kind = "code"
+            if kind in ("name", "code", "house") and words and cities.is_city(words):
+                place = 1
+            if kind == "name":
+                names += 1
+                if names > 1 and not place:
+                    break
+            else:
+                names = 0
+            house |= kind == "house"
+            units += kind == "unit"
+            place |= part.startswith(("jud.", "Dist.", "District"))
+            code |= kind == "code" and len(re.sub(r"\D", "", part)) >= 3
+            place |= kind == "place"
+            parts += 1
+            if kind != "name" or place:
+                end = stop
+            gap = _GAP.match(text, stop)
+            if not gap:
+                break
+            at = gap.end()
+        # A house alone with a town could be a result or a date; it takes three signs
+        if parts >= 2 and (place or units >= 4 or (house + units >= 2 and units and code)) and (house or units) and house + min(units, 2) + code + place >= 3 and sum(c.isdigit() for c in text[start:end]) >= 2:
+            yield start, end
+            done = end
+
+
 def _small_streets(text: str) -> Iterator[Tuple[int, int]]:
     for m in _SMALL_STREET.finditer(text):
         if (m["no"] or m["town"]) and _STREET_WORD.fullmatch(m["word"]) and not _NO_PART.match(text, m.start()) and not (m["town"] and _NO_PART.match(m["town"][2:])):
@@ -83,6 +146,9 @@ def address_runs(text: str, found: Iterable) -> Iterator[Match]:
     small = list(_small_streets(text))
     for a, b in small:
         yield Match(a, b, "LOCATION", 0.85, "small_street")
+    for a, b in _whole_runs(text):
+        small.append((a, b))
+        yield Match(a, b, "LOCATION", 0.85, "whole_run")
     spans = sorted({(m.start, m.end) for m in found if m.entity_type in _PLACE_TYPES and m.end - m.start >= 2} | set(small))
     if not spans:
         return
