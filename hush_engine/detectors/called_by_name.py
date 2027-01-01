@@ -62,7 +62,9 @@ _ZH_ORDINARY = set("大家 朋友 老师 老師 同学 同學 各位 请问 請�
 _ZH_KIN = (r"(?:阿姨|叔叔|伯伯|伯母|舅舅|舅妈|舅媽|姑姑|婶婶|嬸嬸|奶奶|爷爷|爺爺|外婆|外公|妈妈|媽媽|爸爸|哥哥|姐姐|姊姊|弟弟|妹妹|学长|學長|学姐|學姐|学弟|學弟|学妹|學妹|同学|同學|老师|老師|医师|醫師|"
            r"的(?:妈妈|媽媽|爸爸|家长|家長|老公|老婆|先生|太太|儿子|兒子|女儿|女兒|哥哥|姐姐|弟弟|妹妹|手机|手機|电话|電話|生日|地址))")
 _CHINESE = [re.compile(p) for p in (
-    rf"(?<![{_H}])(?P<n>[{_H}]{{2}})(?={_ZH_KIN})", rf"(?<![{_H}])(?P<n>[{_H}]{{2}})(?=你好|您好)",
+    rf"(?:老公|老婆|先生|太太|丈夫|妻子|儿子|兒子|女儿|女兒|室友|男友|女友|朋友|同事|同学|同學|学生|學生|妹妹|弟弟|姐姐|姊姊|哥哥)(?:叫|名叫)?(?P<n>[{_H}]{{2}})(?=今年|[，,。、！!\n]|$)",
+    rf"(?:这是|這是|这位是|這位是|我是|@|Re:[ ]?|FW:[ ]?)(?P<n>[{_H}]{{2}})(?=[，,。的 \n]|$)",
+    rf"(?:感謝|感谢|麻煩|麻烦|拜托|拜託)(?P<n>[{_H}]{{2}})(?=協助|协助|帮忙|幫忙|支持|提供|處理|处理|的(?:协助|協助|帮助|幫助))",    rf"(?<![{_H}])(?P<n>[{_H}]{{2}})(?={_ZH_KIN})", rf"(?<![{_H}])(?P<n>[{_H}]{{2}})(?=你好|您好)",
     rf"(?:^|\n)[ ]?(?:致|给|給|亲爱的|親愛的)[ ]?(?P<n>[{_H}]{{2}})(?=[ ]?[:，,！!])", rf"(?i:hi|hello|dear)[ ](?P<n>[{_H}]{{2}})(?=[ ]?[,，!！:\n])",
     rf"(?:敬上|敬啟|敬启|祝好|上)[，, ]?\n[ ]?(?P<n>[{_H}]{{2}})[ ]?(?=\n|$)", rf"(?:中文名字|名字|本名|小名|全名)(?:是|叫|为|為|:)[ ]?(?P<n>[{_H}]{{2}})(?![{_H}])", rf"[联聯][系絡络]人[ ]?:?[ ]?(?P<n>[{_H}]{{2}})(?![{_H}])",
     rf"(?:你好|您好|谢谢|謝謝|多谢|多謝|嗨|哈喽|哈囉|早安|晚安|亲爱的|親愛的|对不起|對不起|恭喜|拜拜|再见|再見)[，, ]?(?P<n>[{_H}]{{2}})(?=[，,。!！~？?\n]|[ ]?$)",
@@ -71,14 +73,23 @@ _CHINESE = [re.compile(p) for p in (
 
 
 _KIN_KO = r"(?:엄마|아빠|어머니|아버지|할머니|할아버지|이모|삼촌|언니|오빠|형|누나|선배|학생|어머님|아버님)"
-_KIN_AR = (r"(?:ابن عمي|ابنة عمي|ابن خالي|بنت خالتي|خالي|عمي|صديقي|صديقتي|زميلي|زميلتي|جاري|جارتي|أخي|أختي|زوجي|زوجتي|ابني|ابنتي|والدي|والدتي|الطالبة?|الموظفة?|المريضة?|المعلمة?|الممرضة?|السائق|العميلة?|الطفلة?|السكرتيرة|المحاسبة?)")
+_KIN_AR = (r"(?:ابن عمي|ابنة عمي|ابن خالي|بنت خالتي|خالي|عمي|صديقي|صديقتي|زميلي|زميلتي|جاري|جارتي|أخي|أختي|زوجي|زوجتي|ابني|ابنتي|والدي|والدتي|الطالبة?|الموظفة?|المريضة?|المعلمة?|الممرضة?|السائق|العميلة?|الطفلة?|السكرتيرة|الرائد|النقيب|العقيد|العميد|اللواء|الملازم|الرقيب|الحاج|الحاجة|القاضي|الوزير|المحقق|المحققة|الضابط|الضابطة|الشاهد|الشاهدة|المتهم|المتهمة|الكابتن|الأخ|الأخت|المحاسبة?)")
+
+
+# A Korean who asks to be called something, in quotes or not
+_KO_CALL = re.compile(rf"(?<![{_G}])['\"‘“]?(?P<n>[{_G}]{{2,6}}?)['\"’”]?(?:이라고|라고|으로|로)(?:만)? (?:불러|부르|불리|알아)")
+
+
+_THINGS = set("Rosetta Siri Alexa Cortana Bixby Gemini Claude Max Pro Plus Mini Air Apple Face Tesla Nike Samsung Chrome Safari Java Ruby Julia Swift Delta Chase Lee Levi Wells Mercedes Ford Honda Lincoln Dell Sony Nokia Marvel Disney Zoom Slack "
+              "Teams Word Excel Access Outlook Windows Office Google Amazon Uber Netflix Costa Paris London Sydney Milan Florence Vienna Victoria Georgia Dakota Jordan Israel Chad China India Kenya Asia America Austin Dallas Houston Charlotte "
+              "Jackson Madison Washington Christmas Easter April May June August Monday Sunday Will Mark Bill Rich Grant Chip Art Page Case Star Sky Sunny Summer Joy Hope Faith Grace Angel Prince King Queen Major Sterling Golden Happy Van".split())
 
 
 def _latin(text: str, is_first_name) -> Iterator[Span]:
     """"Kevin昨天", "跟Monica說": an English first name that touches Chinese, Japanese or Korean writing."""
     east = f"[{_H}{_K}{_G}]"
     for m in re.finditer(r"(?<![A-Za-z0-9_@./\-])[A-Z][a-z]{2,11}(?:[ ][A-Z][a-z]{1,11})?(?![A-Za-z0-9_@./\-])", text):
-        if (re.match(east, text[m.end():m.end() + 1]) or re.search(east + "$", text[:m.start()][-1:])) and is_first_name(m.group().split(" ")[0]):
+        if (re.match(east, text[m.end():m.end() + 1]) or re.search(east + "$", text[:m.start()][-1:])) and is_first_name(m.group().split(" ")[0]) and m.group().split(" ")[0] not in _THINGS:
             yield m.span()
 
 
@@ -107,6 +118,9 @@ def called_by_name(text: str, korean_first: str, korean_not, chinese_given, chin
                 if not _RU_NOT.match(m["n"]):
                     yield m.span("n")
     if re.search(f"[{_G}]", text):
+        for m in _KO_CALL.finditer(text):
+            if m["n"] not in korean_not and m["n"] not in _KO_PEOPLE and not re.search(r"(?:것|이름|별명|그냥|편하게|으)$", m["n"]):
+                yield m.span("n")
         for m in re.finditer(rf"(?<![{_G}])(?P<n>{korean_first})이?(?=[ ]{_KIN_KO}(?:은|는|이|가|을|를|의|도|와|과|랑|한테|께서|,|[.]|$))", text):
             if m["n"] not in korean_not and m["n"] not in _KO_PEOPLE:
                 yield m.span("n")

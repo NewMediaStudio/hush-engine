@@ -182,9 +182,10 @@ _TH_MARK = r"(?:หมู่บ้าน|หมู่ที่|หมู่|ม\
 _TH_ADDRESS = re.compile(rf"(?:(?:บ้านเลขที่|เลขที่)[ ]?)?(?:\d{{1,4}}(?:/\d{{1,4}})?[ ])?(?:{_TH_MARK}[ ]?(?:{_TW}{{2,24}}|\d{{1,4}})(?:[ ]\d{{1,3}}(?![\d/]))?[ ,]{{0,2}}){{2,8}}(?:กรุงเทพ(?:มหานคร|ฯ)?\.?[ ]?|{_TW}{{3,18}}[ ](?=\d{{5}}))?(?:\d{{5}})?"
                          rf"|{_TH_MARK}[ ]?{_TW}{{2,24}}[ ,]{{1,2}}กรุงเทพ(?:มหานคร|ฯ)?(?:[ ]\d{{5}})?")
 # A house number in front of a street: "31 شارع الورد، لوند، السويد"
-_AR_HOUSE = re.compile(rf"(?<![{_ARAB}\d]){_ADIGIT}{{1,4}} (?:شارع|طريق|نهج|زنقة) {_AW}(?: (?!(?:و|في|على|من|إلى|قبل|بعد|يوم)(?![{_ARAB}])){_AW}){{0,2}}(?:، {_AW}(?: {_AW})?(?=[،\n.\"]|$)){{0,3}}")
+_AR_HOUSE = re.compile(rf"(?<![{_ARAB}\d]){_ADIGIT}{{1,4}} (?:شارع|ش|طريق|نهج|زنقة) {_AW}(?: (?!(?:و|في|على|من|إلى|قبل|بعد|يوم)(?![{_ARAB}])){_AW}){{0,2}}(?:، {_AW}(?: {_AW})?(?=[،\n.\"]|$)){{0,3}}")
+_AR_TOWN = re.compile(rf"(?<![{_ARAB}])(?:القاهرة|الجيزة|الإسكندرية|الرياض|جدة|الدمام|مكة|المدينة المنورة|دبي|أبوظبي|الشارقة|عمان|عمّان|إربد|بيروت|دمشق|حلب|بغداد|البصرة|الموصل|الكويت|الدوحة|المنامة|مسقط|تونس|صفاقس|الجزائر|وهران|الدار البيضاء|الرباط|مراكش|طرابلس|الخرطوم|صنعاء)(?:[ ]?[،,\-][ ]?(?!شارع|حي|طريق){_AW}(?: {_AW})?)?[ ]?[،,\-][ ]?(?=(?:{_ADIGIT}{{1,4}} )?(?:شارع|ش|طريق|حي|نهج|مبنى|عمارة|برج) )")
 _PO_BOX = re.compile(r"(?<![A-Za-z])P\.?[ ]?O\.? Box(?: is| No\.?)? \d{2,6}")
-_ADDRESSES = [_AR_HOUSE, _PO_BOX, _ZH_ADDRESS, _ZH_REGION, _JA_ADDRESS, _JA_POSTCODE, _KO_ADDRESS, _KO_REGION, _RU_ADDRESS, _AR_ADDRESS, _TH_ADDRESS]
+_ADDRESSES = [_AR_HOUSE, _AR_TOWN, _PO_BOX, _ZH_ADDRESS, _ZH_REGION, _JA_ADDRESS, _JA_POSTCODE, _KO_ADDRESS, _KO_REGION, _RU_ADDRESS, _AR_ADDRESS, _TH_ADDRESS]
 # "客户住在上海市...": the words in front are not part of the place
 _LEAD = re.compile(rf"^.*?(?:没有住过|沒有住過|住过|住過|我住在|居住[於于在]|住在|位于|位於|地址[是为為]|为|為|是|送到|寄到|寄往|搬到|来自|在|到|至|は|が|に)(?=[{_HAN}])")
 
@@ -267,7 +268,7 @@ def _arabic_names(text: str) -> Iterator[Tuple[int, int]]:
             after = text[words[j][2]:words[j][2] + 2] if j < len(words) else "-"
             if parts == 1 and not compound and (told or plain(word) not in _AR_WORD_TOO) and j < len(words) and words[j][0] not in _AR_STOP and (told or not after.strip(" ") or after[0] in "\n,،.;:)(\"" or re.fullmatch(r"ال\w{3,}", words[j][0])):
                 j, parts = j + 1, 2
-            if parts > 1 or word == "عبد" or not compound and word not in _AR_WORD_TOO and len(word) > 2:
+            if parts > 1 or word == "عبد" or compound and plain(words[i + 1][0]) in _AR_GIVEN or not compound and word not in _AR_WORD_TOO and len(word) > 2:
                 yield words[i][1], words[j - 1][2]
             i = j
 
@@ -361,7 +362,7 @@ def _chat_names(text: str) -> Iterator[Tuple[int, int]]:
 def _extensions(text: str) -> Iterator[Tuple[int, int]]:
     for m in _EXTENSION.finditer(text):
         yield m.span()
-    for m in re.finditer(r"(?<![\w.])8[ ]?\(\d{3,5}\)[ ]?\d{2,3}[\- ]\d{2}[\- ]\d{2}(?!\d)|(?<=[ ])ext\.[ ]?\d{3,5}(?!\d)|(?:分机|分機|內線|内线|내선)[ ]?\d{3,5}(?!\d)|(?<![\d(])\(0\d{1,3}\)[ ]?\d{3,4}[\- ]?\d{4}(?!\d)|(?<![\d\-])1[5-9]\d{2}-\d{4}(?![\d\-])", text):
+    for m in re.finditer(r"(?<![\w.])8[ ]?\(\d{3,5}\)[ ]?\d{2,3}[\- ]\d{2}[\- ]\d{2}(?!\d)|(?<=[ ])ext\.[ ]?\d{3,5}(?!\d)|(?:分机|分機|內線|内线|내선)[ ]?\d{3,5}(?!\d)|(?<![\d(])\(0\d{1,3}\)[ ]?\d{3,4}[\- ]?\d{4}(?!\d)|(?<![\d\-])1[5-9]\d{2}-(?!19|20)\d{4}(?![\d\-])", text):
         yield m.span()
 
 

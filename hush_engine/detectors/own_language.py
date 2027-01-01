@@ -169,7 +169,7 @@ def _chinese(text: str) -> Iterator[Span]:
             yield m.span("name")
     # Inside a sentence, after a word that a person follows or before one that follows a person
     for m in re.finditer(rf"(?=(?P<name>[{_H}]{{2,3}}))", text):
-        if m["name"][0] not in _ZH_TOP:
+        if m["name"][0] not in _ZH_TOP or m["name"][0] in "謝谢" and text[max(0, m.start() - 1):m.start()] in ("感", "多", "謝", "谢", "答"):
             continue
         for size in (3, 2):
             name = m["name"][:size]
@@ -255,6 +255,10 @@ _ZH_LIST = re.compile(rf"(?<![{_H}])[{_H}]{{2,4}}(?:[、][{_H}]{{2,4}}){{1,20}}(
 _ZH_FIELD = re.compile(rf"(?:[与與]会者|[与與]會者|出席者?|签收人|簽收人|经手人|經手人|承办人|承辦人|负责人|負責人|联络人|聯絡人|紧急联系人|緊急聯絡人|家长|家長|推荐人|推薦人|保证人|保證人|介绍人|介紹人|撰写人|撰寫人|审核人|審核人)[ ]?[:]?[ ]?(?P<name>[{_ZH_TOPS}][{_H}]{{2}})(?![{_H}])")
 
 
+# "林○玲", "陳○○": half hidden already, the rest still tells
+_ZH_MASKED = re.compile(rf"(?<![{_H}])[{_ZH_TOPS}][○◯〇＊*][{_H}○◯〇＊*]|(?<=[人者患告姓名是叫由])[{_ZH_TOPS}][○◯＊*][{_H}○◯＊*]")
+
+
 def _listed(text: str) -> Iterator[Span]:
     """People in a row: once two of them have the shape of a name, the others with a last name are people too."""
     for m in _ZH_LIST.finditer(text):
@@ -262,6 +266,8 @@ def _listed(text: str) -> Iterator[Span]:
         sure = sum(zh_name(w) for *_, w in items)
         if sure >= 2 or sure and len(items) == 2:
             yield from ((a, b) for a, b, w in items if zh_name(w) or len(w) == 3 and w[0] in _ZH_TOPS and not _UNIT.search(w) and w not in _ZH_NOT and w[:2] not in _ZH_NOT)
+    yield from (m.span() for m in _ZH_MASKED.finditer(text))
+    yield from (m.span("n") for m in re.finditer(rf"(?:叫我|喊我)(?P<n>[小老阿][{_H}])(?=[，,。就吧 \n]|$)", text))
     for m in _ZH_FIELD.finditer(text):
         if not not_a_person(m["name"]) and m["name"][:2] not in _ZH_NOT:
             yield m.span("name")

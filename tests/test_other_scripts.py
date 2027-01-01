@@ -173,3 +173,22 @@ def test_programs_and_products_are_no_names(detector):
     text = "用Excel打開，再用Python處理，Windows版。"
     assert hidden(detector, text) == text
     assert "طابعة ليزر" in hidden(detector, "الاسم: طابعة ليزر X200 ملونة")
+
+
+@pytest.mark.parametrize("text, values", [
+    ("老公叫建志，兒子小宇今年五歲。", ["建志", "小宇"]),
+    ("這是佩君，她負責專案。感謝宗翰協助", ["佩君", "宗翰"]),
+    ("病患林○玲，女，42歲", ["林○玲"]),
+    ("أبو فيصل وصل قبل قليل.", ["فيصل"]),
+    ("القاهرة، مصر الجديدة، 18 ش الحجاز", ["القاهرة", "18 ش الحجاز"]),
+    ("저를 그냥 콩이라고 불러 주세요. 소율이라고 불러도 돼요.", ["소율"]),
+])
+def test_more_everyday_ways(detector, text, values):
+    shown = hidden(detector, text)
+    assert [v for v in values if v in shown] == []
+
+
+def test_assistant_and_years_are_no_names_or_numbers(detector):
+    text = "在设定中启用Siri。"
+    assert hidden(detector, text) == text
+    assert "1992-2005" in hidden(detector, "저작권 1992-2005 모든 권리 보유")
