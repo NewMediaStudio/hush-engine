@@ -259,7 +259,12 @@ def _trimmed(text: str, a: int, b: int) -> Tuple[int, int]:
 _CLOCK = re.compile(rf"{_HOUR}(?:\s*(?:to|until|and|[-–—])\s*{_HOUR})?|[\d.]+\s*(?:hours?|hrs?|minutes?|mins?|seconds?|days?|weeks?|months?|years?)", re.IGNORECASE)
 
 
+_OTHER_LETTERS = re.compile(r"[\u0370-\u1DFF\u1F00-\u1FFF\u2C00-\uA71F\uA800-\uFAFF\uFB1D-\uFEFC\U00020000-\U0003FFFF]")
+
+
 def _possible(value: str, kind: str) -> bool:
+    if _OTHER_LETTERS.search(value):        # the model has read Latin letters only. Other writing systems are left to the rules
+        return False
     digits = sum(c.isdigit() for c in value)
     if kind == "NUMBER":            # "29%", "10-K"
         return digits > 2 and not value.endswith("%")

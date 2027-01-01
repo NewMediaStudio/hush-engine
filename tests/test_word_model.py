@@ -248,3 +248,8 @@ def test_the_switch_gives_back_every_guess(detector, switch, cuts, monkeypatch):
     monkeypatch.setattr("hush_engine.detectors.pii_detector.mere_guesses", lambda t, spans, reading: [True] * len(spans))
     cuts(True)
     assert {(e.start, e.end, e.entity_type) for e in detector.analyze_text(text)} <= full
+
+
+def test_other_writing_systems_are_left_to_the_rules():
+    for text in ("주문이 완료되었습니다. 감사합니다.", "กรุณาชำระเงินภายในสามวัน", "Инструкция находится на второй странице.", "Product name: 高级绿茶"):
+        assert not word_model.find_unseen(text, [])
