@@ -22,7 +22,7 @@ _A_THING = re.compile(
     r"chapter|formula|gene|strain|protocol|driver|engine)s?(?: (?:number|no|num|code|id|name))?\.?[\"'*]{0,3}[ ]?[:#=]?[ *\"'(]{0,4}$", re.IGNORECASE)
 _PUBLIC_PREFIX = re.compile(
     r"(?:ISO|IEC|EN|DIN|BS|ASTM|ANSI|IEEE|NIST|RFC|CVE|CWE|GHSA|ISBN|ISSN|UL|FIPS|SKU|PN|KB|MS|NDC|CAS|UTF|SHA|AES|RSA|MD|HTTP|USB|PCI|DDR|GPT|HMAC|BASE|NCT|COVID|SARS|FORM|PMC|PMID|GH|BPO|PR|PEP|"
-    r"US|EP|WO|GB|DO|MIL|SAE|NFPA|OSHA|CFR|USC|HS|FY|Q\d|H\d|CY)(?=[\d\-])")
+    r"US|EP|WO|GB|DO|MIL|SAE|NFPA|OSHA|CFR|USC|HS|FY|Q[1-4](?!\d)|H[12](?!\d)|CY)(?=[\d\-])")
 _A_DATE = re.compile(r"(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-(?:\d{4}|\d\d)|\d{1,2}-[A-Z][a-z]{2,8}-\d{2,4}|\d{8}T\d{4,6}Z?|\d{4}-\d{2}-\d{2}T\w*|\d{4}-W\d\d(?:-\d)?|\d{4}-\d{3})$")
 _SHAPES = re.compile(
     r"(?:[A-Z]{1,4}-\d{5,9}-[A-Z]{1,3}|"  # Q-48213-X
@@ -212,6 +212,9 @@ def _glued(word: str) -> Optional[str]:
         if word[:i] in first and (word[i:] in last or (len(word) >= 10 and word[i:] in first)):
             return "full" if len(word) >= 9 else "short"
     if len(word) >= 7 and not re.search(r"(?:ing|ies|ers?|ors?|ly)$", word) and word[1:] not in _ordinary() and (word[1:] in last or re.match(r"[a-z]mc[a-z]{4}", word)):
+        return "initial"
+    # "marthaquill": a first name and something that is no word
+    if any(word[:i] in first and word[i:] not in _ordinary() for i in range(5, len(word) - 4)):
         return "initial"
     return None
 

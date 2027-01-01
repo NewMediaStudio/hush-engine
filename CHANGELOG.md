@@ -5,6 +5,15 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Numbers without a label:** customer, order, case, ticket, booking and other reference numbers are found by their shape or a word such as "my order 48217", also in lists and quotes. A number found once is hidden again when it is spaced differently, shortened, or named by its last digits.
+- **Handles:** user names on social networks with or without @, and logins made of a first and a last name.
+- **Passports:** numbers anywhere near a mention of travel papers, and the machine-readable lines. One-time codes, and network addresses with a range, mask or port.
+- `python -m evaluation.study` scores the engine on a file of outside documents and counts the documents that still show each type.
+
 ## [1.15.0] - 2026-12-31
 
 Generated, held-back documents that still show something private: 1.8%, from 9.2% in 1.13.1. Real essays: 2.0%, from 2.7%, with 3.5
