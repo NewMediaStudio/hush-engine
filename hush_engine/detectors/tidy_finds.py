@@ -1,6 +1,6 @@
 """Cuts a find back to the value in it, and drops finds that are only a label or a product code.
 
-"[[4 Oak Road. The]] lease", "[[submitted by Ines Okafor]]" and "State: [[NC, Postcode: 27511]]" cover
+"[[4 Oak Road. The]] lease", "[[submitted by Ines Okafor]]" and "State: [[NC, Postcode: 27599]]" cover
 words that protect nobody. Only words of the sentence or the form are cut, never a digit, and never
 anything from dates, times or amounts of money.
 """
@@ -19,6 +19,7 @@ _AFTER = re.compile(r"(?:[\s,;:/(]+(?:and|or|via|to|at|for|will|between|by|from|
     r"|[.!?]\s+(?:His|Her|My|The|Their) (?:Social Security|phone|email|date of birth|credit card)(?: number)?"
     r"|(?<=[a-z]) (?:Newsletter|(?:Marketing )?Strategy Document|(?:Legal )?Agreement|Report|Policy|Certification|Unveils|Announces|Annual)"
                     r")$")
+_JOINING = re.compile(r"[a-z]{2,5}")
 _OWNER = re.compile(r"(?<=[^\W\d_]{2})['’]s$")
 _BEFORE = re.compile(r"(?:(?i:(?:submitted|signed|issued|written|prepared|reported|approved|requested|owned|managed|manufactured) (?:by|to)|consigned to|harvested on|born on|as of|cvv of|like|being|identifiers?|for|of|at|"
                      r"from|notify|pin|staff|(?:\*\*)?(?:street |home |mailing )?address(?: as|:)(?:\*\*)?|(?:report|overview|information|notice|letter|summary|review|profile|notes?|batch [^ ]{3,20} (?:is|was) produced|dear|ssn|company:) ?(?:for |of |from |to |by )?(?:the )?|(?:blood )?type:?|state:|city:)|[\-*•]|\d\.)\s+(?=\S)")
@@ -34,6 +35,7 @@ _STREET_WORD = re.compile(r"st|street|ave|avenue|rd|road|ln|lane|dr|drive|blvd|b
                           re.IGNORECASE)
 _BUSY = re.compile(r"\b(?:by|from|at|with|between|for|to|of)(?: the)? [*\"]{0,2}$")
 _LEGAL = re.compile(r"\b(?:inc|ltd|llc|llp|corp|corporation|gmbh|ag|plc|co|company|s\.?a|b\.?v|pty|group|holdings|bank)\b\.?", re.IGNORECASE)
+_FIRM_END = re.compile(r"\b(?:inc|ltd|llc|llp|corp|corporation|gmbh|plc|group|holdings|bank)\b\.?$", re.IGNORECASE)
 _UNIT = re.compile(r"\d+(?:[kM]?VA|[kMG]?Hz|ms|k?W|V|A|[GMKT]B|hrs?|min|mg|ml|kg|cm|mm|px|GHz)", re.IGNORECASE)
 _MACHINE = re.compile(r"(?:win|x|amd|arm|base|utf|sha|aes|rsa|http|ipv|i)-?\d{1,4}", re.IGNORECASE)
 _ACCOUNT = re.compile(r"(?:user ?(?:name|id)?|login|handle|account|profile|nick(?:name)?|alias|member|author|by|screen ?name|@|id)[\"'*`]*\s*(?:[:=|>]|is|was)?\s*[\"'*`|>(]*$", re.IGNORECASE)
@@ -64,9 +66,12 @@ def _a_label(e, text: str) -> bool:
     if e.entity_type == "LOCATION":
         if re.fullmatch(r"(?:my|your|her|his|their|our|the) street", value, re.IGNORECASE):
             return after.startswith(" address")
+        # "[[South]] Harrowby": the first half of a town that is no word
+        if value[:1].isupper() and (re.match(r" [A-Z][a-z]", after) or re.search(r"(?:[A-Z]\w+|&|Co\.) $", before)) and (e.recognition_metadata or {}).get("recognizer_name") == "WordModel" or re.search(r"(?:&|Co\.) $", before):
+            return False
         return not _STREET_WORD.fullmatch(value.split()[-1].strip(".,")) and not get_cities_db().is_city(value)
     if re.match(r"(?: Names?)?[*\"']{0,3}\s*[:|]", text[e.end:e.end + 12]) and re.search(r"(?:^|[\n|*\-])[ \t*]*$", before):       # "| Consignee Company | ..."
-        return True
+        return not _FIRM_END.search(value)
     return not _LEGAL.search(value) and not _BUSY.search(before)
 
 
@@ -106,19 +111,29 @@ _WHO = re.compile(r"(?:name|author|owner|contact|manager|driver|patient|tenant|c
 _PHRASE = re.compile(r"Bills?(?= (?:of (?:Lading|Materials|Sale|Rights|Exchange)|Summary|Statement|Payment|Amount|Number|Date)\b)|Bill (?:Summary|Statement|Payment)|(?:Utility|Phone|Electric(?:ity)?|Freight|Hospital|Water|Gas|Unique) Bills?|"
                      r"Green Cards?|County(?= of\b)|Grant(?= (?:of|Agreement|Application|Duration|Amount|Number|Proposal|Research|Program)\b)|Grant (?:Agreement|Application|Amount|Proposal|Research)|"
                      r"(?:Summer|Winter|Autumn|Spring)(?= (?:Campaign|Collection|Sale|Season|Semester|Term)\b)|(?:Summer|Winter) (?:Campaign|Collection|Sale|Season)|Allen(?= (?:wrench|key|bolt|screw))|Title [IVX]+|"
+                     r"(?:(?:Green|ATM|Credit|Debit) )Card|Green(?= Cards?\b)|Sales(?= [A-Z][a-z]|(?: data| figures| team))|Young(?= (?:adults?|people|professionals|children|readers|women|men)\b)|Red Cross|"
                      r"Born(?= on\b)|(?:WHEREOF|Whereof)|Case Law|(?:Hard |Soft )?Art(?= (?:Gallery|Director|Supplies)\b)")
+
+
+# "- Foster a good spirit", "- Mark the boxes", "Contact: Rinse with water": an order, at the start of a line or a sentence
+_START = re.compile(r"(?:^|\n|[.:!?] |[\-*•] |\d\. )[*\"]{0,2}$")
+_ORDER = re.compile(r" (?:a|an|the|your|our|any|all|these|those|strong|new|each|every)\b")
+_GOES_ON = re.compile(r" (?:with|of|from|immediately|thoroughly|slightly|carefully|regularly|between|through)\b|,? this is\b")
 
 
 def _no_person(e, text: str) -> bool:
     """"Monthly Sales Figures", "Machined Parts", "The Shopify Team", "Toyota Camry". Nothing that holds a first name."""
-    from .name_evidence import get_names_database
+    from .name_evidence import _name_words, get_names_database
     names, value, before = get_names_database(), e.text.strip(), text[max(0, e.start - 30):e.start]
     at = e.start + len(e.text) - len(e.text.lstrip())
     if (m := _PHRASE.match(text, at)) and m.end() == at + len(value) and not _WHO.search(before):
         return True
     if value[:1].islower() and before[-1:].isalpha() and e.pattern_name == "party_to_a_case":       # "to provi[[de]] Plaintiff"
         return True
-    words = _words(value)
+    words, after = _words(value), text[e.end:e.end + 20]
+    if len(words) == 1 and value.isalpha() and _START.search(before) and (words[0] in _name_words() and _ORDER.match(after)
+                                                                          or words[0] in _known() and (_ORDER.match(after) or _GOES_ON.match(after))):
+        return True
     if not words or any(names.is_first_name(w.capitalize()) for w in words):
         return False
     if re.search(r" (?:Team|Department|Helpdesk|Rewards)$", value) or _MAKES.search(before):
@@ -160,10 +175,11 @@ def _pieces(e, text: str):
                 start = m.end()
     while True:
         m = _AFTER.search(text[start:end])
-        if m and m.start() > 1:
+        # "12 Oak Road and the", but "12 Rue For, Lyon": a word such as "and" goes on with the sentence
+        if m and m.start() > 1 and (not m.group()[-1:].islower() or not _JOINING.fullmatch(m.group().strip(" ,;:/(")) or re.match(r"[ \n]+\w", text[end:end + 4])):
             end = start + m.start()
             continue
-        if e.entity_type in ("PERSON", "COMPANY") and (m := _OWNER.search(text[start:end])):       # not "St. John's"
+        if e.entity_type in ("PERSON", "COMPANY") and (m := _OWNER.search(text[start:end])):       # not "St. Mary's"
             end = start + m.start()
             continue
         m = _BEFORE.match(text, start, end)

@@ -40,6 +40,7 @@ def test_only_the_value_is_hidden(detector, text, readable, private):
     ("These cookies may be placed by third-party networks.", "third-party"),
     ("**Bill of Lading**\n\nThe goods are in the storage room.", "Bill of"), ("Superior Court, County of Marlow\nThe case was closed.", "County of"), ("Use the Allen wrench for the shelf.", "Allen"),
     ("The defendant shall provide Plaintiff with a copy, in order to close the case.", "provide"),
+    ("Our aims:\n- Foster a friendly mood in the shop\n- Close on time", "Foster"), ("In case of contact: Rinse with plenty of water.", "Rinse"),
     ("The new plan will have a positive impact on the team.", "a positive"),
     ("Temperature is fine, and the respiratory rate is 18.", "respiratory"),
 ])
@@ -49,7 +50,7 @@ def test_labels_and_codes_stay_readable(detector, text, value):
 
 @pytest.mark.parametrize("text,value", [
     ("Username: ITM003\nLast seen: today", "ITM003"), ("Her login is third-party for the portal", "third-party"), ("She lives on Market Street near the station.", "Market Street"),
-    ("The goods were shipped by Harrowgate Logistics Ltd last week.", "Harrowgate Logistics Ltd"), ("Ship it to 12 County Road 4, St. John's, before noon.", "County Road 4"), ("She lives at 14 Pin Oak Street in Leeds.", "14 Pin Oak Street"),
+    ("The goods were shipped by Harrowgate Logistics Ltd last week.", "Harrowgate Logistics Ltd"), ("Ship it to 12 County Road 4, St. Mary's, before noon.", "County Road 4"), ("She lives at 14 Pin Oak Street in Leeds.", "14 Pin Oak Street"),
     ("Name: Bill Payment\nFloor: 2", "Bill"), ("Bill said that he will come.", "Bill"), ("Signed by Grant Okafor in spring.", "Grant Okafor"), ("Please call Nadia Price. The shop is closed.", "Nadia Price"),
     ("He was diagnosed with hypertension in spring.", "hypertension"),
 ])
