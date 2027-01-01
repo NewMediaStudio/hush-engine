@@ -13,6 +13,7 @@ import re
 from typing import Iterable, Iterator, List, Set, Tuple
 
 from .addresses import _UP
+from .own_language import _ZH_NOT, _ZH_WEAK, dates_in, ko_name, names_in, not_a_person, zh_name
 from .structured import Match
 
 _HAN, _KANA, _HANGUL = "\u3400-\u9fff\uf900-\ufaff々〆ヶ", "\u3041-\u309f\u30a1-\u30fa\u30fc", "\uac00-\ud7a3"
@@ -30,11 +31,11 @@ _NOT_OF_A_PERSON = (r"(?:product|company|file|item|brand|event|project|menu|stor
 _NAME_LABEL = (rf"(?:(?<![a-z])(?!{_NOT_OF_A_PERSON}[ _\-]?name)(?:[a-z]+[ _\-]){{0,3}}?(?:[a-z]*name)(?:[ _\-](?:native|local|original|cn|zh|jp|ja|kr|ko|ru|ar|th|kanji|kana|hangul|cyrillic|arabic|chinese|japanese|korean|russian|thai))?|"
                r"(?<![a-z])(?:customer|client|contact|patient|user|owner|recipient|sender|employee|author|assignee|assigned[ _]to|assigned|agent|attn|attention|reporter|reported[ _]by|requester|requested[ _]by|applicant|tenant|beneficiary|holder|"
                r"card[ _]?holder|account[ _]holder|passenger|guest|student|teacher|doctor|physician|manager|member|buyer|seller|shipper|consignee|caller|signed|signed[ _]by|created[ _]by|updated[ _]by|by|from|to|cc|dear|mr|mrs|ms|dr|nickname|alias|"
-               r"signature|signatory|witness|spouse|emergency[ _]contact|next[ _]of[ _]kin|nurse|inspector|driver|insured|payee|payer|subject|person|actor|operator|speaker|host|interviewer|participant|attendee)s?)")
-_OWN_NAME_LABEL = (r"(?:姓名|名字|客户姓名|客户|客戶|顾客|患者姓名|患者名|患者|病人|联系人|聯絡人|收件人|寄件人|收货人|持卡人|申请人|员工|員工|负责人|签名|用户|氏名|お名前|名前|お客様名|お客様|ご担当者|担当者|受取人|送り主|署名|フリガナ|"
-                   r"성명|성함|이름|고객명|고객|환자명|환자|수신인|수령인|받는 ?사람|보내는 ?사람|담당자|신청인|예금주|"
-                   r"ФИО|Ф\.[ ]?И\.[ ]?О\.|Имя|Фамилия|Отчество|Клиент|Пациент|Получатель|Отправитель|Сотрудник|Заявитель|Контактное лицо|Подпись|Ім['’]?я|Прізвище|ПІБ|Одержувач|Клієнт|Име|Фамилно име|"
-                   r"الاسم الكامل|الاسم|اسم العميل|اسم المريض|اسم المستخدم|اسم|العميل|المريض|المستلم|المرسل|الموظف|مقدم الطلب|التوقيع|"
+               r"signature|signatory|witness|spouse|emergency[ _]contact|next[ _]of[ _]kin|nurse|inspector|driver|insured|payee|payer|person|actor|operator|speaker|host|interviewer|participant|attendee)s?)")
+_OWN_NAME_LABEL = (r"(?:姓名|名字|客户姓名|客户|客戶|顾客|患者姓名|患者名|患者|病人|联系人|聯絡人|收件人|寄件人|收货人|持卡人|申请人|员工|員工|负责人|签名|用户|报案人|報案人|投诉人|投訴人|经办人|经手人|承办人|承辦人|建立者|创建人|审批人|法定代表人|监护人|紧急联系人|参会人员|出席|出席者|参加者|申込者|依頼者|作成者|承認者|氏名|お名前|名前|お客様名|お客様|ご担当者|担当者|受取人|送り主|署名|フリガナ|"
+                   r"성명|성함|이름|고객명|고객|환자명|환자|수신인|수령인|받는 ?사람|보내는 ?사람|담당자|참석자|작성자|대표자|신고인|보호자|신청인|예금주|"
+                   r"ФИО|Полное имя|Автор|Исполнитель|Ответственный|Куратор|Присутствовали|Истец|Ответчик|Свидетель|Оператор|Водитель|Ф\.[ ]?И\.[ ]?О\.|Имя|Фамилия|Отчество|Клиент|Пациент|Получатель|Отправитель|Сотрудник|Заявитель|Контактное лицо|Подпись|Ім['’]?я|Прізвище|ПІБ|Одержувач|Клієнт|Име|Фамилно име|"
+                   r"الاسم[ _]الكامل|الاسم|اسم العميل|اسم المريض|اسم المستخدم|اسم|العميل|المريض|المستلم|المرسل|الموظف|المدعي|المدعى عليه|الحضور|الحاضرون|الشاهد|الكفيل|المالك|المستأجر|المستخدم|المُبلّغ|المبلغ عنه|الاسم المفضل|الاسم_المفضل|اسم_العائلة|اللقب|اسم العائلة|الاسم الأول|الضابط المسؤول|مقدم الطلب|التوقيع|"
                    r"ชื่อ-?[ ]?นามสกุล|ชื่อ-สกุล|ชื่อผู้รับ|ชื่อลูกค้า|ชื่อ|ผู้ป่วย|ลูกค้า|ผู้รับ|ผู้ส่ง|พนักงาน|ผู้ติดต่อ|Ονοματεπώνυμο|Όνομα|Επώνυμο|Πελάτης|Ασθενής|Παραλήπτης|שם מלא|שם פרטי|שם משפחה|שם|לקוח|מטופל|नाम|ग्राहक|रोगी|मरीज)")
 _ADDRESS_LABEL = (r"(?:(?<![a-z])(?:[a-z]+[ _\-]){0,3}?(?:address|addr|residence|street|domicile)(?:[ _\-]?(?:line|native|local)?[ _\-]?\d?)?|(?<![a-z])(?:ship(?:ped)?[ _]to|deliver(?:ed)?[ _]to|bill[ _]to|pick-?up(?:[ _]location)?|drop-?off(?:[ _]location)?|location)|"
                   r"地址|住址|通讯地址|收货地址|住所|ご住所|所在地|届け先|주소|배송지|거주지|Адрес(?: доставки| проживания| регистрации)?|Адреса|العنوان|عنوان|ที่อยู่|Διεύθυνση|כתובת|पता)")
@@ -55,7 +56,7 @@ _ZH_TITLE = r"(?:先生|女士|小姐|太太|老师|老師|医生|醫生|大夫|
 _ZH_BEFORE = (r"(?:我叫|名叫|叫做|我是|本人|联系|致电|尊敬的|亲爱的|客户|客戶|患者|病人|用户|顾客|员工|学生|老师|医生|律师|经理|申请人|收件人|联系人|持卡人|房东|租客|由|与|和|给|向|经办人|签署人|业主|司机|乘客|证人|原告|被告|同事|朋友|妻子|丈夫|儿子|女儿|母亲|父亲)")
 _ZH_AFTER = (r"(?:说|表示|申请|提交|来电|签字|签名|签署|先生|女士|小姐|昨天|今天|明天|已经|住在|出生|于|在|的(?:电话|手机|地址|账户|护照|身份证|邮箱|订单|病历|生日)|购买|支付|反映|投诉|要求|预约|负责|打电话|[,，。.;；:：、()（）\s]|$)")
 # Words that begin with a character that is also a last name
-_ZH_WORDS = set("""高兴 高级 高度 高质 高清 高效 高中 高端 高温 高速 方法 方便 方面 方向 方案 方式 安全 安排 安装 安静 安心 时间 时候 时期 时代 明天 平台 成功 成为 成本 成员 成都 成绩 成分 白色 白天 白菜 白酒 黄色 黄金 黄油 黄瓜 金额 金融 金属 金牌 温度 温馨 温水 项目
+_ZH_WORDS = set("""谢谢 謝謝 查到 查无 查無 高兴 高级 高度 高质 高清 高效 高中 高端 高温 高速 方法 方便 方面 方向 方案 方式 安全 安排 安装 安静 安心 时间 时候 时期 时代 明天 平台 成功 成为 成本 成员 成都 成绩 成分 白色 白天 白菜 白酒 黄色 黄金 黄油 黄瓜 金额 金融 金属 金牌 温度 温馨 温水 项目
     计划 关于 关系 关闭 关注 关键 关机 和平 任务 任何 任意 常见 常用 常规 常识 马上 马路 马来 江苏 江西 江南 华为 于是 毛巾 毛衣 石油 石头 万元 万一 钱包 钱币 古代 文件 文化 文字 文章 文本 文档 单位 单价 单独 单元 单击 单号 水果 国家 东西 南京 北京 海南 商品 商店 商业 解决 解释 解锁
     解除 应用 强大 强度 强调 经济 通知 通过 连接 路线 路由 路径 车辆 能力 相关 公司 公里 空间 生活 生日 田园 林业 汤圆 汤面 牛肉 牛奶 牛排 梅花 梅子 兰花 向上 向下 向前 左右 左侧 左边 武器 武术 武汉 康复 雷达 雷雨 金黄 易用 易于 程序 程度 段落 章节 管理 管道 包括 包装 包含 包裹 包子 盛大 盛开 游戏 游客
     游泳 游览 曲线 曲目 阳光 阳台 费用 纪念 纪录 查询 查看 查找 查收 位置 位于 景点 景色 成人 成熟 成立 龙虾 龙井 龙年 童年 童装 童话 谷物 谷歌 季节 季度 严格 严重 祝福 祝您 祝你 贺卡 陶瓷 夏天 夏季 夏日 秦朝 唐朝 宋朝 周末 周一 周二 周三 周四 周五 周六 周日 周年 周期 周围 胡椒 胡萝 朱红 杨梅 杨树 柳树 李子 杜绝 桂花 柏林 莫名 甘蔗 宁静 宁夏 强烈
@@ -93,8 +94,8 @@ _RU_WORD_TOO = re.compile(r"(?:Вер|Надежд|Любов|Роман|Мил�
 _RU_STEMS = sorted({re.sub(r"(?:ий|ій|ей|ай|ь|я|а|й)$", "", n) for n in _RU_GIVEN}, key=len, reverse=True)
 _RU_CAP, _RU_LOW = "А-ЯЁІЇЄҐЂЈЉЊЋЏ", "а-яёіїєґђјљњћџ"
 _CW = rf"[{_RU_CAP}][{_RU_LOW}'’]+(?:-[{_RU_CAP}][{_RU_LOW}]+)?"
-_RU_FIRST = rf"(?:{'|'.join(_RU_STEMS)})(?:ий|ій|ия|ія|ей|ай|ею|ем|ом|ой|ою|ої|ью|ї|ь|я|а|й|у|ю|е|ы|и|і)?(?![{_RU_LOW}])"
-_PATRONYMIC = rf"[{_RU_CAP}][{_RU_LOW}'’]{{2,}}(?:ович|евич|йович|ьич|ич|овна|евна|ична|инична|івна|ївна)(?:а|у|ем|ом|е|ы|ой|и|і)?(?![{_RU_LOW}])"
+_RU_FIRST = rf"(?:{'|'.join(_RU_STEMS)})(?:ий|ій|ия|ія|ию|ии|ием|ея|еем|ее|ей|ай|ею|ем|ом|ой|ою|ої|ью|ї|ь|я|а|й|у|ю|е|ы|и|і)?(?![{_RU_LOW}])"
+_PATRONYMIC = rf"[{_RU_CAP}][{_RU_LOW}'’]{{2,}}(?:ович|евич|йович|ьич|ич|овн|евн|ичн|инічн|івн|ївн)(?:а|у|ем|ом|е|ы|ой|ою|и|і)?(?![{_RU_LOW}])"
 _RU_LAST = rf"[{_RU_CAP}][{_RU_LOW}'’]{{2,}}(?:-[{_RU_CAP}][{_RU_LOW}]+)?(?:ов|ев|ёв|ин|ын|ск|цк|ськ|цьк|енко|ко|чук|юк|ук|як|ян|дзе|швили|ић|ец|ой|ых)(?:ий|ій|ая|а|у|ым|ом|ой|ого|ому|ую|им|ої)?(?![{_RU_LOW}])"
 _CYRILLIC = [re.compile(rf"(?<!\w){p}(?!\w)") for p in (
     rf"(?:{_CW}[ ])?{_CW}[ ]{_PATRONYMIC}(?:[ ]{_RU_LAST})?", rf"{_RU_FIRST}[ ]{_RU_LAST}", rf"{_RU_LAST}[ ]{_RU_FIRST}", rf"{_RU_LAST}[ ]?[{_RU_CAP}]\.[ ]?[{_RU_CAP}]\.?", rf"[{_RU_CAP}]\.[ ]?(?:[{_RU_CAP}]\.[ ]?)?{_RU_LAST}")]
@@ -105,12 +106,16 @@ _RU_ALONE = re.compile(rf"(?<!\w){_RU_FIRST}")
 
 _AR_GIVEN = set("""محمد محمود أحمد احمد مصطفى علي عمر عثمان خالد سعود فهد فيصل سلطان سلمان عبدالله عبدالرحمن عبدالعزيز إبراهيم ابراهيم إسماعيل اسماعيل يوسف يعقوب موسى عيسى داود سليمان حسن حسين حمزة طارق طلال بندر تركي نايف ناصر منصور ماجد مازن وليد هاني هشام سامي سمير رامي زياد ياسر ياسين كمال جمال بلال أنس انس أيمن ايمن أسامة اسامة عادل
     عماد عمار نبيل نادر رائد رشيد راشد صالح صلاح ضياء غسان فادي فارس قاسم لؤي مروان معاذ معتز مهند وائل وسيم بسام باسم جابر جاسم حاتم حازم حامد رياض زكريا زيد سعد سعيد شادي عباس عدنان عصام كريم فاطمة عائشة خديجة مريم زينب نورة نورا نور سارة سلمى ليلى لينا لمى منى مها هدى هند هناء هالة دينا دانا رنا رانيا ريم رشا رغد سعاد سميرة سمية
-    شيماء عبير غادة كوثر لطيفة ملك نادية نجلاء نسرين نوال وفاء ياسمين حنان حصة جميلة بشرى بسمة أسماء اسماء أميرة اميرة إيمان ايمان آمنة رقية روان شهد جواهر موضي نوف العنود أروى إسراء رؤى""".split())
-_AR_WORD_TOO = set("علي كريم سعيد صالح جمال كمال نور ملك منى بسمة بشرى جميلة وفاء حنان شهد عادل راشد نادر ناصر لطيفة أميرة إيمان رياض عباس أسماء اسماء حسن فارس قاسم سعد منصور ماجد جواهر ضياء صلاح هند".split())
+    شيماء عبير غادة كوثر لطيفة ملك نادية نجلاء نسرين نوال وفاء ياسمين حنان حصة جميلة بشرى بسمة أسماء اسماء أميرة اميرة إيمان ايمان آمنة رقية روان شهد جواهر موضي نوف العنود أروى إسراء رؤى
+    عزيز صدام صدّام فاتح ساطع راجح نزار منتصر ظافر زهير زاهر سيف سامر سليم صقر ضاري طه عاصم عامر عباد عبدالملك عبدالكريم عبدالرحيم عبداللطيف عبدالمجيد عبدالحميد عبدالوهاب عبدالناصر عبدالقادر عبدالإله عزام غازي غانم فؤاد فواز فوزي قصي قيس كامل لطفي مؤيد مالك مبارك متعب مجدي محسن محيي مراد مشاري مشعل مصعب معن مقرن ممدوح منذر منير مهدي ناجي نواف هادي هيثم وديع وجدي وسام
+    يحيى يزيد يونس أديب أسعد أشرف أكرم أمجد أمين أنور إدريس إلياس إياد بدر بشار بشير بكر تامر توفيق ثامر جعفر جلال جواد حبيب حسام حسني حكيم حمد حمدان خليفة خليل داني درويش ذياب رأفت رؤوف رافع ربيع رجب رضا رفيق رمزي رمضان آية ابتسام ابتهال أحلام إلهام أمل أماني أميمة بتول تغريد ثريا جمانة جنى حليمة حنين خلود دلال رباب رحاب رزان رنيم روعة رويدا زكية ساجدة سحر سلوى سناء سندس سهام سهى شذى شروق صفاء
+    صفية عفاف علياء فدوى فريدة فيروز لبنى لمياء لين مايا مديحة مروة ميساء ميسون نجوى ندى نهى نهلة نوره هيا هيفاء وداد وجدان يسرى""".split())
+_AR_WORD_TOO = set("علي كريم سعيد صالح جمال كمال نور ملك منى بسمة بشرى جميلة وفاء حنان شهد عادل راشد نادر ناصر لطيفة أميرة إيمان رياض عباس أسماء اسماء حسن فارس قاسم سعد منصور ماجد جواهر ضياء صلاح هند أيمن ايمن آمنة حصة باسم رائد زياد وسيم حازم حاتم شادي ريم مها هدى عبير سلطان عزيز فاتح سليم سيف عامر كامل مالك مبارك محسن منير هادي أمين أنور أسعد بدر بكر جلال جواد حبيب حكيم خليفة خليل رجب رضا رفيق رمضان ربيع آية أحلام إلهام أمل حليمة خلود دلال زكية سحر سناء سهام شروق صفاء وداد يسرى لين هيا ندى غازي غانم صقر منذر مراد".split())
 _AW = r"[\u0620-\u064a\u064b-\u0655\u0670-\u06d3]+"
-_AR_TITLED = re.compile(rf"(?<![{_ARAB}])(?:السيدة?|الآنسة|الدكتورة?|دكتورة?|د\.|الأستاذة?|أستاذة?|أ\.|المهندسة?|م\.|الشيخ|المحامي|العميلة?|المريضة?|الموظفة?|اسمي|الاسم|يدعى|أخي|أختي|زوجي|زوجتي|ابني|ابنتي|عزيزي|عزيزتي) (?P<name>{_AW}(?: {_AW}){{0,5}})")
+_AR_TITLED = re.compile(rf"(?<![{_ARAB}])(?:السيدة?|الآنسة|الدكتورة?|دكتورة?|د\.|الأستاذة?|أستاذة?|أ\.|المهندسة?|م\.|الشيخ|المحامي|اسمي|يدعى|أخي|أختي|زوجي|زوجتي|ابني|ابنتي|عزيزي|عزيزتي) (?P<name>{_AW}(?: {_AW}){{0,5}})")
 _AR_SEQUENCE = re.compile(rf"(?<![{_ARAB}]){_AW}(?: {_AW}){{0,30}}")
 _AR_JOINS = {"بن", "ابن", "بنت", "أبو", "ابو", "أبي", "أم", "آل", "عبد", "بو"}
+_AR_PEOPLE = set("أنا اسمي زوجها زوجته زوجتي زوجي ابنها ابنه ابنته ابنتها أخوه أخته شقيقه صديقي زميلي جاري السيد السيدة الدكتور الدكتورة الأستاذ المهندس المحامي القاضي".split())
 _AR_STOP = set("""في من على إلى الى عن مع هذا هذه ذلك التي الذي أن إن كان كانت قد تم لم لن لا ما هو هي وأريد وأنا وهو وهي أمس اليوم غدا بخصوص بشأن حول بعد قبل عند منذ حتى ثم أو لقد حيث بسبب يريد يرغب طلب اتصل وصل قال قالت ذهب يسكن يعمل تعمل يعيش تعيش كل بعض غير بين خلال ولكن لكن وصلت اتصلت أرسل أرسلت وقع وقعت دفع دفعت أريد الطلب العنوان الرقم الهاتف رقم هاتف عنوان
     البريد العمر الفاتورة الشركة المدينة الملك الأمير شارع طريق حي مدينة مبنى شقة بالأمس صباح مساء الآن""".split())
 
@@ -135,16 +140,17 @@ _D = r"[\d一二三四五六七八九十百]"
 _ZC = rf"[{_HAN}]"
 _ZH_ADDRESS = re.compile(
     rf"(?:(?:中国|中國|台灣|台湾)[ ,]?)?(?:{_ZC}{{1,7}}?(?:特别行政区|自治区|自治州|省|市|区|區|县|縣|镇|鎮|乡|鄉|街道|新区|九龍|九龙|新界|港岛|村)[ ,]?){{0,5}}"
-    rf"{_ZC}{{1,10}}?(?:大道|大街|路|街|道|巷|弄|胡同|里)(?:{_ZC}{{0,3}}段)?[ ,]?{_D}+(?:[\-之]\d+)?(?:号院|號|号|弄|巷)"
-    rf"(?:[ ,]?(?:{_ZC}{{0,8}}?(?:大厦|大廈|小区|花园|广场|中心|公寓|苑))?[ ,]?[A-Za-z]?{_D}+(?:[\-之]\d+)?(?:号楼|栋|棟|幢|座|单元|單元|楼|樓|层|層|室|房|号|號|户)?)*")
+    rf"{_ZC}{{1,10}}?(?:大道|大街|路|街|道|巷|弄|胡同|里)(?:{_ZC}{{0,3}}段)?[ ,]?{_D}+(?:[\-之]\d+)?[ ]?(?:号院|號|号|弄|巷)"
+    rf"(?:[ ,]?(?:[{_HAN}A-Za-z]{{0,10}}?(?:大厦|大廈|小区|花园|广场|中心|公寓|苑|城|大樓|大楼))?[ ,]?[A-Za-z]?{_D}+(?:[\-之]\d+)?(?:号楼|栋|棟|幢|座|单元|單元|楼|樓|层|層|室|房|号|號|户)?)*")
 _ZH_REGION = re.compile(rf"(?:中国|中國)?(?:{_ZC}{{2,3}}(?:省|自治区))?{_ZC}{{2,4}}市{_ZC}{{1,4}}(?:区|區|县|縣)(?:{_ZC}{{1,6}}(?:街道|镇|鎮|乡|路|街))?")
+_KO_REGION = re.compile(rf"(?:서울특별시|서울시|서울|[{_HANGUL}]{{2}}광역시|세종특별자치시|[{_HANGUL}]{{2,4}}도)[ ](?:[{_HANGUL}]{{1,5}}(?:시|군|구)[ ]){{1,2}}[{_HANGUL}\d]{{1,6}}(?:동|읍|면|로|길)(?:[ ][{_HANGUL}]{{2,10}}(?:아파트|빌라|빌딩|타워|오피스텔))?(?:[ ]\d{{1,4}}(?:동|호|층)){{0,3}}")
 _JA_ADDRESS = re.compile(
-    rf"(?:〒?\d{{3}}-\d{{4}}[ ]?)?(?:東京都|北海道|(?:京都|大阪)府|{_ZC}{{2,3}}県)[ ]?(?:[{_HAN}{_KANA}]{{1,8}}?(?:市|区|郡|町|村)){{0,4}}[{_HAN}{_KANA}]{{0,10}}?{_D}+"
+    rf"(?:〒?\d{{3}}-\d{{4}}[ ]?)?(?:東京都|北海道|(?:京都|大阪)府|{_ZC}{{2,3}}県)[ ]?(?:[{_HAN}{_KANA}]{{1,8}}?(?:市|区|郡|町|村)){{0,4}}[{_HAN}{_KANA}]{{0,10}}?(?:\d+|[一二三四五六七八九十]+(?=丁目|番|条))"
     rf"(?:丁目|番地|番|号|条[東西南北]?|[\-−ー]|[東西南北]|\d+)*(?:[ ]?[{_KANA}{_HAN}A-Za-z]{{2,14}}[ ]?\d{{1,4}}(?:号室|階|号|F)?|[ ]?\d{{1,4}}(?:号室|階))?")
 _JA_POSTCODE = re.compile(r"〒[ ]?\d{3}-?\d{4}")
 _KO_ADDRESS = re.compile(
     rf"(?:\(?\d{{5}}\)?[ ])?(?:(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청[남북]|충[남북]|전라[남북]|전[남북]|경상[남북]|경[남북]|제주)(?:특별자치시|특별자치도|특별시|광역시|시|도)?[ ])?(?:[{_HANGUL}]{{1,5}}(?:시|군|구|읍|면)[ ]){{0,3}}"
-    rf"[{_HANGUL}\d]{{1,9}}(?:대로|로|길|동|리|가)[ ]?\d{{1,4}}(?:번길[ ]?\d{{1,4}})?(?:-\d{{1,4}})?(?:번지)?(?:[ ,]{{1,2}}(?:[{_HANGUL}]{{2,10}}(?:아파트|빌딩|빌라|타워|오피스텔)|\d{{1,4}}(?:동|호|층)|지하[ ]?\d층?))*(?!\d)")
+    rf"(?!대로)[{_HANGUL}\d]{{1,9}}(?:대로|(?<!으)(?<!과)로|길|(?<=[{_HANGUL}]{{2}})(?:동|리|가))[ ]?\d{{1,4}}(?!,\d{{3}}|일|\.\d|%|개|회|명|원)(?:번길[ ]?\d{{1,4}})?(?:-\d{{1,4}})?(?:번지)?(?:[ ,]{{1,2}}(?:[{_HANGUL}]{{2,10}}(?:아파트|빌딩|빌라|타워|오피스텔)\d?|[{_HANGUL}]{{2,4}}동(?=[ ,]|$)|\d{{1,4}}(?:동|호|층)|지하[ ]?\d층?))*(?!\d)")
 _RU_STREET = (r"(?:[Уу]л\.|[Уу]лица|[Вв]ул\.|[Вв]улиця|[Пп]р\.|[Пп]р-т\.?|[Пп]росп\.|[Пп]роспект|[Пп]ер\.|[Пп]ереулок|[Пп]ров\.|[Нн]аб\.|[Нн]абережная|[Бб]-р|[Бб]ул\.|[Бб]ульвар|[Шш]\.|[Шш]оссе|[Пп]л\.|[Пп]лощадь|[Пп]р-д|[Пп]роезд|[Мм]кр\.?|[Тт]упик)")
 _RU_TAIL = (r"(?:,?[ ](?:(?:[Дд]ом|[Дд]\.|[Бб]уд\.|[Бб]удинок)[ ]?)?\d{1,4}[А-Яа-яA-Za-z]?(?:/\d{1,4})?(?!\w)|,?[ ](?:корпус|корп\.|к\.|стр\.|строение|литера|лит\.|подъезд|под\.|этаж|эт\.|кв\.|квартира|оф\.|офис|комн\.)[ ]?[\dА-Яа-я]{1,5}(?!\w))")
 _RU_TOWN = rf"(?:(?:г\.|город|м\.|місто|с\.|село|пос\.|пгт|д\.)[ ]?{_CW}|{_CW}(?:-[а-я]+)?(?:-{_CW})?(?:[ ](?:область|обл\.|край|район|р-н))?)"
@@ -153,14 +159,15 @@ _AR_PLACE = r"(?:شارع|طريق|حي|مدينة|مبنى|عمارة|بناي�
 _ADIGIT = r"[\d\u0660-\u0669\u06f0-\u06f9]"
 _AR_PART = rf"{_AR_PLACE}[ ]?(?:رقم )?(?:{_ADIGIT}{{1,6}}|{_AW}(?:[ ](?!(?:و|في|على|من|إلى|قبل|بعد|يوم|أمس)\b){_AW}){{0,3}}(?:[ ]{_ADIGIT}{{1,6}})?)"
 _AR_SEP = r"(?:[ ]?[،,\-–][ ]?|[ ](?=" + _AR_PLACE + r"))"
-_AR_ADDRESS = re.compile(rf"(?<![{_ARAB}]){_AR_PART}(?:{_AR_SEP}(?:{_AR_PART}|{_AW}(?:[ ]{_AW})?(?:[ ]{_ADIGIT}{{1,6}})?|{_ADIGIT}{{1,6}}))+")
+_AR_ADDRESS = re.compile(rf"(?<![{_ARAB}])(?:{_ADIGIT}{{1,5}}[ ])?{_AR_PART}(?:{_AR_SEP}(?:{_AR_PART}|(?:ال{_AW}|دبي|جدة|مكة|أبوظبي|أبو ظبي|الشارقة|عمّان|عمان|بيروت|دمشق|بغداد|تونس|مصر|وسط البلد)(?:[ ](?:ال{_AW}))?(?:[ ]{_ADIGIT}{{1,6}})?|{_ADIGIT}{{4,6}}))+")
 _TH_MARK = r"(?:หมู่บ้าน|หมู่ที่|หมู่|ม\.|ซอย|ซ\.|ถนน|ถ\.|ตำบล|ต\.|แขวง|อำเภอ|อ\.|เขต|จังหวัด|จ\.|อาคาร|ชั้น)"
 _TH_ADDRESS = re.compile(rf"(?:(?:บ้านเลขที่|เลขที่)[ ]?)?(?:\d{{1,4}}(?:/\d{{1,4}})?[ ])?(?:{_TH_MARK}[ ]?(?:{_TW}{{2,24}}|\d{{1,4}})(?:[ ]\d{{1,3}}(?![\d/]))?[ ,]{{0,2}}){{2,8}}(?:กรุงเทพ(?:มหานคร|ฯ)?\.?[ ]?|{_TW}{{3,18}}[ ](?=\d{{5}}))?(?:\d{{5}})?"
                          rf"|{_TH_MARK}[ ]?{_TW}{{2,24}}[ ,]{{1,2}}กรุงเทพ(?:มหานคร|ฯ)?(?:[ ]\d{{5}})?")
-_ADDRESSES = [_ZH_ADDRESS, _ZH_REGION, _JA_ADDRESS, _JA_POSTCODE, _KO_ADDRESS, _RU_ADDRESS, _AR_ADDRESS, _TH_ADDRESS]
+_ADDRESSES = [_ZH_ADDRESS, _ZH_REGION, _JA_ADDRESS, _JA_POSTCODE, _KO_ADDRESS, _KO_REGION, _RU_ADDRESS, _AR_ADDRESS, _TH_ADDRESS]
 # "客户住在上海市...": the words in front are not part of the place
-_LEAD = re.compile(rf"^.*?(?:我住在|住在|位于|位於|地址[是为]|送到|寄到|寄往|搬到|来自|在|到|至|は|が|に)(?=[{_HAN}])")
+_LEAD = re.compile(rf"^.*?(?:我住在|居住[於于在]|住在|位于|位於|地址[是为為]|为|為|是|送到|寄到|寄往|搬到|来自|在|到|至|は|が|に)(?=[{_HAN}])")
 
+_WORK = re.compile(r"\b(?:Lead|Admin|Manager|Team|Services?|Engineer|Director|Officer|Support|Analyst|ID|Infrastructure|Security|Head|Developer|Designer|Department|Desk|Center|Centre|Operations?|Senior|Junior|Assistant|Specialist|Consultant|Coordinator|Agent|Nurse|Doctor|Registrar|Claims|Finance|Sales|Marketing|HR|IT|Product|Project|Chief|Vice|President|Employee|Customer|Client|Status|Priority)\b")
 _LATIN_WORD = rf"[{_UP}][^\W\d_{_OTHER}]*(?:[\-'’][^\W\d_{_OTHER}]+)?"
 _LATIN_NAME = rf"{_LATIN_WORD}(?:[ ](?:(?:al|el|bin|van|de)[ \-])?{_LATIN_WORD}){{1,3}}"
 _OWN = rf"(?P<own>[{_OTHER}]+(?:[ ・·.\-][{_OTHER}]+){{0,4}})"
@@ -188,17 +195,22 @@ def _shaped_as_name(run: str) -> bool:
     """A short run by itself, in another writing system than the rest of the document."""
     run = run.strip(" .")
     if _HAN_NAME.fullmatch(run):
-        return run[:2] not in _ZH_WORDS and run not in _ZH_WORDS
+        known = run[:2] in _ZH_WORDS | _ZH_NOT or run in _ZH_WORDS
+        return not known and (len(run) > 2 and run[0] not in _ZH_WEAK or zh_name(run) or len(run) == 4)
     if _JA_NAME.fullmatch(run) or _JA_KATAKANA.fullmatch(run):
         return True
     if m := _KO_NAME.fullmatch(run):
-        return m["name"] not in _KO_WORDS and run not in _KO_WORDS and run[:2] not in {"고객", "주문", "이메", "전화", "안내", "서비", "한국", "정보"}
+        return ko_name(m["name"]) and m["name"] not in _KO_WORDS and run not in _KO_WORDS and run[:2] not in {"고객", "주문", "이메", "전화", "안내", "서비", "한국", "정보"}
     if re.match(f"[{_ARAB}]", run):
         words = run.split()
         return 1 < len(words) < 7 and not any(w in _AR_STOP for w in words) and (any(w in _AR_GIVEN for w in words) or any(w in _AR_JOINS for w in words[:-1]))
     if re.match(f"[{_CYR}]", run):
         return any(p.fullmatch(run) for p in _CYRILLIC)
     return any(p.fullmatch(run) for p in (_TH_NAME, _TH_TITLED, _GREEK_NAME, _HEB_NAME, _HI_NAME))
+
+
+def plain(word: str) -> str:
+    return re.sub("[\u064b-\u0655\u0670]", "", word)
 
 
 def _arabic_names(text: str) -> Iterator[Tuple[int, int]]:
@@ -217,7 +229,7 @@ def _arabic_names(text: str) -> Iterator[Tuple[int, int]]:
         while i < len(words):
             word = words[i][0]
             compound = word in ("عبد", "أبو", "ابو", "أم") and i + 1 < len(words)
-            if word not in _AR_GIVEN and not compound:
+            if plain(word) not in _AR_GIVEN and not compound:
                 i += 1
                 continue
             j, parts = i + (2 if compound else 1), 1
@@ -225,14 +237,24 @@ def _arabic_names(text: str) -> Iterator[Tuple[int, int]]:
                 w = words[j][0]
                 if w in _AR_JOINS and j + 1 < len(words):
                     j += 2
-                elif w in _AR_GIVEN or re.fullmatch(r"ال\w{2,}ي", w):
+                elif plain(w) in _AR_GIVEN or re.fullmatch(r"ال\w{2,}ي", w) or parts > 1 and re.fullmatch(r"ال\w{3,}", w) and w not in _AR_STOP:
                     j += 1
                 else:
                     break
                 parts += 1
+            told = i and words[i - 1][0] in _AR_PEOPLE
+            after = text[words[j][2]:words[j][2] + 2] if j < len(words) else "-"
+            if parts == 1 and not compound and (told or plain(word) not in _AR_WORD_TOO) and j < len(words) and words[j][0] not in _AR_STOP and (told or not after.strip(" ") or after[0] in "\n,،.;:)(\"" or re.fullmatch(r"ال\w{3,}", words[j][0])):
+                j, parts = j + 1, 2
             if parts > 1 or word == "عبد" or not compound and word not in _AR_WORD_TOO and len(word) > 2:
                 yield words[i][1], words[j - 1][2]
             i = j
+
+
+def _whole_value(text: str, label: "re.Match", run: str) -> bool:
+    """What somebody says after "Customer:" goes on; a name ends the field."""
+    after = text[label.end() + len(run):][:2]
+    return len(run) > 1 and (bool(re.search(r"(?i)name|名|이름|성명|имя|фио|اسم|नाम|ชื่อ", label.group())) or not re.match(r"[ ]?[,.!?。！？،]", after) or after[:2] == ", " and '"' in label.group())
 
 
 def _in_fields(text: str) -> Iterator[Tuple[int, int]]:
@@ -242,7 +264,8 @@ def _in_fields(text: str) -> Iterator[Tuple[int, int]]:
         value = _VALUE.match(text, m.end())
         run = value.group().rstrip(" .'*") if value else ""
         own = _RUN.search(run)
-        if own and not _sentence(own.group()) and len(run) < 46:
+        if own and not _sentence(own.group()) and len(run) < 46 and not not_a_person(run) and not not_a_person(own.group()) and (
+                _shaped_as_name(own.group()) or _whole_value(text, m, run)):
             yield m.end(), m.end() + len(run)
 
 
@@ -251,6 +274,8 @@ def _names(text: str, mixed: bool) -> Iterator[Tuple[int, int]]:
     if mixed:
         for m in _RUN.finditer(text):
             run = m.group().rstrip(" .")
+            if re.match(r"[\"']?[ ]?[:]", text[m.end():m.end() + 3]):
+                continue
             greeted = _GREETS.search(text[max(0, m.start() - 24):m.start()]) and re.match(r"[ ]*(?:$|[,\n!])", text[m.end():m.end() + 6])
             if _shaped_as_name(run) or greeted and not _sentence(run):
                 yield m.start(), m.start() + len(run)
@@ -294,7 +319,8 @@ def _addresses(text: str) -> Iterator[Tuple[int, int]]:
             continue
         plain = not re.search(r"\d|[\u0660-\u0669]", value.group()) and (re.search(r"[的了请您]|です|ます|니다|세요", value.group()) or len(value.group().split()) > 8)
         if not plain:
-            yield m.end(), m.end() + len(value.group().rstrip(" .,'*"))
+            run = re.split(r"[。]|, ?[^\W\d_]{2,8}[:]" + ("" if "(" in value.group() else r"|\)"), value.group())[0]
+            yield m.end(), m.end() + len(run.rstrip(" .,'*"))
     for pattern in _ADDRESSES:
         for m in pattern.finditer(text):
             lead = _LEAD.match(m.group())
@@ -309,19 +335,20 @@ def other_scripts(text: str, people: Iterable[Tuple[int, int]] = ()) -> List[Mat
     if not _ANY.search(text):
         return []
     mixed = 2 * len(re.findall(r"[A-Za-z]", text)) >= len(re.findall(f"[{_OTHER}]", text))
-    names: Set[Tuple[int, int]] = {(a, b) for a, b in _names(text, mixed) if b > a}
+    names: Set[Tuple[int, int]] = {(a, b) for a, b in _names(text, mixed) if b > a and not not_a_person(text[a:b])} | names_in(text, _JA_LAST)
     known = sorted({*people, *names})
     # "Wang Yalin (王雅琳)": either one vouches for the other
     for pattern in (_LATIN_FIRST, _LATIN_LAST):
         for m in pattern.finditer(text):
             run, (a, b) = m["own"], m.span("latin")
-            if _sentence(run) or len(run) > 40:
+            if _sentence(run) or len(run) > 40 or not re.search(r"[(/|\[]", text[m.start():m.end()]) and not _shaped_as_name(run):
                 continue
             if any(x < b and a < y for x, y in known) and run[:2] not in _ZH_WORDS and run not in _KO_WORDS:
                 names.add(m.span("own"))
-            elif m.span("own") in names:
+            elif m.span("own") in names and not _WORK.search(m["latin"]):
                 names.add((a, b))
     result = {Match(a, b, "PERSON", 0.85, "other_script") for a, b in names} | {Match(a, b, "LOCATION", 0.9, "whole_address") for a, b in _addresses(text)}
+    result |= {Match(a, b, "DATE_TIME", 0.9, "spoken_date") for a, b in dates_in(text)}
     # Every later mention, also without the space
     for value in {text[a:b] for a, b in names if _ANY.search(text[a:b])}:
         parts = [w for w in re.split(r"[ ・·]+", value) if w]
@@ -329,4 +356,15 @@ def other_scripts(text: str, people: Iterable[Tuple[int, int]] = ()) -> List[Mat
             edge = "" if re.match(f"[{_HAN}{_KANA}{_HANGUL}{_THAI}]", value) else r"\b"
             for m in re.finditer(edge + r"[ ・·]?".join(map(re.escape, parts)) + edge, text):
                 result.add(Match(m.start(), m.end(), "PERSON", 0.85, "other_script"))
+    for a, b in names:
+        value = text[a:b]
+        # An Arabic family name by itself
+        last = re.search(rf"[ ](ال{_AW})$", value)
+        if last and len(last[1]) > 4 and last[1] not in _AR_STOP | {"الشهري"}:
+            result |= {Match(m.start(), m.end(), "PERSON", 0.8, "other_script") for m in re.finditer(rf"(?<![{_ARAB}]){last[1]}(?![{_ARAB}])", text)}
+        given = value[1:] if re.fullmatch(f"[{_HAN}]{{3}}|[{_HANGUL}]{{3}}", value) else value if re.fullmatch(f"[{_HANGUL}]{{2}}", value) else ""
+        if given and given not in _ZH_WORDS | _KO_WORDS and (text.count(given) > text.count(value) or len(value) == 2):
+            ends = f"(?:이|아|야|은|는|가|를|을|의|에게|이는|이가|랑|이랑)?(?![{_HANGUL}])" if re.match(f"[{_HANGUL}]", given) else f"(?![{_HAN}])"
+            for m in re.finditer(f"(?<![{_HAN}{_HANGUL}])(?P<g>{given}){ends}", text):
+                result.add(Match(*m.span("g"), "PERSON", 0.8, "other_script"))
     return sorted(result)

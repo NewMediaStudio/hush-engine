@@ -253,6 +253,12 @@ Round two: every part of an address (`rest_of_addresses`) and last names alone (
 
 Merged with the third round on IDs and secrets and the second on false alarms. The filter that keeps headings and table labels readable leaves names alone that the document itself proves (`_PROVEN` in `ordinary_text.py`); without that, "Fields" after "Peter Fields" and last names in a column were readable again.
 
+## Other languages
+
+`other_scripts.py` finds names and addresses in other writing systems, `own_language.py` names and dates in documents written in them. Practice halves: 12% of `languages-check` documents still show something, down from 88%; `scripts-check` 0.8%, down from 95%. The word lists and the `scripts` names were written by the same hand, so that second number flatters. The names in `languages` come from Faker.
+
+Still open: Arabic and Hindi names whose parts are not in the lists, two-character Chinese names inside a sentence, a Korean or Chinese first name alone in running text, and last names in Chinese that are also words (高, 安, 方).
+
 ## Names and addresses, the rare misses (31 December 2026, unreleased)
 One readable value spoils a document, so this round counts documents, with all optional models off. On half of an outside set whose misses were not read, documents that
 still show a name or address went from 13.9% to 5.4% (half that was read: 13.5% to 2.1%), with about 2% more false alarms.

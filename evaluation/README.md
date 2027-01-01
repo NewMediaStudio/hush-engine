@@ -41,7 +41,7 @@ short, a filter removed it (with the line in `pii_detector.py`), or its confiden
 ranked by how many documents stop leaking when that one cause is fixed. Values appear only as shapes, such as
 `Aaaa 99`. Documents from `test` and check halves count in the totals only.
 
-`ids-4` holds nine kinds of numbers and codes in 28 ways a value can sit in a document (`ids-4-check` is the unseen half, `ids-4-clean` has nothing private). `--split surnames` holds names standing alone, `ids-3` customer numbers and passwords in nested data, commands and other languages, and `world`
+`ids-4` holds nine kinds of numbers and codes in 28 ways a value can sit in a document (`ids-4-check` is the unseen half, `ids-4-clean` has nothing private). `--split scripts` holds names and addresses in other writing systems inside English documents, `languages` whole documents in Chinese, Japanese, Korean, Russian, Arabic and Hindi with names from Faker (each with `-check`, `-clean` and `-clean-check`). `--split surnames` holds names standing alone, `ids-3` customer numbers and passwords in nested data, commands and other languages, and `world`
 the address forms of many countries. `--split places` and `places-2` hold addresses in parts, in data, over lines and from other countries; `places-clean` holds text that only
 looks like them. As with every practice set, look only at the scores of the `-check` half. The templates of `test` are in
 `held_back_templates.py`: do not open it while you work on detection.
@@ -69,4 +69,5 @@ python -m evaluation --split dev --without lightgbm  # what a component is worth
 ## Outside documents
 
 Some rules were written after studying documents from Nemotron-PII, NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and from Gretel's synthetic documents with personal details, [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+Languages other than English were studied on part of REDACT (Vats et al., *REDACT*, EMNLP 2026, REDACT Dataset Terms).
 None of their texts or values are in this repository. `python -m evaluation.study FILE` scores such a set, and `python -m evaluation.names_in_layouts` tests our own invented names.
