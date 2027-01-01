@@ -271,7 +271,8 @@ _AFTER_ROLE = re.compile(rf"(?<=[A-Za-z]_)(?P<value>{_CAP}(?:_{_CAP})?)(?![\w@])
 
 
 # "Vila Rosa, 32, Centro, 61382-177 Lagoinha / CE": the code and the state tell what it is
-_BRAZIL = re.compile(rf"(?<![\w.])(?:{_CAP}|[A-Z]\.)(?:[ ](?:(?:de|da|do|dos|das|e)[ ])?(?:{_CAP}|\d{{1,3}})){{0,6}}(?:,?[ ](?:-[ ])?(?:[Nn]\.?[ºo°][ ]?)?[{_UP}\dSs][^\n,;:]{{0,40}}){{0,4}}?,?[ ](?:-[ ])?(?:CEP:?[ ]?)?\d{{5}}-?\d{{3}},?[ ](?:-[ ])?{_CAP}(?:[ ](?:(?:de|da|do|dos|das)[ ])?{_CAP}){{0,4}}[ ]?[/\-,][ ]?[A-Z]{{2}}(?!\w)")
+_BRAZIL_HEAD = re.compile(rf"(?<![\w.])(?:{_CAP}|[A-Z]\.)(?:[ ](?:(?:de|da|do|dos|das|e)[ ])?(?:{_CAP}|\d{{1,3}})){{0,6}}(?:(?:,|[ ]-)[ ][^\n,;:]{{1,40}}){{0,4}},?[ ]?$")
+_BRAZIL = re.compile(rf"(?:-[ ])?(?:CEP:?[ ]?)?(?<!\d)\d{{5}}-?\d{{3}},?[ ](?:-[ ])?{_CAP}(?:[ ](?:(?:de|da|do|dos|das)[ ])?{_CAP}){{0,4}}[ ]?[/\-,][ ]?[A-Z]{{2}}(?!\w)")
 
 
 def _addresses(text: str, language: Language) -> Iterator[Match]:
@@ -324,7 +325,9 @@ def find_in_own_language(text: str, people: Iterable[Tuple[int, int]], phones: I
             if not re.fullmatch(r"(?:19|20)\d\d|\d{1,2}", m["value"]) and not re.fullmatch(r"\d{4}-\d\d-\d\d", m["value"]):
                 out.append(Match(m.start("value"), m.end("value"), kind, 0.9, name))
     for m in _BRAZIL.finditer(text) if language.code == "pt" else ():
-        out.append(Match(m.start(), m.end(), "LOCATION", 0.9, "address_own_language"))
+        start = max(0, m.start() - 160)
+        if head := _BRAZIL_HEAD.search(text[text.rfind("\n", 0, m.start()) + 1 if text.rfind("\n", start, m.start()) >= 0 else start:m.start()]):
+            out.append(Match(m.start() - len(head.group()), m.end(), "LOCATION", 0.9, "address_own_language"))
     for m in _ANY_NUMBER.finditer(text):
         if not re.fullmatch(r"(?:\d{1,4}[./\-]){2}\d{2,4}", m["value"]):
             out.append(Match(m.start("value"), m.end("value"), "ID", 0.9, "labelled_number"))

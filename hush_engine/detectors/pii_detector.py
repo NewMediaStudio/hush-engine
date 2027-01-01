@@ -47,6 +47,7 @@ from .structured import find_structured
 from .told_addresses import told_addresses
 from .whole_names import whole_names
 from .word_model import find_unseen, mere_guesses, read
+from .written_facts import written_facts
 
 # Phone number validation using Google's libphonenumber
 try:
@@ -9388,6 +9389,7 @@ class PIIDetector:
         exact += address_runs(text, [*entities, *exact])
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
+        known += written_facts(text)
         known += other_scripts(text, [(x.start, x.end) for x in [*people, *known]])
         known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])
         known += last_names_alone(text, {(x.start, x.end, getattr(x, "kind", None) or getattr(x, "pattern_name", None) or "") for x in [*people, *known]})

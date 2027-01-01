@@ -279,6 +279,8 @@ def same_again(text: str, found: Iterable) -> List[Match]:
     for m in found:
         value = re.sub(r"[^A-Za-z0-9]", "", text[m.start:m.end]).upper()
         digits = sum(c.isdigit() for c in value)
+        if re.fullmatch(r"(?:19|20)\d{2}-\d{2}-\d{2}", text[m.start:m.end]):
+            continue  # a date; it is hidden as one
         letters_only = not digits and m.entity_type == "ID" and re.fullmatch("[A-Z]+", text[m.start:m.end]) and value.lower() not in _ordinary()
         if m.entity_type in _KNOWN_TYPES and 6 <= len(value) <= 34 and (digits >= 4 or letters_only) and len(known) < 200:
             known.setdefault(value, m.entity_type)

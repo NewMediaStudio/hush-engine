@@ -108,3 +108,87 @@ def test_digits_of_other_scripts_keep_their_place():
     assert text[slice(*offsets.to_original(a, a + 9))] == "EK7716402"
     a = clean.index("123")
     assert text[slice(*offsets.to_original(a, a + 3))] == "١٢٣"
+
+
+@pytest.mark.parametrize("text, value", [
+    ("电话：+86 21 6001 2233 转 314", "+86 21 6001 2233 转 314"),
+    ("Тел.: 8 (495) 900-11-22, звоните утром", "8 (495) 900-11-22"),
+    ("昵称：海边的风\n年龄：30", "海边的风"),
+    ("地址：杭州市西湖区文二路77号银泰大厦9楼B座", "杭州市西湖区文二路77号银泰大厦9楼B座"),
+    ("주소는 부산광역시 해운대구 해운대로 88, 우동 아파트 302호입니다", "부산광역시 해운대구 해운대로 88, 우동 아파트 302호"),
+    ("密碼: blue77sky!", "blue77sky!"),
+    ("Пароль: sun2031moon", "sun2031moon"),
+    ("家庭住址: Storgata 12, 0184 Oslo", "Storgata 12, 0184 Oslo"),
+    ("Спросите у Кости, когда он вернётся.", "Кости"),
+    ("他1979年3月5日出生于杭州", "1979年3月5日"),
+    ("[10:31] 상담원: 생년월일이 어떻게 되세요?\n[10:32] 고객: 1981년 2월 9일이요", "1981년 2월 9일"),
+])
+def test_parts_that_used_to_stay_visible(detector, text, value):
+    at = text.index(value)
+    assert not any(c.isalnum() for c in hidden(detector, text)[at:at + len(value)])
+
+
+@pytest.mark.parametrize("text, name", [
+    ("مرحبا تالين، كيف حالك اليوم؟", "تالين"),
+    ("قال لقمان إنه سيحضر غدا.", "لقمان"),
+    ("नमस्ते ओजस, आप कैसे हैं?", "ओजस"),
+    ("Мы с Эльзой обсудили договор.", "Эльзой"),
+    ("Вчера Гурген сказал, что приедет.", "Гурген"),
+    ("어제 소율한테 전화했어요.", "소율"),
+    ("美咲さん、お疲れ様です。", "美咲"),
+    ("你好梓涵，最近怎么样？", "梓涵"),
+])
+def test_first_name_where_only_a_person_fits(detector, text, name):
+    assert name not in hidden(detector, text)
+
+
+@pytest.mark.parametrize("text", [
+    "مرحبا جميعا، نبدأ الآن.", "नमस्ते दोस्तों, कैसे हैं आप?", "Спасибо, коллеги. Привет, Друзья!", "고객에게 안내문을 보냈습니다.",
+    "お客さん、お母さん、皆さん、こちらへどうぞ。", "谢谢大家，再见。",
+])
+def test_greetings_to_nobody_by_name_stay(detector, text):
+    assert hidden(detector, text) == text
+
+
+@pytest.mark.parametrize("text, values", [
+    ("住在新竹市東區光復路二段101巷5弄12號3樓之1，電話是", ["新竹市東區光復路二段101巷5弄12號3樓之1"]),
+    ("分機 2207，市話 (04) 2233-9087", ["2207", "2233-9087"]),
+    ("IG帳號 moon.walker_22 昨天發文", ["moon.walker_22"]),
+    ("那個Monica的直播很好笑，我跟Brandon都笑翻了。", ["Monica", "Brandon"]),
+    ("與會者：曾國禎、范雅淇、詹博宇", ["曾國禎", "范雅淇", "詹博宇"]),
+    ("3. 羅振宏（男，55歲）", ["羅振宏"]),
+    ("淑惠阿姨住在二樓，文雄叔叔住三樓。", ["淑惠", "文雄"]),
+    ("민지야, 내일 봐. 친구 하윤, 그리고 동생 서준은", ["민지", "하윤", "서준"]),
+    ("회사: 경기도 수원시 영통구 삼성로 129번길 8", ["경기도 수원시 영통구 삼성로 129번길 8"]),
+    ("العنوان: 14 نهج الياسمين، صفاقس", ["14 نهج الياسمين", "صفاقس"]),
+    ("ابن عمي حازم يعمل هناك.", ["حازم"]),
+    ("हमारे पड़ोसी गजेंद्र कल आए थे।", ["गजेंद्र"]),
+])
+def test_everyday_ways_to_name_people_and_places(detector, text, values):
+    shown = hidden(detector, text)
+    assert [v for v in values if v in shown] == []
+
+
+def test_programs_and_products_are_no_names(detector):
+    text = "用Excel打開，再用Python處理，Windows版。"
+    assert hidden(detector, text) == text
+    assert "طابعة ليزر" in hidden(detector, "الاسم: طابعة ليزر X200 ملونة")
+
+
+@pytest.mark.parametrize("text, values", [
+    ("老公叫建志，兒子小宇今年五歲。", ["建志", "小宇"]),
+    ("這是佩君，她負責專案。感謝宗翰協助", ["佩君", "宗翰"]),
+    ("病患林○玲，女，42歲", ["林○玲"]),
+    ("أبو فيصل وصل قبل قليل.", ["فيصل"]),
+    ("القاهرة، مصر الجديدة، 18 ش الحجاز", ["القاهرة", "18 ش الحجاز"]),
+    ("저를 그냥 콩이라고 불러 주세요. 소율이라고 불러도 돼요.", ["소율"]),
+])
+def test_more_everyday_ways(detector, text, values):
+    shown = hidden(detector, text)
+    assert [v for v in values if v in shown] == []
+
+
+def test_assistant_and_years_are_no_names_or_numbers(detector):
+    text = "在设定中启用Siri。"
+    assert hidden(detector, text) == text
+    assert "1992-2005" in hidden(detector, "저작권 1992-2005 모든 권리 보유")

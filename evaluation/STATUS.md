@@ -257,6 +257,8 @@ Merged with the third round on IDs and secrets and the second on false alarms. T
 
 `other_scripts.py` finds names and addresses in other writing systems, `own_language.py` names and dates in documents written in them. Practice halves: 12% of `languages-check` documents still show something, down from 88%; `scripts-check` 0.8%, down from 95%. The word lists and the `scripts` names were written by the same hand, so that second number flatters. The names in `languages` come from Faker.
 
+`written_facts.py` hides dates, times and amounts there as in English; `tests/test_same_in_every_language.py` holds all languages to the same list. Count needless finds without dates and amounts.
+
 Still open: Arabic and Hindi names whose parts are not in the lists, two-character Chinese names inside a sentence, a Korean or Chinese first name alone in running text, and last names in Chinese that are also words (高, 安, 方).
 
 ## Names and addresses, the rare misses (31 December 2026, unreleased)
