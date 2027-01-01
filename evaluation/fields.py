@@ -1,0 +1,159 @@
+"""Invented records in Portuguese, Dutch, Russian, Arabic and Chinese: many labels, sentences and layouts.
+
+    python -m evaluation.fields                     # coverage per language and kind, for both halves
+    python -m evaluation.fields --misses pt,ru      # readable values of the "read" half
+
+The halves share no label, no sentence and no value. So a rule that only knows the wordings of the
+read half shows here: its check half stays behind.
+"""
+
+import argparse
+import os
+import random
+import re
+import sys
+from collections import defaultdict
+
+LOCALES = {"pt": "pt_BR", "nl": "nl_NL", "ru": "ru_RU", "ar": "ar_AA", "zh": "zh_CN"}
+# kind: (labels of the read half | labels of the check half), (sentences of each half). The value is _
+RECORDS = {
+    "pt": {
+        "name": ("Nome completo;Paciente;Titular da conta;Responsável;Requerente;Solicitante;Vendedora;Aluno|Nome do cliente;Segurado;Beneficiário;Comprador;Atendente;Testemunha;Professora;Locatário",
+                 "Falei com _ agora há pouco;O contrato foi assinado por _ ontem;_ não compareceu à consulta;Encaminhe isto para _ ainda hoje;Obrigado, _|Quem atendeu foi _ e resolveu tudo;A carta é para _ mesmo;Segundo _, a entrega atrasou;_ pediu demissão na sexta;Abraços, _"),
+        "birth": ("Data de nascimento;Nascimento;Dt. nasc.|DN;Nascido em;Nascida em", "ela nasceu em _ em Recife;nascido aos _, casado|meu filho nasceu dia _;nascida a _, solteira"),
+        "cpf": ("CPF;CPF/MF;CPF do titular|Nº do CPF;CPF (somente números);Documento (CPF)", "inscrito no CPF sob o nº _;meu cpf é _|portador do CPF nº _;o CPF dela é _ viu"),
+        "rg": ("RG;Identidade;Carteira de identidade|RG nº;Registro Geral;Doc. de identidade", "portadora do RG _, residente;RG _ SSP|cédula de identidade nº _, expedida;RG número _ conferido"),
+        "cnh": ("CNH;Nº da CNH|Registro CNH;Carteira de habilitação", "a CNH dele, _, venceu|habilitação nº _ suspensa"),
+        "phone": ("Telefone;Celular;Tel.|WhatsApp;Fone;Contato", "me liga no _ depois;ramal e telefone: _|pode chamar no _ a qualquer hora;o número dela é _"),
+        "email": ("E-mail;Email|E-mail para contato;Correio eletrônico", "manda para _ por favor|respondam em _ até sexta"),
+        "customer": ("Nº do pedido;Código do cliente;Protocolo;Contrato nº|Número da apólice;Ordem de serviço;Chamado;Nº do processo interno", "o protocolo é _, guarde;abri o chamado _ ontem;pedido _ enviado|o sinistro _ foi aberto;a proposta _ está em análise;boleto do contrato _ vencido"),
+        "staff": ("Matrícula;ID do funcionário;Crachá|Registro do servidor;Código do colaborador;Nº funcional", "matrícula _ bateu o ponto;servidora de matrícula nº _|o crachá _ foi bloqueado;funcionário _ desligado"),
+        "address": ("Endereço;Endereço residencial|Logradouro;End.;Endereço de cobrança", "moro na _ faz tempo;entregar na _ até as 18h|residente e domiciliado na _;o escritório fica na _"),
+    },
+    "nl": {
+        "name": ("Naam;Patiënt;Contactpersoon;Aanvrager|Naam klant;Verzekerde;Huurder;Behandelaar", "Ik sprak zojuist met _ hierover;Het contract is getekend door _ en verstuurd;Met vriendelijke groet, _|Volgens _ is het pakket te laat;Stuur dit door naar _ vandaag;Groetjes, _"),
+        "birth": ("Geboortedatum;Geb. datum|Geboren op;Geb.", "zij is geboren op _ te Breda|mijn zoon is op _ geboren"),
+        "bsn": ("BSN;Burgerservicenummer|BSN-nummer;Sofinummer", "haar BSN is _ toch|het burgerservicenummer _ klopt niet"),
+        "phone": ("Telefoon;Mobiel|Tel.nr.;Telefoonnummer", "bel me op _ morgen|bereikbaar via _ na vijven"),
+        "email": ("E-mail;E-mailadres|Mail;Mailadres", "mail naar _ graag|stuur het naar _ svp"),
+        "customer": ("Klantnummer;Ordernummer;Polisnummer|Bestelnummer;Kenmerk;Meldingsnummer;Factuurnummer", "uw melding _ is ontvangen;bestelling _ is verzonden|ticket _ staat nog open;onder dossier _ geregistreerd"),
+        "staff": ("Personeelsnummer;Medewerkersnummer|Personeelsnr.;Medewerker-ID;Badgenummer", "medewerker _ heeft ingeklokt|pas _ is geblokkeerd"),
+        "address": ("Adres;Woonadres|Bezoekadres;Factuuradres", "ik woon op de _ al jaren|bezorgen op _ voor zes uur"),
+    },
+    "ru": {
+        "name": ("ФИО;Пациент;Заявитель;Ответственный|Клиент;Страхователь;Получатель;Истец", "Я говорил с _ сегодня утром;Договор подписал _ вчера;С уважением, _|По словам _ доставка задержалась;Передайте это _ сегодня;Спасибо, _"),
+        "birth": ("Дата рождения;Д.р.|Родился;Год и дата рождения", "родилась _ в Казани|дата рождения сына _ указана"),
+        "passport": ("Паспорт;Серия и номер паспорта|Паспортные данные;Паспорт гражданина РФ", "паспорт _ выдан в Туле|предъявлен паспорт серии _ и справка"),
+        "phone": ("Телефон;Мобильный|Тел.;Контактный номер", "позвоните мне по _ завтра|мой номер _ для связи"),
+        "email": ("Почта;E-mail|Эл. почта;Электронный адрес", "пишите на _ пожалуйста|отправьте на _ до пятницы"),
+        "customer": ("Номер договора;Номер заказа;Обращение №|Полис №;Номер заявки;Лицевой счёт", "ваше обращение _ принято;заказ _ отправлен|по договору _ есть долг;заявка _ закрыта"),
+        "staff": ("Табельный номер;ID сотрудника|Табельный №;Номер пропуска", "сотрудник _ отметился|пропуск _ заблокирован"),
+        "address": ("Адрес;Адрес проживания|Адрес доставки;Место жительства", "живу по адресу _ давно|проживает: _ с семьёй"),
+    },
+    "ar": {
+        "name": ("الاسم;اسم المريض;المدعي|الاسم الكامل;اسم العميل;المستفيد", "تحدثت مع _ هذا الصباح;وقع العقد _ أمس;مع التحية، _|حسب قول _ تأخر الطلب;أرسل هذا إلى _ اليوم;شكرا، _"),
+        "birth": ("تاريخ الميلاد;تاريخ الولادة|المواليد;مواليد", "ولدت في _ في جدة|ولد بتاريخ _ في عمان"),
+        "national": ("رقم الهوية;رقم الإقامة|الهوية الوطنية;رقم الهوية الوطنية", "هويته رقم _ سارية|يحمل بطاقة هوية رقم _ سارية"),
+        "phone": ("الهاتف;الجوال|رقم الجوال;هاتف", "اتصل بي على _ غدا|رقمي هو _ للتواصل"),
+        "email": ("البريد الإلكتروني;الإيميل|البريد;بريد إلكتروني", "راسلني على _ من فضلك|أرسله إلى _ قبل الجمعة"),
+        "customer": ("رقم الطلب;رقم العميل;رقم البلاغ|رقم العقد;رقم الوثيقة;رقم المعاملة", "تم استلام الطلب رقم _ اليوم|القضية رقم _ مؤجلة"),
+        "staff": ("الرقم الوظيفي;رقم الموظف|رقم البطاقة الوظيفية;معرف الموظف", "الموظف رقم _ سجل الدخول|بطاقة الموظف رقم _ موقوفة"),
+    },
+    "zh": {
+        "name": ("姓名;患者;申请人;联系人|客户姓名;被保险人;收件人;负责人", "我刚才和_通了电话;合同由_签署;此致，_|据_说快递晚了;请把这个转给_;谢谢，_"),
+        "birth": ("出生日期;生日|出生年月;出生年月日", "她于_出生在成都|儿子_出生"),
+        "national": ("身份证号;身份证号码|证件号;居民身份证", "身份证号是_请核对|持身份证_办理"),
+        "phone": ("电话;手机|联系电话;手机号", "请打_找我|我的号码是_随时联系"),
+        "email": ("邮箱;电子邮件|电子邮箱;邮件地址", "请发到_谢谢|回复至_即可"),
+        "customer": ("订单号;客户编号;保单号|合同编号;工单号;病历号", "订单_已发货;工单_已关闭|您的申请_已受理;保单_已到期"),
+        "staff": ("工号;员工编号|员工号;胸牌号", "员工_已打卡|工牌_已停用"),
+        "address": ("地址;家庭住址|收货地址;通讯地址", "我住在_很多年了|请送到_门口"),
+    },
+}
+LAYOUTS = [["{k}: {v}\n", '"{k}": "{v}",\n', "- {k}: {v}\n"], ["{k} | {v}\n", "{k} - {v}\n", "**{k}:** {v}\n", "<{k}>{v}</{k}>\n"]]
+AROUND = {
+    "pt": ("Esta ficha foi preenchida pela equipe e não precisa de resposta para nós.\n", "Os dados abaixo são para o atendimento e não devem ser enviados por aqui.\n"),
+    "nl": ("Dit formulier is ingevuld door het team en het hoeft niet terug naar ons.\n", "De gegevens hieronder zijn voor de balie en worden niet op een andere plek bewaard.\n"),
+    "ru": ("Эта форма заполнена сотрудником, отвечать на неё не нужно.\n", "Данные ниже нужны только для обработки запроса.\n"),
+    "ar": ("تم تعبئة هذا النموذج من قبل الفريق ولا حاجة للرد.\n", "البيانات أدناه مخصصة لخدمة العملاء فقط.\n"),
+    "zh": ("本表由工作人员填写，无需回复。\n", "以下资料仅供客服使用。\n"),
+}
+
+
+def _value(kind, language, fake, rng):
+    n = lambda k: "".join(rng.choice("0123456789") for _ in range(k))
+    up = lambda k: "".join(rng.choice("ABCDEFGHJKLMNPRSTUVWXZ") for _ in range(k))
+    if kind == "name":
+        return fake.name() if language in ("zh", "ru", "ar") else f"{fake.first_name()} {fake.last_name()}"
+    if kind == "address":
+        return fake.address().replace("\n", ", ")
+    if kind == "email":
+        return fake.ascii_safe_email() if rng.random() < 0.5 else f"{up(4).lower()}.{up(5).lower()}{n(2)}@{up(6).lower()}.com"
+    if kind == "birth":
+        d, m, y = rng.randint(1, 28), rng.randint(1, 12), rng.randint(1940, 2008)
+        if language == "zh":
+            return rng.choice([f"{y}年{m}月{d}日", f"{y}-{m:02d}-{d:02d}", f"{y}/{m}/{d}", f"{y}.{m:02d}.{d:02d}"])
+        return rng.choice([f"{d:02d}/{m:02d}/{y}", f"{d:02d}.{m:02d}.{y}", f"{d:02d}-{m:02d}-{y}", f"{y}-{m:02d}-{d:02d}"])
+    if kind == "phone":
+        return fake.phone_number()
+    if kind == "cpf":
+        v = fake.cpf()
+        return rng.choice([v, re.sub(r"\D", "", v), v.replace(".", "")])
+    if kind == "rg":
+        return rng.choice([f"{n(2)}.{n(3)}.{n(3)}-{n(1)}", n(9), f"MG-{n(2)}.{n(3)}.{n(3)}", f"{n(2)}.{n(3)}.{n(3)}-X"])
+    if kind == "cnh":
+        return n(11)
+    if kind == "bsn":
+        return n(9)
+    if kind == "passport":
+        return rng.choice([f"{n(4)} {n(6)}", f"{n(2)} {n(2)} {n(6)}", f"{n(4)} № {n(6)}"])
+    if kind == "national":
+        return rng.choice("12") + n(9) if language == "ar" else fake.ssn()
+    if kind == "staff":
+        return rng.choice([n(5), n(6), f"{up(2)}-{n(4)}", f"{up(1)}{n(5)}", f"{n(4)}-{n(1)}"])
+    return rng.choice([n(8), n(6), f"{up(3)}-20{n(2)}-{n(5)}", f"{up(2)}{n(7)}", f"20{n(2)}/{n(5)}", f"{up(3)}-{n(6)}", f"20{n(2)}.{n(6)}", f"{n(3)}-{n(6)}"])
+
+
+def documents(language, half, rounds=6):
+    from faker import Faker
+    fake, rng = Faker(LOCALES[language]), random.Random(f"{language}-{half}")
+    fake.seed_instance(f"{language}-{half}")
+    for _ in range(rounds):
+        for kind, (labels, sentences) in RECORDS[language].items():
+            wordings = [rng.choice(LAYOUTS[half]).replace("{k}", label) for label in labels.split("|")[half].split(";")]
+            wordings += [s.replace("_", "{v}") + "\n" for s in sentences.split("|")[half].split(";")]
+            for wording in wordings:
+                value = _value(kind, language, fake, rng)
+                before, after = (AROUND[language][half] + wording).split("{v}")[:2]
+                yield before + value + after, len(before), len(before) + len(value), kind
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--only", default=",".join(RECORDS))
+    p.add_argument("--misses", default="", help="languages, with commas between them")
+    p.add_argument("--count", type=int, default=40)
+    args = p.parse_args()
+    out, sys.stdout = sys.stdout, open(os.devnull, "w")
+    from hush_engine.detectors import PIIDetector
+    detector = PIIDetector()
+    for language in args.only.split(","):
+        for half in (0, 1):
+            count, missed = defaultdict(lambda: [0, 0]), []
+            for text, a, b, kind in documents(language, half):
+                hidden = {i for e in detector.analyze_text(text) for i in range(e.start, e.end)}
+                left = "".join("█" if i in hidden else text[i] for i in range(a, b))
+                good = not any(c.isalnum() for c in left)
+                count[kind][0] += 1
+                count[kind][1] += good
+                if not good:
+                    missed.append(f"{kind}  {text[max(0, a - 22):a]}[[{left}]]{text[b:b + 12]}".replace("\n", "/"))
+            total, ok = (sum(x[i] for x in count.values()) for i in (0, 1))
+            print(f"{language} {('read', 'check')[half]:5s} {ok / total:6.1%}  " + " ".join(f"{k} {y / n:4.0%}" for k, (n, y) in count.items()), file=out)
+            if not half and language in args.misses.split(","):
+                for line in sorted(random.Random(1).sample(missed, min(args.count, len(missed)))):
+                    print("   ", line, file=out)
+
+
+if __name__ == "__main__":
+    main()

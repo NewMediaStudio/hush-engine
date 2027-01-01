@@ -38,6 +38,8 @@ class Language(NamedTuple):
     case: Pattern
     national: Pattern
     extension: Pattern
+    things: Pattern
+    call: Pattern
     sample: str  # Small words that make a text this language, for tests
 
 
@@ -48,15 +50,21 @@ def _signs(words: str) -> str:
 
 # --- Numbers after a label --------------------------------------------------------------------
 
-_BETWEEN = r"[\"'”]?(?:[ ]\([^()\n]{1,25}\))?[ ]{0,3}(?:n\.?[ºo°][ ]?|nr\.?[ ]?|número[ ]|numero[ ]|no\.[ ]?)?[:=#]?[ ]{0,3}[\"'“]?(?:n\.?[ºo°][ ]?|nr\.?[ ])?"
+_MARKS = r"(?:[ ]?(?:\*\*|[:=|>]|-(?=[ ])){1,4}[ ]?)"
+_BETWEEN = r"[\"'”]?(?:[ ]\([^()\n]{1,25}\))?(?:" + _MARKS + r")?[ ]{0,3}(?:n\.?[ºo°][ ]?|nr\.?[ ]?|número[ ]|numero[ ]|no\.[ ]?)?[:=#]?[ ]{0,3}[\"'“]?(?:n\.?[ºo°][ ]?|nr\.?[ ])?"
 _NATIONAL_VALUE = (r"(?P<value>(?=(?:[^\d\n]{0,8}\d){5})(?:(?:RG|CC|CE|TI|V|E|CI)[ .\-]{1,2})?[A-Z&Ñ]{0,4}[\-.]?\d[\dA-Z]*(?:[.\-/][\dA-Z]+|[ ]\d[\dA-Z]*|[ ][A-Z]{1,3}\d[\dA-Z]*)*(?:[ ]SSP/[A-Z]{2})?)(?!\w)")
 _STAFF_VALUE = r"(?P<value>(?=[A-Z\-./]{0,10}\d)[A-Z]{0,6}(?:[\-./][A-Z]{1,6}){0,2}[\-./]?\d[\dA-Z]*(?:[.\-][\dA-Z]+){0,3})(?![\w%]|[ ](?:€|euros?|%))"
 _CASE_VALUE = r"(?P<value>(?=[^\s\"']{0,20}\d)[A-Z0-9](?:[\w.\-]|/(?=\w)){3,30}(?:[ ]/[ ][A-Z]{2}[ ][A-Z]{1,3}[ ][\d\-]{3,9})?)(?!\w)"
 _ANY_NUMBER = re.compile(
     r"(?<![^\W_])(?i:[a-zäöüß]{3,}(?:nummer|nr\.?|kennung|zeichen|kenmerk)|(?:número|numero|num\.?|n\.?[ºo°]|código|codigo|code|codice|numéro|n[°º]|referencia|referência|référence|riferimento|ref\.?|réf\.?|folio|ticket|protocolo|pedido|commande|bestelling|dossier)"
-    r"(?:[ _](?:de|do|da|del|della|du|di|d['’]|la|el|van)?[ _]?[a-zà-ž]{3,15}){0,3})[\"']?[ ]?[:=#]{1,2}[ ]?[\"']?(?P<value>(?=(?:[^\s\d]{0,8}\d){4})[A-Z0-9][A-Z0-9./\-]{3,30}(?<![./\-]))(?![\w])")
+    r"(?:[ _](?:de|do|da|del|della|du|di|d['’]|la|el|van)?[ _]?[a-zà-ž]{3,15}){0,3})[\"']?(?:" + _MARKS + r"|[ ]?[:=#]{1,2}[ ]?)[\"']?(?P<value>(?=(?:[^\s\d]{0,8}\d){4})[A-Z0-9][A-Z0-9./\-]{3,30}(?<![./\-]))(?![\w])")
 _ACCOUNT = re.compile(r"(?<![^\W_])(?i:conta(?: corrente| poupança)?|cuenta(?: corriente| de ahorros)?|compte(?: courant)?|konto(?:nummer|nr\.?)?|rekening(?:nummer)?|conto(?: corrente)?)(?: n\.?[ºo°]| n[°º])?[ ]?[:#][ ]?(?P<value>\d[\d.\- ]{3,24}\d(?:-[\dXx])?)(?![\w])")
 _USER = re.compile(r"(?<![^\W_])(?i:usuari[oa]|utilizador[a]?|usuári[oa]|utilisateur|utente|benutzer(?:name|in)?|nutzer|gebruiker(?:snaam)?|operador[a]?|operator|operatore|opérateur)[\"']?(?:[ ]?[:=][ ]?[\"']?|[ ])(?P<value>(?=[A-Z]*(?:[A-Z]{4}|[a-z]*[\d_.]))[A-Za-z][\w.\-]{3,30}(?<![.\-]))(?![\w@])")
+# "o chamado 482913 foi fechado": a noun for something with a number, and a number that is no amount, year or date
+_THING_NUMBER = (r"(?:[ ](?:n\.?[ºo°r]\.?|n[°º]|num\.?|nummer|número|numero|numéro|nr\.?|de|é|es|è|ist|is|est|#))?[ ]?[:#]?[ ]?(?P<value>(?=(?:[^\s\d]{0,6}\d){LEAST})[A-Z0-9][A-Z0-9./\-]{3,30}(?<![./\-]))"
+                 r"(?![\w%€$£]|[.,/\-]\w|[ ]?(?:%|€|\$|£|R\$|EUR|USD|BRL|CHF|(?:euro|reai|real|peso|dól|dol|franc|mil|unid|unit|stuk|stück|pessoa|persona|person|client|hora|heure|ore|stunden|uur|dia|día|jour|giorn|tag|dag|km|kg|metr|mètr|pont|point|punt)))")
+_AMOUNT = re.compile(r"\d{1,3}(?:[.]\d{3})+|\d{1,4}([./\-])\d{1,2}\1\d{1,4}")
+_A_PHONE = r"(?P<value>(?:\+|00)?\(?\d[\d ()./\-]{6,18}\d)(?![\w]|[.,/\-]\d)"
 # German and Italian courts: "138 Js 6138/23", "1138/2023 RGNR"
 _COURT_FILE = re.compile(r"(?<![\w./\-])(?:\d{1,4}[ ][A-Z][A-Za-z]{0,3}[ ]\d{1,6}/\d\d(?:\d\d)?|\d{1,6}/(?:19|20)\d\d[ ](?:RGNR|R\.G\.N\.R\.|R\.?G\.?)|C/\d\d/\d{5,7}(?:[ ]/[ ]\w{2}[ ]\w{2}[ ][\d\-]{4,8})?)(?![\w/])")
 
@@ -117,6 +125,8 @@ def _languages() -> Dict[str, Language]:
             re.compile(label("case") + _BETWEEN + f"(?-i:{_CASE_VALUE})", re.IGNORECASE),
             re.compile(label("national") + _BETWEEN + f"(?-i:{_NATIONAL_VALUE})", re.IGNORECASE),
             re.compile(rf"[ ]?[,/(]?[ ]?(?:{d['extension']})[ ]?[:#]?[ ]?\d{{2,6}}\)?(?!\d)", re.IGNORECASE),
+            re.compile(rf"(?<![^\W_])(?:(?P<staff>(?i:{d['people_numbers']}))|(?i:{d['things']}))" + _THING_NUMBER.replace("LEAST", "4")),
+            re.compile(rf"(?<![^\W_])(?:{d['call']})(?![^\W\d_])[^\d\n]{{0,25}}?" + _A_PHONE, re.IGNORECASE),
             " ".join([w for w in d["common"].split() if w not in _ALSO_ENGLISH] * 40))
     return out
 
@@ -214,7 +224,11 @@ def _people(text: str, language: Language, people: List[Tuple[int, int]]) -> Ite
                 end = ends[gap.end()]
             else:
                 break
-        ahead = text[max(0, begin - 24):begin]
+        ahead = text[max(0, begin - 40):begin]
+        # "Sjoukje van den" before "Berg": a first name in no list
+        if (first := re.search(rf"(?<![\w.\-])(?P<first>{_CAP}){language.particle.pattern}$", ahead)) and first.end() - first.end("first") > 1 and not _plain_word(language, first["first"]):
+            begin -= len(ahead) - first.start()
+            ahead = text[max(0, begin - 24):begin]
         if initials := re.search(rf"(?<![\w.]){_INITIALS}$", ahead):
             begin -= len(ahead) - initials.start()
             ahead = text[max(0, begin - 24):begin]
@@ -254,6 +268,10 @@ _LAST_FIRST = re.compile(rf"(?<![\w,.])(?P<last>{_CAP}),(?P<first>{_CAP})(?![\w,
 _WITH_PARTICLE = re.compile(rf"(?<![\w.])(?P<first>[{_UP}][a-zà-ž]{{2,}})[ ](?:de|di|van|von|van de[rn]?|von de[rm]|dos|das|de la)[ ](?P<last>{_CAP})(?!\w)")
 _GLUED = re.compile(rf"(?<![^\W_])(?P<first>[{_UP}][a-zà-ž]{{2,}})(?P<next>[{_UP}][a-zà-ž]{{2,}})(?:[{_UP}][a-zà-ž]+|[{_UP}]{{1,2}}\d{{2,8}}|\d{{1,8}}){{0,6}}(?![^\W_])")
 _AFTER_ROLE = re.compile(rf"(?<=[A-Za-z]_)(?P<value>{_CAP}(?:_{_CAP})?)(?![\w@])")
+
+
+# "Vila Rosa, 32, Centro, 61382-177 Lagoinha / CE": the code and the state tell what it is
+_BRAZIL = re.compile(rf"(?<![\w.])(?:{_CAP}|[A-Z]\.)(?:[ ](?:(?:de|da|do|dos|das|e)[ ])?(?:{_CAP}|\d{{1,3}})){{0,6}}(?:,?[ ](?:-[ ])?(?:[Nn]\.?[ºo°][ ]?)?[{_UP}\dSs][^\n,;:]{{0,40}}){{0,4}}?,?[ ](?:-[ ])?(?:CEP:?[ ]?)?\d{{5}}-?\d{{3}},?[ ](?:-[ ])?{_CAP}(?:[ ](?:(?:de|da|do|dos|das)[ ])?{_CAP}){{0,4}}[ ]?[/\-,][ ]?[A-Z]{{2}}(?!\w)")
 
 
 def _addresses(text: str, language: Language) -> Iterator[Match]:
@@ -305,9 +323,18 @@ def find_in_own_language(text: str, people: Iterable[Tuple[int, int]], phones: I
         for m in pattern.finditer(text):
             if not re.fullmatch(r"(?:19|20)\d\d|\d{1,2}", m["value"]) and not re.fullmatch(r"\d{4}-\d\d-\d\d", m["value"]):
                 out.append(Match(m.start("value"), m.end("value"), kind, 0.9, name))
+    for m in _BRAZIL.finditer(text) if language.code == "pt" else ():
+        out.append(Match(m.start(), m.end(), "LOCATION", 0.9, "address_own_language"))
     for m in _ANY_NUMBER.finditer(text):
         if not re.fullmatch(r"(?:\d{1,4}[./\-]){2}\d{2,4}", m["value"]):
             out.append(Match(m.start("value"), m.end("value"), "ID", 0.9, "labelled_number"))
+    for m in language.things.finditer(text):
+        value, digits = m["value"], sum(c.isdigit() for c in m["value"])
+        if not _AMOUNT.fullmatch(value) and digits >= (4 if m["staff"] and not re.fullmatch(r"(?:19|20)\d\d", value) else 5):
+            out.append(Match(m.start("value"), m.end("value"), "EMPLOYEE_ID" if m["staff"] else "ID", 0.85, "numbered_thing"))
+    for m in language.call.finditer(text):
+        if 7 <= sum(c.isdigit() for c in m["value"]) <= 14 and not _AMOUNT.fullmatch(m["value"]):
+            out.append(Match(m.start("value"), m.end("value"), "PHONE_NUMBER", 0.9, "phone_after_word"))
     for m in _ACCOUNT.finditer(text):
         out.append(Match(m.start("value"), m.end("value"), "BANK_NUMBER", 0.9, "labelled_account"))
     for m in _USER.finditer(text):

@@ -38,9 +38,10 @@ _VALUES = {
     "national": r"[A-Z]{0,5}[\- ]?\d[\d\- ]{4,22}\d[\dA-Z]{0,2}|\d\d[ ]?\d\d,?[ ]?(?:№|No|номер)?[ ]?\d{6,7}",
     "case": r"[A-ZА-Я]{2,4}[ ](?:No[ ]?)?\d{6,12}|[(\[（〔]?\w[\w./\-()\[\]〔〕（）]{2,40}",
     "staff": r"(?:EID|ID|CN)[ ]\d{4,8}(?:[–\-]\d{4,8})?|(?:[0-9A-Fa-f]{2}:){3,7}[0-9A-Fa-f]{2}|\w[\w./\-]{1,40}",
-    "password": r"[!-~]{6,40}", "user": r"[A-Za-z][\w.\-]{2,30}", "account": r"[A-Z]{0,2}\d[\dA-Z\- ]{6,36}\d"}
+    "password": r"[!-~]{6,40}", "user": r"[A-Za-z][\w.\-]{2,30}", "phone": r"(?:\+|00)?[ ]?\(?\d[\d ()\-]{5,18}\d", "account": r"[A-Z]{0,2}\d[\dA-Z\- ]{6,36}\d"}
 _KINDS = {"national": ("NATIONAL_ID", "labelled_national"), "case": ("ID", "labelled_number"), "staff": ("ID", "labelled_staff"), "password": ("PASSWORD", "labelled_password"),
-          "user": ("USERNAME", "labelled_username"), "account": ("BANK_NUMBER", "labelled_account")}
+          "user": ("USERNAME", "labelled_username"), "phone": ("PHONE_NUMBER", "phone_after_word"), "account": ("BANK_NUMBER", "labelled_account")}
+_UNIT = re.compile(r"[ ]?(?:[%€$₽¥￥₩₹元円원万萬億亿千人件个個名位份条條次张張台美岁歲年月日号건명개장회번시]|руб|тыс|млн|чел|шт|долл|евро|лет|дн|кг|км|ريال|درهم|دينار|جنيه|دولار|ألف|مليون|شخص|يوم|سنة|रुपये|रुपए|लाख|हज़ार|हजार|लोग|दिन)", re.IGNORECASE)
 _A_DATE = re.compile(r"\d{1,4}([./\-])\d{1,2}\1\d{1,4}|(?:19|20)\d\d")
 _SPACED = re.compile("[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]")
 
@@ -82,10 +83,15 @@ def _with_labels(text: str) -> Iterator[Match]:
                 good = marked or bool(re.search(r"[_.\d]", value))
             elif kind == "password":
                 good = (marked or digits > 1) and digits > 0 and bool(re.search(r"[A-Za-z!-/]", value)) or (marked and len(value) > 7)
+            elif kind == "phone":
+                good = 7 <= digits <= 15
             elif kind in ("national", "account"):
                 good = digits >= 6
             else:
                 good = digits >= (4 if kind == "staff" and value.isdigit() else 3) and not _A_DATE.fullmatch(value) and (marked or bool(re.search(r"\d[^\W\d]|[^\W\d]\W?\d|\d[/\-]\d", value)) and not re.search(r"\d[^\W\d]{2,}$", value))
+            # "заказ 482913 отправлен", "工单482913已关闭": so many digits are no amount, if no unit follows
+            if kind in ("case", "staff") and not good and digits >= (5 if kind == "staff" else 6) and not _A_DATE.fullmatch(value) and re.fullmatch(r"[\d./\-]+", value):
+                good = not _UNIT.match(text, start + len(value))
             if good and value:
                 yield Match(start, start + len(value), _KINDS[kind][0], 0.9, _KINDS[kind][1])
 
@@ -97,6 +103,17 @@ _OTHER_SHAPES = [("ID", "court_file", re.compile(pattern)) for pattern in (
     r"(?:令和|平成|昭和)\d{1,2}年?[(（][ァ-ヶ\u4e00-\u9fff]{1,3}[)）]第?\d{1,7}号",
     r"(?<!\d)(?:19|20)\d\d(?:가합|가단|가소|고합|고단|고정|나|다|도|노|구합|구단|누|두|드합|드단|르|므|카합|카단|타경|헌마|헌가|머|차|초기|형제)\d{1,7}(?!\d)")] + [
     ("PHONE_NUMBER", "phone_shape", re.compile(r"(?<![\d+])(?:\+7|8)[ \-]?\(\d{3,4}\)[ \-]?\d{2,3}[ \-]?\d\d[ \-]?\d\d(?!\d)")),
+    ("PHONE_NUMBER", "phone_shape", re.compile(r"(?<![\d+])(?:\+7|8)[ \-]\(?\d{3,4}\)?(?:[ \-]?\d{2,3}){2,3}(?!\d)")),
+    ("PERSON", "titled", re.compile(r"(?<!\w)(?:[Гг]-н[аую]?|[Гг]-ж[аеуи]|[Гг]осподин[а-я]?|[Гг]оспож[аеуи])[ ](?:[А-ЯЁ]\.[ ]?){0,2}[А-ЯЁ][а-яё\-]+(?:[ ][А-ЯЁ][а-яё\-]+){0,2}")),
+    ("LOCATION", "address_shape", re.compile(
+        r"(?<!\w)(?:(?:\d{6},[ ]?)?(?:г|с|п|ст|д|к|х|клх|пос|дер|пгт|город|село|посёлок|деревня)\.?[ ][А-ЯЁ][а-яё\-]+(?:[ \-][А-ЯЁа-яё][а-яё\-]+){0,2}(?:[ ]\([^()\n]{2,20}\))?,[ ]?)?"
+        r"(?:ул|улица|пр|просп|проспект|пер|переулок|ш|шоссе|наб|набережная|бул|б-р|бульвар|алл|аллея|пл|площадь|проезд|тупик)\.?[ ][А-ЯЁ0-9][\w.\- ]{1,40},[ ]?(?:д|дом)\.?[ ]?\d{1,4}[а-яА-Я]?"
+        r"(?:[/\-]\d{1,3})?(?:,?[ ](?:к|корп|корпус|стр|строение|кв|квартира|оф|офис|эт|этаж|подъезд|под)\.?[ ]?\d{1,4}(?:/\d{1,3})?){0,4}(?:,[ ]?\d{6})?(?!\d)")),
+    ("LOCATION", "address_shape", re.compile(
+        r"(?:北京|天津|上海|重庆|河北|山西|辽宁|吉林|黑龙江|江苏|浙江|安徽|福建|江西|山东|河南|湖北|湖南|广东|海南|四川|贵州|云南|陕西|甘肃|青海|台湾|臺灣|内蒙古|广西|西藏|宁夏|新疆|香港|澳门|臺北|台北|新北|桃園|臺中|台中|臺南|台南|高雄|新竹)"
+        r"[\u4e00-\u9fff]{1,24}?(?:路|街|道|巷|胡同|弄|村|镇|鎮)[\u4e00-\u9fff]{0,6}?(?:[A-Za-z0-9\-]{1,6}[ ]?(?:号楼|號樓|号|號|座|室|楼|樓|栋|棟|单元|單元|层|層|幢|弄|巷|段|[Ff]))+(?:之\d{1,3})?(?:[ ]?\d{6}(?!\d))?")),
+    ("DATE_TIME", "birth_date", re.compile(r"(?<!\d)(?:19|20)\d\d[./\-年][ ]?\d{1,2}[./\-月][ ]?\d{1,2}[日]?(?!\d)(?=出生|生于|生於|生まれ|생)")),
+    ("PERSON", "titled", re.compile(r"(?<!\w)(?:السيد[ةه]?|الآنس[ةه]|الأستاذ[ةه]?|الدكتور[ةه]?|المهندس[ةه]?|الشيخ[ةه]?|الحاج[ةه]?|المحامي[ةه]?)[ ][ء-ي]{2,}(?:[ ](?:بن|بنت|أبو|ابو|آل|عبد)[ ][ء-ي]{2,}|[ ]ال[ء-ي]{3,}(?=[\s،.,:؛]|$)){0,2}(?!\w)")),
     ("PHONE_NUMBER", "phone_shape", re.compile(r"(?<![\d)])\(0\d{1,3}\)[ ]?\d{3,4}[ \-]?\d{4}(?!\d)")),
     ("PHONE_NUMBER", "phone_extension", re.compile(r"(?<![A-Za-z])[Ee]xt\.?[ ]?\d{2,6}(?!\w)")),
     ("PHONE_NUMBER", "phone_shape", re.compile(r"(?<![\d\-])1[5-8]\d\d-\d{4}(?![\d\-])(?=[^\n]{0,40}[가-힣]|\W)")),
