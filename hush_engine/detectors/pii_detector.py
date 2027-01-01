@@ -9293,7 +9293,7 @@ class PIIDetector:
 
         # Last, the learned model adds what is still readable. It takes nothing away
         if settings.get_enabled_integrations().get("word_model"):
-            seen = [(e.start, e.end) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
+            seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
             more = [PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score,
                               pattern_name=m.kind, recognition_metadata={"recognizer_name": "WordModel"})
                     for m in find_unseen(text, seen)]

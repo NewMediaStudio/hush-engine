@@ -149,11 +149,12 @@ def describe(text: str) -> Page:
 
 
 FOLDER = Path(__file__).resolve().parent.parent / "models" / "words"
-TYPES = {"PERSON": "PERSON", "STREET": "LOCATION", "PLACE": "LOCATION", "NUMBER": "ID", "USERNAME": "USERNAME", "SECRET": "CREDENTIAL"}
+TYPES = {"PERSON": "PERSON", "STREET": "LOCATION", "PLACE": "LOCATION", "NUMBER": "ID", "USERNAME": "USERNAME", "SECRET": "CREDENTIAL", "WHEN": "DATE_TIME"}
 # How much better a kind has to score than "nothing", on average over the words, in natural logarithms
 SCORE = 0.85
-SURE = dict.fromkeys(TYPES, 0.5)
-LEAN = 0.0      # so much does "nothing" have to win by before a word is left alone
+SURE = {"PERSON": 1.0, "STREET": 1.0, "PLACE": 2.0, "NUMBER": 2.0, "USERNAME": 2.0, "SECRET": 2.0, "WHEN": 2.0}
+# The rest of a name that is hidden in part, and a value that is sure elsewhere in the text, need less
+LEAN = 1.5
 
 
 class WordModel:
@@ -247,19 +248,29 @@ def _possible(value: str, kind: str) -> bool:
     return kind != "PERSON" or sum(c.isalpha() for c in value) > 1
 
 
-def find_unseen(text: str, covered: Sequence[Tuple[int, int]]) -> List[Match]:
-    """What the model finds that `covered`, the (start, end) of everything found so far, leaves readable."""
+def find_unseen(text: str, covered: Sequence[Tuple], sure=SURE) -> List[Match]:
+    """What the model finds that `covered`, the (start, end, type) of everything found so far, leaves readable."""
     model = _model()
     if model is None or not text.strip():
         return []
     hidden, out = bytearray(len(text)), []
-    for a, b in covered:
+    names = [(a, b) for a, b, kind in covered if kind == "PERSON"]
+    for a, b, _ in covered:
         hidden[a:b] = b"\1" * (b - a)
-    for a, b, kind, _ in model.find(text):
+    guesses = []
+    for a, b, kind, score in model.find(text, dict.fromkeys(sure, -LEAN), LEAN):
         if kind in ("NUMBER", "USERNAME", "SECRET"):
             a, b = _whole(text, a, b)
-        if not _possible(text[a:b], kind) or kind == "SECRET" and not _secret(text, a, b):
+        if _possible(text[a:b], kind) and (kind != "SECRET" or _secret(text, a, b)):
+            guesses.append((a, b, kind, score))
+    certain = {(kind, text[a:b].lower()) for a, b, kind, score in guesses if score >= sure[kind]}
+    for a, b, kind, score in guesses:
+        if score < sure[kind] and (kind, text[a:b].lower()) not in certain and not (kind == "PERSON" and _beside(text, a, b, names)):
             continue
         if any(c.isalnum() and not hidden[i] for i, c in enumerate(text[a:b], a)):
             out.append(Match(a, b, TYPES[kind], SCORE, "word_model"))
     return out
+
+
+def _beside(text: str, a: int, b: int, names) -> bool:
+    return any(x < b and a < y or text[y:a] in (" ", "-", ". ") or text[b:x] in (" ", "-", ". ") for x, y in names)
