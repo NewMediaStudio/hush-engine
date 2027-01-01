@@ -73,3 +73,33 @@ The rules for other languages were written after studying documents from REDACT 
 None of their texts or values are in this repository. `python -m evaluation.study FILE` scores such a set, and `python -m evaluation.names_in_layouts` and
 `python -m evaluation.values_in_layouts` test our own invented names, addresses, numbers and passwords.
 `python -m evaluation.languages FILE` scores a set per language, and `python -m evaluation.western` tests six languages with invented names and addresses.
+
+## The word model
+
+`hush_engine/detectors/word_model.py` is a small model of our own. It reads a text word by word and adds what the rules leave readable.
+
+**It can also remove a guess.** `mere_guesses` drops a find when all of this is true:
+
+- Its only source is the name finder, or our own patterns for firms, places and headings in bold. Labelled values, exact formats, proven names, later mentions of them, and recognizers that a user adds are never dropped.
+- The model is certain (a margin of 8) that every word of it is ordinary text. English knows each of them (`common_words.txt`, `work_words.txt`), and none is in our lists of first and last names.
+- The text has 40 words or more, and the words around the find are English. The model knows no other language.
+
+`python -m evaluation.names_that_are_words` checks this with people called Grace, Bill, Price or Long. A margin of 4 would remove more, but uncovered names there.
+
+`enabled_integrations["word_model_cuts"] = False` switches only this off. `--without-cuts` does so in the evaluation.
+
+- **Training texts:** Nemotron-PII, NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which is made-up text. Every document of our test and study sets, and near copies of them, were taken out first.
+  In three of four documents the names, addresses, user names and codes are swapped for invented ones, a third of them names in no list, so that the model learns what stands around a value.
+  `tools/word_model_texts.py` does that, and adds texts of its own full of invented people, and texts with nothing private: prose, contracts, tables, logs, code and Python's own manual texts.
+- **No other model's answers** were used, and none of Gretel's documents.
+- **Choices** (size, thresholds) were made on one in thirty documents held out from training, half of them with other values, and on clean texts.
+
+```bash
+python tools/train_word_model.py TRAIN.jsonl --held-out FOLDER      # write the held-out part
+python tools/train_word_model.py TRAIN.jsonl --documents 90000 --mix 0.75 1.0 0.7     # about 20 minutes, 8 GB of disk space for a while
+python -m evaluation.word_model DOCS.jsonl --without-model --save rules.json          # with and without the model
+python -m evaluation.word_model DOCS.jsonl --compare rules.json
+python -m evaluation.needless DOCS.jsonl                            # which rules hide text that protects nobody
+python tools/work_words.py TRAIN.jsonl                               # words of forms and contracts, from the same training texts
+python tools/tune_word_model.py DOCS.jsonl rules.json               # right and wrong additions at each threshold
+```

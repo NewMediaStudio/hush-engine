@@ -50,6 +50,9 @@ DEFAULT_INTEGRATIONS = {
     # Letopis (macOS, about 160 MB, Apache-2.0): finds names the other detectors miss, such as names
     # typed in lower case. Off by default. See detectors/letopis.py
     "letopis": False,
+    # A small word-by-word model of our own, part of the engine. See detectors/word_model.py
+    "word_model": True,         # adds what the rules miss
+    "word_model_cuts": True,    # drops weak guesses that are ordinary English words
 
     # Vision detectors (v1.8.0 - macOS native, replaces OpenCV/pyzbar)
     "vision_face": True,     # Vision VNDetectFaceRectanglesRequest (zero-install)

@@ -118,6 +118,8 @@ _SURNAME_AND_WORD = frozenset("""
     long major notice parks part parts pay plan pool post power price rate rush sales score sharp shift short site small speed staff
     steel street tax terms tool towers unit wage wages water weeks white wood work yard
 """.split())
+_FIRST_IN_COMPOUNDS = frozenset("anti auto bio co cross de eco full geo half high inter intra long low macro micro mid mini multi non off on over part post pre pro re self semi short sub "
+                                "super trans ultra under up well".split())
 _LABEL_BEFORE = re.compile(r"(?:^|[|\n#*\[(•\-]|\d\.)[ \t]*\*{0,2}$")
 _LABEL_AFTER = re.compile(r"\*{0,2}[ \t]*(?:[|:\n*\])]|$)")
 _NAME_FIELD = re.compile(r"(?:(?:first|last|given|family|full|middle|maiden)[ _]?names?|surname|dear|mr|mrs|ms|dr|prof|"
@@ -165,8 +167,64 @@ def _is_field_name(entity, text: str) -> bool:
 _PROVEN = {"other_script", "own_titled_name", "own_whole_name", "own_nickname", "own_last_first", "own_glued_name", "own_name_after_role", "field_person", "last_name_alone", "name_of_email", "name_in_context", "party_to_a_case", "speaker", "done_by", "titled", "whole_name"}
 
 
+# The next label of a form, taken for the value of the one before it: "| Last name | |\n| Date of birth |"
+_FORM_LABEL = re.compile(
+    r"(?:(?:current|home|work|mailing|e-?mail|phone|mobile|contact|emergency|full|first|last|middle|approval|employment|marital|blood|job|user|customer|employee|"
+    r"patient|member|account|national|tax|passport|medical|health|social|security|driver'?s?|license|licence|insurance|policy|plan|beneficiary|record|expiration|expiry|"
+    r"issue|start|end|hire|birth|biometric|government-issued|relationship|racial|ethnic|and|of|to|the|place|device|vehicle|certificate)[ _/\-]+)*"
+    r"(?:date|birth|email|phone|telephone|number|no|id|identifier|address|status|signature|diagnosis|information|details|type|name|title|department|position|age|gender|sex|"
+    r"nationality|occupation|background|employee|patient|contact|password|username|pin|city|state|country|code)\W*", re.IGNORECASE)
+
+
+# "Product Name: ...", "| Chemical name | ...": the label says that no person follows
+_NAME_OF_A_THING = re.compile(r"\b(?:product|chemical|drug|brand|equipment|event|project|protocol|cookie|hazard|item|file|domain|network|device|software|service|course|campaign|"
+                              r"medication|substance|test|system|server|database|table|field|column|function|variable|package|vaccine|material|carrier|trade)[ _]?names?\b[^\w\n]*(?:\w+ ){0,2}$", re.IGNORECASE)
+# "Customer Name:\n[[First]] Name: Ines", "[[Inspector]] Email: ...": the next label
+_REST_OF_LABEL = re.compile(r"(?:['’]s)?(?:[ ][A-Za-z]+){0,2}[ ](?:name|id|identifier|e-?mail|phone|address|number|date|of birth|signature|inspection|details|information|value|type)\b[^\w\n]{0,3}[:|]", re.IGNORECASE)
+_IN_HEADING = re.compile(r"[^\n]*\|[ \t]*\n[ \t]*\|?[ \t]*:?-{2,}[\s|:\-]*(?:\n|$)")
+_AFTER_LABEL = {"labelled_name", "labeled_text_name", "completed_name"}
+_GREETED = re.compile(r"(?i:(?:valued|prospective|esteemed|future|new|fellow) ?\w*|(?:guest|customer|client|supplier|policy ?holder|share ?holder|stake ?holder|supporter|donor|subscriber|member|partner|"
+                      r"parent|student|employee|colleague|resident|tenant|applicant|candidate|reader|user|investor|vendor|patient|participant|passenger|traveler|traveller|volunteer|neighbou?r)s?)")
+
+
+# "- Make: Nissan", "Price per unit", "Total Price: 40", "Sales Tax:", "Parts Used:"
+_MAKE = re.compile(r"(?:^|[\n|])[^\w\n]*(?:make|model|manufacturer|vehicle(?: make)?|trim)[^\w\n]*[:|][^\w\n]*$", re.IGNORECASE)
+_PRICE = re.compile(r"(?:(?:total|unit|list|net|gross|sale|purchase|retail|share|market|base|final) price|price per \w+|price)(?=\W{0,3}(?:per\b|:\W*(?:\d|$|\n)))|sales (?:tax|invoice|order|report|price|volumes?)|(?:spare |auto )?parts (?:used|replaced|needed|list)"
+                    r"|parts(?= (?:used|replaced|needed|list)\b)|sales(?= (?:tax|invoice|order|report)\b)|price(?= per\b)", re.IGNORECASE)
+
+
+def _label_for_a_name(entity, text: str) -> bool:
+    """A label was the only reason to take this for a person, and it was none."""
+    value = entity.text.strip()
+    if value == "N" and text[entity.end:entity.end + 2].upper() == "/A":
+        return True
+    if (entity.recognition_metadata or {}).get("recognizer_name") == "PersonRecognizer":
+        at = entity.start + len(entity.text) - len(entity.text.lstrip())
+        if (m := _PRICE.match(text, at)) and m.end() >= entity.start + len(entity.text.rstrip()):
+            return True
+        if _MAKE.search(text[max(0, entity.start - 30):entity.start]):
+            return not re.search(r"[A-Z][a-z]+ [A-Z][a-z]+", value)
+    if entity.pattern_name == "labeled_greeting":
+        return bool(_GREETED.fullmatch(value))
+    # "Hydroxide" follows from "Sodium Hydroxide"
+    if entity.pattern_name and entity.pattern_name not in _AFTER_LABEL | {"last_name_alone"}:
+        return False
+    from .name_evidence import _ordinary_words, get_names_database, work_words
+    words = [w.lower() for w in re.findall(r"[^\W\d_]{3,}", value)]
+    if _NAME_OF_A_THING.search(text[max(0, entity.start - 40):entity.start]):
+        return not any(get_names_database().is_first_name(w.capitalize()) for w in words)
+    if not words or entity.pattern_name == "last_name_alone" or any(get_names_database().is_name(w.capitalize()) or w not in _ordinary_words() and w not in work_words() for w in words):
+        return False
+    # "Author: Gene Race" is a name, the heading "| Name | Biometric Identifier |" is none
+    return len(words) > 1 and bool(_IN_HEADING.match(text, entity.end)) or bool(_REST_OF_LABEL.match(text, entity.end))
+
+
 def not_a_name(entity, text: str) -> bool:
     """Headings and table labels taken for people: "**Balance Sheet**", "Name | Relationship"."""
+    if entity.entity_type == "PERSON" and entity.pattern_name == "field_person" and _FORM_LABEL.fullmatch(entity.text.strip()):
+        return True
+    if entity.entity_type == "PERSON" and _label_for_a_name(entity, text):
+        return True
     if entity.entity_type != "PERSON" or entity.pattern_name in _PROVEN:
         return False
     # "Password: Green Table" is worth hiding, whatever it was taken for
@@ -247,6 +305,10 @@ def only_ordinary_words(entity, text: str) -> bool:
         # "state-of-the-art", "37-year-old": in the middle of a compound, or without a label right before it
         if "-" in value and value.islower() and any(known) and (re.search(r"[\w]-$", before) or (
                 all(known) and not re.search(r"(?:[:=]|\bby|\bto|@)\W*$|\b(?:user(?:name)?|login|handle)\W+$", before, re.IGNORECASE))):
+            return True
+        # "Post-Production", "eco-friendly": a compound in a heading or a table
+        if re.fullmatch(r"[^\W\d_]+(?:-[^\W\d_]+)+", value) and (all(known) or parts[0] in _FIRST_IN_COMPOUNDS and any(known)) and not re.search(
+                r"(?:[:=@]|\bby)\W*$|\b(?:user(?:[ _]?name)?|login|handle|account)\W+$", before, re.IGNORECASE):
             return True
         # "long-standing", "Cross-Functional": a compound in a sentence. Usernames have a first name in them, or a label
         if (re.fullmatch(r"[^\W\d_]+(?:-[^\W\d_]+)+", value) and re.search(r"[a-z,] $", before) and not _ACCOUNT_LABEL.search(before)

@@ -196,3 +196,63 @@ def test_a_passphrase_keeps_its_first_words():
     text = "Password: my home is on 42 Elm"
     trimmed, = without_labels([PIIEntity("CREDENTIAL", text, 0, len(text), 0.9)], text)
     assert trimmed.text == "my home is on 42 Elm"
+
+
+@pytest.mark.parametrize("text,value", [
+    ("| First name | |\n| Last name | |\n| Date of birth | 1988-03-04 |\n| Phone number | |\n", "Date of birth"),
+    ("| Stage | Cost |\n| --- | --- |\n| Post-Production | 400 |\n| Filming | 900 |\n", "Post-Production"),
+    ("**Eco-Friendly Packaging**\n\nWe use less plastic than before.", "Eco-Friendly"),
+])
+def test_labels_and_compounds_stay_readable(detector, text, value):
+    at = text.index(value)
+    assert not [e.text for e in detector.analyze_text(text) if e.start < at + len(value) and at < e.end]
+
+
+def test_a_user_name_with_a_hyphen_is_still_hidden(detector):
+    for text, value in (("username: eco-friendly\nlast seen today", "eco-friendly"), ("| First name | Ines |\n| Last name | Okafor |", "Okafor")):
+        at = text.index(value)
+        assert any(e.start <= at and at + len(value) <= e.end for e in detector.analyze_text(text))
+
+
+@pytest.mark.parametrize("text,labels,name", [
+    ("| Field | Value |\n|---|---|\n| First Name | Ines |\n| Requested Dates | 3 to 9 May |\n| Date of Birth | 1988-03-04 |\n| Type of Leave | Vacation |\n",
+     ["Requested Dates", "Date of Birth", "Type of Leave"], "Ines"),
+    ("| **Patient Name** | Tomasz Okafor |\n|---|---|\n| **Diagnosis** | Hypertension |\n| **Prescribed Medications** | once daily |\n| **Physician's Signature** | |\n",
+     ["Diagnosis", "Prescribed Medications", "Physician's Signature"], "Tomasz Okafor"),
+])
+def test_the_labels_of_a_form_are_no_names(detector, text, labels, name):
+    people = [(e.start, e.end) for e in detector.analyze_text(text) if e.entity_type == "PERSON"]
+    for label in labels:
+        at = text.index(label)
+        assert not [p for p in people if p[0] < at + len(label) and at < p[1]], label
+    assert any(a <= text.index(name) and text.index(name) + len(name) <= b for a, b in people)
+
+
+def test_a_column_of_names_is_still_hidden(detector):
+    text = "| Customer name | City | Status |\n|---|---|---|\n| Ines Okafor | Porto | open |\n| Tomasz Brandt | Gdansk | closed |\n| Price Hollister | Leeds | open |\n"
+    people = [(e.start, e.end) for e in detector.analyze_text(text) if e.entity_type == "PERSON"]
+    for name in ("Ines Okafor", "Tomasz Brandt", "Price Hollister"):
+        assert any(a <= text.index(name) and text.index(name) + len(name) <= b for a, b in people), name
+
+
+@pytest.mark.parametrize("text,value", [
+    ("Name: N/A\nPhone: N/A\n", "N"),
+    ("Dear Valued Customer,\n\nthe shop is closed on Monday.", "Valued"),
+    ("Dear Guest,\n\nthe pool is closed on Monday.", "Guest"),
+    ("Customer Name:\nFirst Name: Ines\nLast Name: Okafor\n", "First"),
+    ("Two boxes of butter, Price per unit: 7.00", "Price"), ("| Item | Price |\n|---|---|\n| Rope | 4.00 |\n**Parts Used:** rope\n", "Parts"), ("Vehicle\n- Make: Nissan\n- Year: 2019\n", "Nissan"),
+    ("Product Name: Sodium Hydroxide\nProduct Code: none\n", "Sodium Hydroxide"),
+    ("| Employee | Name | Biometric Identifier | Scan |\n|---|---|---|---|\n| 1 | Ines Okafor | left | done |\n", "Biometric Identifier"),
+])
+def test_labels_that_announce_no_person(detector, text, value):
+    at = text.index(value)
+    assert not [e.text for e in detector.analyze_text(text) if e.entity_type == "PERSON" and e.start < at + len(value) and at < e.end]
+
+
+@pytest.mark.parametrize("text,value", [
+    ("Name: Nadia\nPhone: none\n", "Nadia"), ('{"author": "Gene Race", "status": "draft"}', "Gene Race"), ("The order was signed by Vincent Price: two copies.", "Vincent Price"), ("Dear Hunter,\n\nthe shop is closed.", "Hunter"),
+    ("First name: Precious\nDepartment: Billing\n", "Precious"), ("Customer Name: Mark Price\nEmail: none\n", "Mark Price"), ("Inspector Name: Grace Long\nInspector Email: none", "Grace Long"),
+])
+def test_names_after_a_label_are_hidden(detector, text, value):
+    at = text.index(value)
+    assert any(e.start <= at and at + len(value) <= e.end for e in detector.analyze_text(text))

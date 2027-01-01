@@ -18,6 +18,7 @@ from hush_engine.detectors.own_words import _addresses, _languages, find_in_own_
 from hush_engine.detectors.place_parts import find_place_columns, find_place_parts
 from hush_engine.detectors.spoken_values import find_spoken_values
 from hush_engine.detectors.structured import Match, find_structured
+from hush_engine.detectors.word_model import find_unseen
 
 SIZE = 5000
 _UNITS = {
@@ -35,7 +36,7 @@ def _widen_every_code(text):
 
 
 FUNCTIONS = {
-    "whole_addresses": lambda t: whole_addresses(t, t), "whole_code": _widen_every_code,
+    "whole_addresses": lambda t: whole_addresses(t, t), "whole_code": _widen_every_code, "find_unseen": lambda t: find_unseen("a " + t, []),
     "own_languages": lambda t: [(list(_addresses(t, x)), find_in_own_language(f"{x.sample} {t}", [(i, i + 3) for i in range(0, len(t), 40)])) for x in _languages().values()],
     "national_numbers": lambda t: find_national_numbers("дело 案件 " + t),
     "address_runs": lambda t: list(address_runs(t, [Match(i, i + 9, "LOCATION", 0.9, "street") for i in range(0, len(t), 40)])),
