@@ -253,12 +253,25 @@ def _sql(text: str) -> Iterator[Match]:
             at = row.end()
 
 
+# What the left column of a form says: "Date of Birth", "Prescribed Medications", "Signature:"
+_FORM_WORD = re.compile(r"(?i:date|time|birth|e-?mail|phone|number|no|id|identifier|address|status|signatures?|diagnosis|information|details|type|title|department|position|age|gender|sex|notes?|"
+                        r"nationality|occupation|contact|password|username|city|state|country|code|reason|description|amount|total|price|quantity|name|relationship|method|dates?)")
+
+
+def _of_labels(values: List[str]) -> bool:
+    """Is this a column of labels? Then the row above is a row like the others, and no heading: "| First Name | Ines |"."""
+    filled = [v.strip(" *_\t\"") for v in values if re.search(r"[^\W\d_]", v)]
+    labels = sum(v.endswith(":") or bool(kind_of(v)) or any(_FORM_WORD.fullmatch(w) for w in (v.split()[0], v.split()[-1])) for v in filled)
+    return labels > 0 and labels * 4 >= len(filled)
+
+
 def find_place_columns(text: str) -> List[Match]:
     """Address columns of a table. Needs the text with its tabs and rows of spaces."""
     if not _QUICK.search(text):
         return []
     found, heading, delimiter, width, at = [], {}, "", 0, 0
-    for line in text.split("\n"):
+    lines = text.split("\n")
+    for number, line in enumerate(lines):
         if heading and width == len(_cells(line, delimiter)):
             cells = [(at + a, at + b) for a, b in _cells(line, delimiter)]
             found += _row(text, heading, cells)
@@ -270,6 +283,15 @@ def find_place_columns(text: str) -> List[Match]:
                     kinds = {i: k for i, (a, b) in enumerate(cells) if 2 < b - a <= 40 and (k := kind_of(line[a:b]))}
                     if kinds and sum(b > a for a, b in cells) > 1 and not any(re.search(r"\d\d", line[a:b]) for a, b in cells):
                         heading, delimiter, width = kinds, d, len(cells)
+                        first = next(i for i, (a, b) in enumerate(cells) if b > a)
+                        if first in kinds:
+                            below = []
+                            for other in lines[number + 1:number + 30]:
+                                if len(c := _cells(other, d)) != width:
+                                    break
+                                below.append(other[slice(*c[first])])
+                            if _of_labels(below):
+                                heading = {}
                     break
         at += len(line) + 1
     found += _kept(text, [(*m.span("value"), k) for m in _WIDE.finditer(text) if (k := kind_of(m["key"]))])

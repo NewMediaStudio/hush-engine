@@ -212,3 +212,24 @@ def test_a_user_name_with_a_hyphen_is_still_hidden(detector):
     for text, value in (("username: eco-friendly\nlast seen today", "eco-friendly"), ("| First name | Ines |\n| Last name | Okafor |", "Okafor")):
         at = text.index(value)
         assert any(e.start <= at and at + len(value) <= e.end for e in detector.analyze_text(text))
+
+
+@pytest.mark.parametrize("text,labels,name", [
+    ("| Field | Value |\n|---|---|\n| First Name | Ines |\n| Requested Dates | 3 to 9 May |\n| Date of Birth | 1988-03-04 |\n| Type of Leave | Vacation |\n",
+     ["Requested Dates", "Date of Birth", "Type of Leave"], "Ines"),
+    ("| **Patient Name** | Tomasz Okafor |\n|---|---|\n| **Diagnosis** | Hypertension |\n| **Prescribed Medications** | once daily |\n| **Physician's Signature** | |\n",
+     ["Diagnosis", "Prescribed Medications", "Physician's Signature"], "Tomasz Okafor"),
+])
+def test_the_labels_of_a_form_are_no_names(detector, text, labels, name):
+    people = [(e.start, e.end) for e in detector.analyze_text(text) if e.entity_type == "PERSON"]
+    for label in labels:
+        at = text.index(label)
+        assert not [p for p in people if p[0] < at + len(label) and at < p[1]], label
+    assert any(a <= text.index(name) and text.index(name) + len(name) <= b for a, b in people)
+
+
+def test_a_column_of_names_is_still_hidden(detector):
+    text = "| Customer name | City | Status |\n|---|---|---|\n| Ines Okafor | Porto | open |\n| Tomasz Brandt | Gdansk | closed |\n| Price Hollister | Leeds | open |\n"
+    people = [(e.start, e.end) for e in detector.analyze_text(text) if e.entity_type == "PERSON"]
+    for name in ("Ines Okafor", "Tomasz Brandt", "Price Hollister"):
+        assert any(a <= text.index(name) and text.index(name) + len(name) <= b for a, b in people), name
