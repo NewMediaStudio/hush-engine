@@ -62,3 +62,9 @@ def test_rare_wordings(detector, text, value):
 ])
 def test_ordinary_sentences_stay_readable(detector, text):
     assert [e.text for e in detector.analyze_text(text)] == []
+
+
+def test_an_address_ends_where_the_sentence_goes_on(detector):
+    text = "Carla Smith, 5850 Harbour View Lane, Montreal, QC H3B 4T6 and Dana Whitlock agree.\nPaid in full."
+    found = [e.text for e in detector.analyze_text(text) if e.entity_type == "LOCATION"]
+    assert found == ["5850 Harbour View Lane, Montreal, QC H3B 4T6"]
