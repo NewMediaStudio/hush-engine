@@ -974,6 +974,8 @@ class FileRouter:
                     })
                 print(f"Detected {len(face_detections)} face(s)", file=sys.stderr)
             except ImportError as e:
+                if sys.platform == "darwin":     # never say a picture was checked when it was not
+                    raise
                 print(f"Face detection error: {e}", file=sys.stderr)
 
         # Detect QR codes
@@ -993,6 +995,8 @@ class FileRouter:
             if qr_detections:
                 print(f"Detected {len(qr_detections)} QR code(s)", file=sys.stderr)
         except ImportError as e:
+            if sys.platform == "darwin":     # never say a picture was checked when it was not
+                raise
             print(f"QR code detection error: {e}", file=sys.stderr)
 
         # Detect barcodes
@@ -1012,6 +1016,8 @@ class FileRouter:
             if barcode_detections:
                 print(f"Detected {len(barcode_detections)} barcode(s)", file=sys.stderr)
         except ImportError as e:
+            if sys.platform == "darwin":     # never say a picture was checked when it was not
+                raise
             print(f"Barcode detection error: {e}", file=sys.stderr)
 
         # Apply spatial filtering for improved precision
@@ -1188,6 +1194,8 @@ class FileRouter:
                 if face_detections:
                     print(f"Page {page_num}: Detected {len(face_detections)} face(s)", file=sys.stderr)
             except ImportError as e:
+                if sys.platform == "darwin":
+                    raise
                 print(f"Page {page_num}: Face detection error: {e}", file=sys.stderr)
 
         # Detect QR codes in this page if enabled
@@ -1206,6 +1214,8 @@ class FileRouter:
                 if qr_detections:
                     print(f"Page {page_num}: Detected {len(qr_detections)} QR code(s)", file=sys.stderr)
             except ImportError as e:
+                if sys.platform == "darwin":
+                    raise
                 print(f"Page {page_num}: QR code detection error: {e}", file=sys.stderr)
 
         # Detect barcodes in this page if enabled
@@ -1224,6 +1234,8 @@ class FileRouter:
                 if barcode_detections:
                     print(f"Page {page_num}: Detected {len(barcode_detections)} barcode(s)", file=sys.stderr)
             except ImportError as e:
+                if sys.platform == "darwin":
+                    raise
                 print(f"Page {page_num}: Barcode detection error: {e}", file=sys.stderr)
 
         print(f"Page {page_num}: Found {len(page_detections)} total detections", file=sys.stderr)
@@ -1536,6 +1548,10 @@ class FileRouter:
 
                 scrubbed_pages.append(page_image)
                 print(f"Page {page_num}: No redactions", file=sys.stderr)
+
+        # A very large page has its own resolution, which the redacted picture does not know
+        for original, page in zip(page_images, scrubbed_pages):
+            page.info["dpi"] = original.info.get("dpi", (self.pdf_processor.dpi,) * 2)
 
         # Convert scrubbed images to PDF
         self.output_pdf_processor.images_to_pdf(scrubbed_pages, output_path)

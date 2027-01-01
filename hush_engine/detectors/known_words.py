@@ -54,6 +54,16 @@ _JOINED = re.compile(r"(?<![\w@./\\\-#=?&%:])[a-z]{8,24}(?![\w@/\\=]|[.\-]\w)")
 _INITIAL = re.compile(r"(?:\b(?i:contact|supervisor|manager|user|users|author|team includes|including|by|from|hello|hi|dear|i['’]m|signed|regards|thanks),?[ \n*]{1,4}|^[*\[<]{1,3})(?P<v>[a-z][a-z]{4,20})(?=[*\]>]{0,3}[:,.\s]|$)", re.MULTILINE)
 
 
+_DOTTED = re.compile(r"(?<![\w@./\\\-#=?&%:])(?P<a>[A-Z]?[a-z]{2,14})\.(?P<b>[A-Z]?[a-z]{4,20})(?![\w@/\\=(]|[.\-]\w)")
+# What follows the full stop in a file name, a web address or a line of code
+_ENDINGS = set("json html jpeg docx xlsx pptx conf config yaml toml local tiff heic text info name online store tech site club academy design cloud agency email software value length split join append format "
+               "index items keys values print write read open close update delete create service".split())
+_WHO = re.compile(r"\b(?i:such as|including|clerk|manager|agent|author|user|username|login|account|contact|between|and|by|to|for|from),? [*\"'`]{0,3}(?P<v>[a-z]{9,22}(?:-[a-z]{3,10})?)(?=[*\"'`]{0,3}[,.;:\n)]| and\b)")
+
+
+_WORDLIKE = re.compile(r"(?:ity|time|tide|tion|sion|ment|ness|ship|able|ible|ally|ing|ism|ist|ists|ville|land|burg|town|wise|like|less|ful|ware|works?|base|book|down|ical|ous|ed|ly)$")
+
+
 def _splits(word: str, names, ordinary) -> bool:
     """"annaharper": a first and a last name run together, and no word with an ending."""
     if word in ordinary or any(word.endswith(e) and word[:-len(e)] in ordinary for e in ("s", "ed", "er", "ing", "ly", "ness", "al", "able", "ment", "ship", "less")):
@@ -73,6 +83,14 @@ def _users(text: str) -> Iterator[Match]:
     for m in _JOINED.finditer(text):
         if _splits(m.group(), names, ordinary):
             yield Match(*m.span(), "USERNAME", 0.8, "two_names_joined")
+    for m in _DOTTED.finditer(text):        # "petra.quillfeather", "petraal-quill"
+        a, b = m["a"].lower(), m["b"].lower()
+        if a in names.first_names and a not in ordinary and b not in ordinary and b not in _ENDINGS:
+            yield Match(*m.span(), "USERNAME", 0.8, "first_dot_last_name")
+    for m in _WHO.finditer(text):           # "contact our clerk, petraquill,"
+        word = m["v"]
+        if word not in ordinary and word not in names.first_names and word not in names.last_names and not _WORDLIKE.search(word) and any(word[:i] in names.first_names and word[:i] not in ordinary and word[i:] not in ordinary for i in range(4, len(word) - 3)):
+            yield Match(*m.span("v"), "USERNAME", 0.8, "first_name_and_more")
     for m in _INITIAL.finditer(text):       # "tvossler"
         word = m["v"]
         if word not in ordinary and word[1:] in names.last_names and word[1:] not in ordinary and word not in names.last_names and word not in names.first_names and len(word) > 5:
@@ -110,6 +128,15 @@ _VALUES = [(re.compile(p, f), t, n) for p, f, t, n in (
     (r"\b(?:digital )?(?:signature|seal(?: number)?|security code|access code|passcode|verification code|authori[sz]ation code)\b(?: for [\w ]{3,30})?" + _B + r"(?:is|:|=|#)?" + _B + r"(?P<v>\d{4,8})(?![\w\-/]|[.,:]\d)", re.I, "CREDENTIAL", "code"),
     (r"\b(?:address|destination|located at|resid(?:es|ing|ents) (?:in|of)|valid for residents of|area of|via|in the)\b:?" + _B + r"\n?[ \t]*(?:the )?(?P<v>\d{4,7})(?=(?: post(?:al )?code| zip| area|,? city of)|\.|[ \t]*(?:\n|$))", re.I, "LOCATION", "postcode"),
     (r"\b(?:store|shop|office|clinic|warehouse)\b[^\n.]{0,20} (?:at|in|near) (?P<v>(?-i:[A-Z]\d[A-Z] ?\d[A-Z]\d))\b", re.I, "LOCATION", "postcode"),
+    # A number that a narrow column cuts short: "(212) 555-01..."
+    (r"(?<![\w(])\(?\d{3}\)?[ .\-]?\d{3}-\d{1,3}(?=\.{2,3}|…)", 0, "PHONE_NUMBER", "cut_short"),
+    (r"\bPIN\b(?:[ \t]+[\w']+){1,9}[ \t]+(?:is|was|to):?[ \t]+" + _B + r"(?P<v>\d{4,8})(?![\w\-/%]|[.,:]\d)", 0, "CREDENTIAL", "pin"),
+    (r"\b(?:CVV2?|CVC2?|CID|card security code)\b(?: (?:code|number))?" + _B + r"(?:is|of|was|:|=)?" + _B + r"(?P<v>\d{3,4})(?![\w\-/%]|[.,:]\d)", 0, "CREDENTIAL", "card_code"),
+    # "visitor_id=k3j9x2m8qa": a cookie or a tracking code, not "width=1200px"
+    (r"(?<![\w&?/])_?[a-zA-Z][\w\-]{2,30}=(?=[\w\-]*[a-zA-Z])(?=[\w\-]*\d[\w\-]*\d)[\w\-]{8,200}(?![\w=(])", 0, "CREDENTIAL", "name_and_code"),
+    (r"(?<![\w\-])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{32,128}(?![\w\-])", 0, "ID", "long_hash"),
+    (r"\b(?:[Oo]rder|[Ii]nvoice|[Cc]laim|[Tt]icket|[Cc]ase) (?:number|no\.|ID) ?[:#]?" + _B + r"(?:is )?(?P<v>\d{4,12})(?![\w\-/%]|[.,:]\d)", 0, "ID", "order_number"),
+    (r"\b(?:(?:COMMONWEALTH|STATE|Commonwealth|State) OF |(?:COMMONWEALTH|STATE|Commonwealth|State) of |(?:your |home )?[Ss]tate:[*_ \t]{0,4}\n{0,2}[ \t]*)(?P<v>A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])(?!\w)", 0, "LOCATION", "state_code"),
     (r"\$2[abxy]?\$\d\d\$[^\s\"'<>,]{6,80}", 0, "CREDENTIAL", "hash"),
     (r"\b(?:password|passwd|pwd|pass|secret)?_?hash\b[\"']?\s*[:=]\s*[\"'](?P<v>(?=[^\"'\n]*\d)[^\"'\s]{8,200})[\"']", re.I, "CREDENTIAL", "hash"),
     # "New Quillport", "Tamblehaven": only after a word that leads to a place

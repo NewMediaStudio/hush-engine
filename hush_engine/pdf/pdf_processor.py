@@ -2,13 +2,15 @@
 PDF Processor - Convert PDFs to images and back for secure redaction
 """
 
+import re
 import sys
+from itertools import groupby
 from typing import Generator, List, Tuple
 
 from PIL import Image
 
 try:
-    from pdf2image import convert_from_path
+    from pdf2image import convert_from_path, pdfinfo_from_path
 except ImportError:
     print("Error: pdf2image not installed. Run: pip install pdf2image", file=sys.stderr)
     print("Note: pdf2image requires Poppler. On macOS: brew install poppler", file=sys.stderr)
@@ -19,6 +21,9 @@ try:
 except ImportError:
     print("Error: img2pdf not installed. Run: pip install img2pdf", file=sys.stderr)
     raise
+
+# A1 at 400 dots per inch has 124 million. Pillow refuses pictures over 179 million
+MOST_PIXELS = 150_000_000
 
 
 class PDFProcessor:
@@ -36,6 +41,30 @@ class PDFProcessor:
                  Higher = better quality but larger files
         """
         self.dpi = dpi
+
+    def _render(self, pdf_path: str, first: int = None, last: int = None) -> List[Image.Image]:
+        """The pages as pictures. A page that would be too large to handle, such as A0, gets a lower
+        resolution. That depends on its size only, so finding and redacting see the same picture."""
+        first = first or 1
+        info = pdfinfo_from_path(pdf_path)
+        last = min(last or info["Pages"], info["Pages"])
+        sizes = pdfinfo_from_path(pdf_path, first_page=first, last_page=last)
+        images = []
+        for page in range(first, last + 1):
+            size = next((v for k, v in sizes.items() if re.fullmatch(rf"Page\s+{page} size", k)), "")
+            points = [float(x) for x in re.findall(r"[\d.]+", str(size))[:2]]
+            square_inches = points[0] * points[1] / 72 ** 2 if len(points) == 2 else 0
+            dpi = self.dpi
+            if square_inches * dpi ** 2 > MOST_PIXELS:
+                dpi = max(1, int((MOST_PIXELS / square_inches) ** 0.5))
+            images.append((page, dpi))
+        pages = []
+        for dpi, run in groupby(images, key=lambda x: x[1]):
+            run = [page for page, _ in run]
+            for image in convert_from_path(pdf_path, dpi=dpi, fmt="png", thread_count=2, first_page=run[0], last_page=run[-1]):
+                image.info["dpi"] = (dpi, dpi)
+                pages.append(image)
+        return pages
 
     def pdf_to_images(self, pdf_path: str, first_page: int = None, last_page: int = None) -> List[Image.Image]:
         """
@@ -55,14 +84,7 @@ class PDFProcessor:
         try:
             # Convert PDF to images at specified DPI
             # pdf2image returns RGB images by default
-            images = convert_from_path(
-                pdf_path,
-                dpi=self.dpi,
-                fmt='png',  # Internal format
-                thread_count=2,  # Use 2 threads for faster processing
-                first_page=first_page,
-                last_page=last_page
-            )
+            images = self._render(pdf_path, first_page, last_page)
 
             print(f"Converted PDF to {len(images)} page(s) at {self.dpi} DPI", file=sys.stderr)
             return images
@@ -89,8 +111,6 @@ class PDFProcessor:
         Yields:
             List of (page_number, PIL Image) tuples for each batch
         """
-        from pdf2image import pdfinfo_from_path
-
         try:
             info = pdfinfo_from_path(pdf_path)
             total_pages = info.get('Pages', 0)
@@ -108,14 +128,7 @@ class PDFProcessor:
             batch_end = min(batch_start + batch_size - 1, total_pages)
 
             try:
-                images = convert_from_path(
-                    pdf_path,
-                    dpi=self.dpi,
-                    fmt='png',
-                    thread_count=2,
-                    first_page=batch_start,
-                    last_page=batch_end
-                )
+                images = self._render(pdf_path, batch_start, batch_end)
 
                 # Pair each image with its page number
                 batch = [
@@ -163,7 +176,11 @@ class PDFProcessor:
 
             # Create PDF from image bytes
             # The images do not say their resolution, and img2pdf would assume 96 DPI
-            pdf_bytes = img2pdf.convert(image_bytes_list, layout_fun=img2pdf.get_fixed_dpi_layout_fun((self.dpi, self.dpi)))
+            dpis = iter([img.info.get("dpi", (self.dpi, self.dpi)) for img in images])
+
+            def layout(width, height, _):
+                return img2pdf.get_fixed_dpi_layout_fun(next(dpis))(width, height, None)
+            pdf_bytes = img2pdf.convert(image_bytes_list, layout_fun=layout)
 
             # Write to file
             with open(output_path, 'wb') as f:

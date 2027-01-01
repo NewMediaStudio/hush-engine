@@ -13,7 +13,7 @@ from PIL import Image
 try:
     import Vision
     from Cocoa import NSURL
-    from Quartz import CGRectMake, CIContext, CIImage  # noqa: F401
+    from Quartz import CGAffineTransformMakeScale, CGRectMake, CIContext, CIImage  # noqa: F401
     VISION_AVAILABLE = True
 except ImportError:
     VISION_AVAILABLE = False
@@ -34,6 +34,10 @@ class TextDetection:
     confidence: float
     bbox: Tuple[float, float, float, float]  # (x1, y1, x2, y2) in PIL coordinates
     char_boxes: Optional[List[Tuple[float, float, float, float]]] = None  # Per-character bounding boxes (optional)
+
+
+# Longest side, in pixels, of a picture that is also read at twice its size
+SMALL_PICTURE = 2500
 
 
 def _covered(inner, outer) -> bool:
@@ -232,6 +236,12 @@ class VisionOCR:
         pass sees is read again by itself.
         """
         detections = self._read(ci_image, width, height, self.vision_level)
+        # Small, faint text in a screenshot is often read only when it is larger. Places are
+        # fractions of the picture, so they stay the same. Scans and PDF pages are large already.
+        if self.vision_level != Vision.VNRequestTextRecognitionLevelFast and max(width, height) <= SMALL_PICTURE:
+            larger = ci_image.imageByApplyingTransform_(CGAffineTransformMakeScale(2, 2))
+            detections += [line for line in self._read(larger, width, height, self.vision_level)
+                           if line.confidence >= 0.3 and not any(_covered(line.bbox, d.bbox) for d in detections)]
         fast = Vision.VNRequestTextRecognitionLevelFast
         if self.vision_level == fast:
             return detections
