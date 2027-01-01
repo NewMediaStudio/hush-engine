@@ -91,7 +91,7 @@ def _whole_runs(text: str) -> Iterator[Tuple[int, int]]:
         at = start = begin.end()
         if start < done or not _DIGIT_NEAR.search(text, start, start + 60) or _NO_PART.match(text, at):
             continue
-        house = units = code = place = parts = 0
+        house = units = town = code = place = parts = 0
         end, names = start, 0
         while parts < 10:
             kind = None
@@ -122,6 +122,7 @@ def _whole_runs(text: str) -> Iterator[Tuple[int, int]]:
             place |= part.startswith(("jud.", "Dist.", "District"))
             code |= kind == "code" and len(re.sub(r"\D", "", part)) >= 3
             place |= kind == "place"
+            town |= kind == "code" and len(words) >= 4 and words.replace(" ", "").isalpha()
             parts += 1
             if kind != "name" or place:
                 end = stop
@@ -130,7 +131,7 @@ def _whole_runs(text: str) -> Iterator[Tuple[int, int]]:
                 break
             at = gap.end()
         # A house alone with a town could be a result or a date; it takes three signs
-        if parts >= 2 and (place or units >= 4 or (house + units >= 2 and units and code)) and (house or units) and house + min(units, 2) + code + place >= 3 and sum(c.isdigit() for c in text[start:end]) >= 2:
+        if parts >= 2 and (place or units >= 4 or (house + units >= 2 and units and town)) and (house or units) and house + min(units, 2) + code + place >= 3 and sum(c.isdigit() for c in text[start:end]) >= 2:
             yield start, end
             done = end
 
@@ -145,10 +146,10 @@ def _small_streets(text: str) -> Iterator[Tuple[int, int]]:
 def address_runs(text: str, found: Iterable) -> Iterator[Match]:
     small = list(_small_streets(text))
     for a, b in small:
-        yield Match(a, b, "LOCATION", 0.85, "small_street")
+        yield Match(a, b, "LOCATION", 0.85, "address_small_street")
     for a, b in _whole_runs(text):
         small.append((a, b))
-        yield Match(a, b, "LOCATION", 0.85, "whole_run")
+        yield Match(a, b, "LOCATION", 0.85, "address_in_parts")
     spans = sorted({(m.start, m.end) for m in found if m.entity_type in _PLACE_TYPES and m.end - m.start >= 2} | set(small))
     if not spans:
         return
@@ -245,5 +246,5 @@ def address_runs(text: str, found: Iterable) -> Iterator[Match]:
         if sure and (unit := _UNIT_BEFORE.search(text[max(0, begin - 20):begin])):
             begin = max(0, begin - 20) + unit.start()
         if sure and (begin, end) != (a, b):
-            yield Match(begin, end, "LOCATION", 0.85, "address_run")
+            yield Match(begin, end, "LOCATION", 0.85, "address_parts")
         done = max(done, end)
