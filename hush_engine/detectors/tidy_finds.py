@@ -194,8 +194,42 @@ def clear_mistake(kind: str, value: str, text: str, start: int, source: str = ""
     return False
 
 
+_MONTH = re.compile(r"January|February|March|April|May|June|July|August|September|October|November|December", re.IGNORECASE)
+_SHORT_FORMS = frozenset("TBD TBA USD EUR GBP CAD AUD JPY CHF INR N/A NA CTA CTAS KPI KPIS FAQ FAQS SKU SKUS API APIS HR PPE SDS MSDS ETA ETD ASAP PDF CSV ROI SLA SLAS HVAC LED LCD GPS EPA FDA OSHA HIPAA GDPR EMS HCP EIA DMP CI CIS NDA RFP".split())
+_NO_NAME = re.compile(r"Help ?[Dd]esk|Mon|Tue|Wed|Thu|Fri|Sat|Podcast|Waybill|Mileage|Tardy|Blu-ray")
+_METRES_BEFORE = re.compile(r"(?:\d\.| [x×] ?|[x×] \d\.)$|(?:dimension|height|length|width|depth|distance|radius|diameter)\w*\W{0,20}$", re.IGNORECASE)
+_METRES_AFTER = re.compile(r" ?(?:(?:x|by|wide|long|high|tall|deep|thick|above|below|from|radius|height|length)\b|[x×])")
+_COUNTED = re.compile(r"\b(?:weeks?|days?|months?|chapters?|pages?|pp\.?|steps?|questions?|sections?|items?|grades?|ages?|lines?|slides?|minutes|hours)[* ]{1,3}$", re.IGNORECASE)
+_WITH_UNIT = re.compile(r"\d+(?:\.\d+)?-\d+(?:\.\d+)? ?(?:mm|cm|kg|km|mg|ml|gb|tb|mb|kw|hz|ghz|mhz|nm|psi|rpm|v|w|%)", re.IGNORECASE)
+
+
+def _substance(value: str) -> bool:
+    """A CAS number, such as 7664-41-7: the last digit is a checksum."""
+    digits = value.replace("-", "")
+    return bool(re.fullmatch(r"\d{2,7}-\d\d-\d", value)) and sum(int(c) * (i + 1) for i, c in enumerate(reversed(digits[:-1]))) % 10 == int(digits[-1])
+
+
+def _plain_mistake(e, text: str) -> bool:
+    """Metres taken for months of age, a month for a medicine, "TBD" for a place."""
+    value, before, after = text[e.start:e.end], text[max(0, e.start - 40):e.start], text[e.end:e.end + 30]
+    if e.entity_type == "AGE":
+        metres = re.fullmatch(r"\d{1,3} ?m", value) and (_METRES_AFTER.match(after) or _METRES_BEFORE.search(before))
+        return bool(metres or re.match(r" ?(?:-|–|to) ?\d{1,3}\b(?!-\d)", after) or re.search(r"(?<![\d\-/])\d{1,3} ?(?:-|–|to) ?$", before))
+    if e.entity_type == "MEDICAL":
+        return _MONTH.fullmatch(value) is not None
+    if e.entity_type == "USERNAME":     # "Low-angle"
+        from .name_evidence import get_names_database
+        words = value.split("-")
+        return (len(words) > 1 and all(w.isalpha() for w in words) and not _ACCOUNT.search(before) and value.lower() != "self-employed" and any(w.lower() in _known() or len(w) < 4 for w in words)
+                and not any(get_names_database().is_name(w.capitalize()) for w in words))
+    if e.entity_type == "ID" and (_WITH_UNIT.fullmatch(value) or _substance(value) or re.fullmatch(r"\d{1,3} ?[-–] ?\d{1,3}", value) and _COUNTED.search(before)
+                                  or re.fullmatch(r"\d{3}-\d{1,3}", value) and re.search(r"\d,$", before) and re.match(r",\d{3}", after)):
+        return True
+    return e.entity_type in ("LOCATION", "PERSON", "COMPANY", "ID") and (value.strip(" .:*") in _SHORT_FORMS or _NO_NAME.fullmatch(value) is not None)
+
+
 def _needless(e, text: str) -> bool:
-    if clear_mistake(e.entity_type, e.text, text, e.start, e.pattern_name or ""):
+    if _plain_mistake(e, text) or clear_mistake(e.entity_type, e.text, text, e.start, e.pattern_name or ""):
         return True
     about = e.recognition_metadata or {}
     after = text[e.end:e.end + 20]

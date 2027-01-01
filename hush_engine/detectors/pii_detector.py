@@ -45,6 +45,7 @@ from .ordinary_text import (
 from .other_scripts import other_scripts
 from .own_words import find_in_own_language, language_of, ordinary_here
 from .place_parts import find_place_columns, find_place_parts
+from .rare_misses import rare
 from .same_person import last_names_alone
 from .second_reader import read_again, still_readable, takes_back
 from .spoken_values import find_spoken_values
@@ -9346,9 +9347,11 @@ class PIIDetector:
                             and not implausible(e, text, lower) and not only_ordinary_words(e, text) and not not_a_name(e, text))
 
         seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
+        found = [*gaps(text, seen), *known(text, seen, english)]
+        found += rare(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
                                   recognition_metadata={"recognizer_name": "LastGaps"})
-                        for m in (*gaps(text, seen), *known(text, seen, english)) if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
+                        for m in found if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
                         and not any(x < m.end and m.start < y for x, y in left_alone) and not clear_mistake(m.entity_type, text[m.start:m.end], text, m.start, m.kind))
         if again and switches.get("word_model_cuts"):
             ours = [e for e in entities if self._is_ours(e)]
