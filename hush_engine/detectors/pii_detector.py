@@ -39,6 +39,7 @@ from .ordinary_text import (
 )
 from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
+from .national_numbers import find_national_numbers
 from .own_words import find_in_own_language, ordinary_here
 from .spoken_values import find_spoken_values
 from .structured import find_structured
@@ -9315,7 +9316,7 @@ class PIIDetector:
 
     @staticmethod
     def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
-        exact = find_structured(text) + list(password_hashes(text)) + find_labelled_ids(text) + find_free_codes(text) + find_spoken_values(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + find_place_parts(text) + list(numbers_and_usernames(text))
+        exact = find_structured(text) + list(password_hashes(text)) + find_labelled_ids(text) + find_free_codes(text) + find_spoken_values(text) + find_national_numbers(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + find_place_parts(text) + list(numbers_and_usernames(text))
         exact += rest_of_codes(text, [*entities, *exact])
         exact += same_again(text, [*entities, *exact])
         exact += find_by_context(text, [(x.start, x.end) for x in [*entities, *exact] if x.entity_type == "DATE_TIME"])

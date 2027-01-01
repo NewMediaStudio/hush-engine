@@ -106,8 +106,16 @@ def _passwords(text: str) -> Iterator[Match]:
                 yield Match(m.start("value"), m.start("value") + len(value), "CREDENTIAL", 0.85, "password_in_sentence")
 
 
+_QUOTED_EMAIL = re.compile(r"(?<![\w\"])\"[^\"\s@]{2,64}\"@(?:[\w\-]{1,63}\.){1,4}[A-Za-z]{2,12}(?!\w)")
+
+
+def _quoted_emails(text: str) -> Iterator[Match]:
+    for m in _QUOTED_EMAIL.finditer(text):
+        yield Match(m.start(), m.end(), "EMAIL_ADDRESS", 0.95, "quoted_email")
+
+
 _QUICK = {_birth_dates: re.compile(_BIRTH_WORD, re.IGNORECASE), _passwords: re.compile(r"pass|pwd|(?:sign|log)[ ]?(?:in|on)\b", re.IGNORECASE)}
 
 
 def find_spoken_values(text: str) -> List[Match]:
-    return [m for finder in (_birth_dates, _staff, _networks, _passwords) if finder not in _QUICK or _QUICK[finder].search(text) for m in finder(text)]
+    return [m for finder in (_birth_dates, _staff, _networks, _passwords, _quoted_emails) if finder not in _QUICK or _QUICK[finder].search(text) for m in finder(text)]
