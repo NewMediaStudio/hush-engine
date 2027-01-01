@@ -38,6 +38,7 @@ from .ordinary_text import (
 from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
 from .structured import find_structured
+from .word_model import find_unseen
 
 # Phone number validation using Google's libphonenumber
 try:
@@ -9286,6 +9287,16 @@ class PIIDetector:
             if not (e.pattern_name or "").startswith("encoded_"):
                 e.start, e.end = whole_code(text, e.start, e.end, e.entity_type)
                 e.text = text[e.start:e.end]
+
+        # Last, the learned model adds what is still readable. It takes nothing away
+        if settings.get_enabled_integrations().get("word_model"):
+            seen = [(e.start, e.end) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
+            more = [PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score,
+                              pattern_name=m.kind, recognition_metadata={"recognizer_name": "WordModel"})
+                    for m in find_unseen(text, seen)]
+            entities.extend(e for e in more if settings.is_enabled(e.entity_type) and e.confidence >= (settings.user_threshold(e.entity_type) or 0)
+                            and not any(a < e.end and e.start < b for a, b in left_alone)
+                            and not implausible(e, text, lower) and not only_ordinary_words(e, text) and not not_a_name(e, text))
 
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width

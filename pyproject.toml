@@ -132,7 +132,7 @@ version = {attr = "hush_engine.detection_config.VERSION"}
 [tool.setuptools.package-data]
 # Paths are relative to each package and do not recurse, so model and data
 # directories have to be listed explicitly.
-hush_engine = ["*.json", "*.txt", "models/lgbm/*.txt", "models/lgbm/*.json", "data/*.txt", "data/popular_names/*.json"]
+hush_engine = ["*.json", "*.txt", "models/lgbm/*.txt", "models/lgbm/*.json", "models/words/*", "data/*.txt", "data/popular_names/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

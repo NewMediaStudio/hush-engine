@@ -1,0 +1,237 @@
+"""A small learned model that reads a text word by word and finds what the rules miss.
+
+Each word is described by its letters, its shape, the words around it and the label before
+it, and not by what the rules found: a model told that leans on them, and adds less. Every description points to a row of whole-number
+weights, one per kind of value, and the rows are added up. Whole numbers give the same
+answer on every computer. It adds to what the rules find and takes nothing away.
+
+Trained by tools/train_word_model.py on Nemotron-PII (NVIDIA, CC BY 4.0), which is made-up
+text, and on no other model's answers. The weights are in models/words/.
+"""
+
+import functools
+import re
+import sys
+from pathlib import Path
+from typing import List, NamedTuple, Sequence, Tuple
+from zlib import crc32
+
+import numpy as np
+
+from .structured import Match
+
+KINDS = ["PERSON", "STREET", "PLACE", "NUMBER", "USERNAME", "SECRET", "FIRM", "WHEN", "CONTACT"]
+WORD = re.compile(r"[^\W_]+|[^\s]")
+BITS = 18
+_LABEL = re.compile(r"([^\W\d_][^\n:=|<>\"]{0,40}?)[\"'*`]*\s*(?::|=|\bis\b|#)[\s\"'*`#\[({]*$")
+
+
+def _hash(s: str) -> int:
+    return crc32(s.encode("utf-8", "surrogatepass"))
+
+
+@functools.lru_cache(maxsize=1)
+def _lists():
+    from hush_engine.data.cities_database import get_cities_db
+    from hush_engine.data.names_database import get_names_database
+    from .name_evidence import _ordinary_words
+    names = get_names_database()
+    return names.first_names, names.last_names, _ordinary_words(), get_cities_db()
+
+
+@functools.lru_cache(maxsize=50000)
+def _word(w: str) -> Tuple[int, ...]:
+    """What a word is in itself: word, shape, short shape, starts, ends, length, lists."""
+    first, last, ordinary, cities = _lists()
+    low = w.lower()
+    shape = re.sub(r"\d", "9", re.sub(r"[^\W\d_]", lambda m: "A" if m[0].isupper() else "a", w))
+    short = re.sub(r"(.)\1+", r"\1", shape)
+    plain = re.sub(r"\d", "0", low)
+    member = (low in first) + 2 * (low in last) + 4 * (low in ordinary) + 8 * bool(len(low) > 2 and cities.is_city(low))
+    return (_hash("w" + plain), _hash("s" + shape[:12]), _hash("t" + short[:8]), _hash("a" + plain[:2]), _hash("b" + plain[:3]),
+            _hash("c" + plain[-2:]), _hash("d" + plain[-3:]), _hash("e" + plain[-4:]), _hash(f"l{min(len(w), 20)}"),
+            _hash(f"m{member}{short[:2]}"), member)
+
+
+W, SHAPE, SHORT, P2, P3, S2, S3, S4, LENGTH, LIST = range(10)
+# Which descriptions to use: (what, distance) pairs, joined into one
+TEMPLATES = (
+    [((W, d),) for d in range(-4, 5)] + [((SHAPE, d),) for d in (-2, -1, 0, 1, 2)] + [((SHORT, d),) for d in (-3, 3)]
+    + [((k, 0),) for k in (P2, P3, S2, S3, S4, LENGTH)] + [((LIST, d),) for d in (-2, -1, 0, 1, 2)]
+    + [((W, -1), (W, 0)), ((W, 0), (W, 1)), ((W, -2), (W, -1)), ((W, 1), (W, 2)), ((W, -1), (SHAPE, 0)), ((SHAPE, 0), (W, 1)),
+       ((W, -2), (W, -1), (SHAPE, 0)), ((W, -3), (W, -2), (W, -1)),
+       ((SHAPE, -1), (SHAPE, 0)), ((SHAPE, 0), (SHAPE, 1)), ((SHORT, -1), (SHORT, 0), (SHORT, 1)), ((SHORT, -2), (SHORT, -1), (SHORT, 0), (SHORT, 1), (SHORT, 2)),
+       ((LIST, -1), (LIST, 0)), ((LIST, 0), (LIST, 1)), ((LIST, -1), (LIST, 0), (LIST, 1)), ((SHAPE, 0), (LENGTH, 0)),
+       ((SHAPE, -2), (SHAPE, -1), (SHAPE, 0)), ((SHAPE, 0), (SHAPE, 1), (SHAPE, 2)), ((SHORT, 0), (SHORT, 1), (SHORT, 2), (SHORT, 3), (SHORT, 4))]
+)
+
+
+class Page(NamedTuple):
+    places: List[Tuple[int, int]]
+    rows: np.ndarray        # [word, description] -> row of the weights
+
+
+def _labels(text: str, places) -> List[Tuple[int, int, int, int]]:
+    """For each word: the label before it on the line, the head of its column, the chunk it is in, its place in the line."""
+    out, at = [], 0
+    for line in re.finditer(r"[^\n]*(?:\n|$)", text):
+        s = line[0]
+        n = at
+        while n < len(places) and places[n][0] < line.end():
+            n += 1
+        if n == at:
+            if line.end() >= len(text):
+                break
+            continue
+        # Cells of a table, or parts of a list, are described by how many came before them
+        mark = next((c for c in "|\t," if s.count(c) >= 2), None)
+        label = _hash("no label")
+        start, kind, cell = line.start(), 0, 0
+        for i in range(at, n):
+            a, b = places[i]
+            if text[a:b] in ":=#" or text[a:b] == "is":
+                m = _LABEL.search(text, max(line.start(), a - 42), b)
+                if m:
+                    words = re.findall(r"[^\W\d_]+", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", m[1]).lower())[-2:]
+                    label, kind, start = _hash("L" + " ".join(words)), _hash("K" + (words[-1] if words else "")), b
+            elif mark and text[a] == mark:
+                cell += 1
+            out.append((label, kind, _hash(f"i{min((a - start) // 4, 12)}"), _hash(f"c{mark}{min(cell, 15)}")))
+        at = n
+    return out
+
+
+def describe(text: str) -> Page:
+    places = [m.span() for m in WORD.finditer(text)]
+    n = len(places)
+    if not n:
+        return Page([], np.zeros((0, 0), np.int64))
+    atoms = np.zeros((n + 10, 10), np.uint64)                 # five empty words at each end
+    atoms[5:n + 5] = [_word(text[a:b])[:10] for a, b in places]
+    gaps = np.zeros(n + 10, np.uint64)                       # is there a space or a new line before the word
+    gaps[5] = 2
+    for i in range(1, n):
+        between = text[places[i - 1][1]:places[i][0]]
+        gaps[i + 5] = 0 if not between else 2 if "\n" in between else 1
+    extra = np.array(_labels(text, places), np.uint64)
+    at = np.arange(5, n + 5)
+    rows = []
+
+    def add(number, *parts):
+        h = np.full(n, 1469598103934665603 + number * 7919, np.uint64)
+        for p in parts:
+            h = (h ^ p) * np.uint64(1099511628211)
+            h ^= h >> np.uint64(29)
+        rows.append((h * np.uint64(0x9E3779B97F4A7C15)) >> np.uint64(64 - BITS))
+
+    with np.errstate(over="ignore"):
+        for t, template in enumerate(TEMPLATES):
+            add(t, *(atoms[at + d, k] for k, d in template))
+        near = gaps[at] * np.uint64(3) + gaps[at + 1]
+        shape, short, listed = atoms[at, SHAPE], atoms[at, SHORT], atoms[at, LIST]
+        label, last, inside, cell = extra.T
+        add(100, near, short), add(101, near, atoms[at - 1, SHORT], short, atoms[at + 1, SHORT])
+        add(108, label), add(109, label, short), add(110, last, short), add(111, last, listed), add(112, label, inside), add(113, last)
+        add(114, cell, short), add(115, cell)
+        add(116, near, atoms[at - 1, W], shape), add(117, near, atoms[at + 1, W], listed)
+        # the code the word is part of, up to the next space: its shape and where the word stands in it
+        group = np.cumsum(gaps[at] > 0) - 1
+        whole = [""] * (int(group[-1]) + 1)
+        parts = [re.sub(r"(.)\1+", r"\1", re.sub(r"\d", "9", re.sub(r"[^\W\d_]", lambda m: "A" if m[0].isupper() else "a", text[a:b]))) for a, b in places]
+        firsts = np.flatnonzero(np.diff(group, prepend=-1))
+        for g, p in zip(group, parts):
+            if len(whole[g]) < 24:
+                whole[g] += p
+        whole = np.array([_hash(x[:24]) for x in whole], np.uint64)[group]
+        order = np.minimum(np.arange(n) - firsts[group], 12).astype(np.uint64)
+        add(118, whole), add(119, whole, order), add(120, whole, last), add(121, whole, atoms[at - 1, W]), add(122, order, short)
+    return Page(places, np.stack(rows, 1).astype(np.int64))
+
+
+FOLDER = Path(__file__).resolve().parent.parent / "models" / "words"
+TYPES = {"PERSON": "PERSON", "STREET": "LOCATION", "PLACE": "LOCATION", "NUMBER": "ID", "USERNAME": "USERNAME", "SECRET": "CREDENTIAL"}
+# How much better a kind has to score than "nothing", on average over the words, in natural logarithms
+SCORE = 0.85
+SURE = dict.fromkeys(TYPES, 0.5)
+
+
+class WordModel:
+    def __init__(self, path):
+        with np.load(path) as f:
+            self.weights, self.scale = f["weights"].astype(np.int32), float(f["scale"])
+
+    def scores(self, page: Page) -> np.ndarray:
+        """[word, kind]: whole numbers, the first column is "nothing"."""
+        total = np.zeros((len(page.places), self.weights.shape[1]), np.int32)
+        for column in page.rows.T:
+            total += self.weights[column]
+        return total
+
+    def find(self, text: str, sure=SURE) -> List[Tuple[int, int, str, float]]:
+        """(start, end, kind, how sure) of every run of words of one kind."""
+        page = describe(text)
+        if not page.places:
+            return []
+        score = self.scores(page)
+        best, spans = score.argmax(1), []
+        margin = (score.max(1) - score[:, 0]) / self.scale
+        places, i, n = page.places, 0, len(best)
+        while i < n:
+            k = best[i]
+            if not k or KINDS[k - 1] not in sure:
+                i += 1
+                continue
+            j = last = i
+            while j + 1 < n and j - last < 2 and places[j + 1][0] - places[j][1] <= 2:
+                j += 1
+                if best[j] == k:
+                    last = j
+                elif text[places[j][0]:places[j][1]].isalnum() and places[j][0] > places[j - 1][1]:
+                    break
+            kind = KINDS[k - 1]
+            s = float(margin[i:last + 1].mean())
+            if s >= sure[kind]:
+                spans.append((places[i][0], places[last][1], kind, s))
+            i = last + 1
+        return spans
+
+
+@functools.lru_cache(maxsize=1)
+def _model():
+    try:
+        return WordModel(FOLDER / "weights.npz")
+    except (OSError, ValueError, KeyError) as e:
+        sys.stderr.write(f"[WordModel] Not used: {e}\n")
+        return None
+
+
+_EDGE = "\"'`<>=:|,;"
+
+
+def _whole(text: str, a: int, b: int) -> Tuple[int, int]:
+    """A code the model saw a part of, up to the next space, quote, bracket or equals sign."""
+    while a > 0 and not text[a - 1].isspace() and text[a - 1] not in _EDGE + "([{":
+        a -= 1
+    while b < len(text) and not text[b].isspace() and text[b] not in _EDGE + ")]}":
+        b += 1
+    while b > a and text[b - 1] in ".!?*":
+        b -= 1
+    return a, b
+
+
+def find_unseen(text: str, covered: Sequence[Tuple[int, int]]) -> List[Match]:
+    """What the model finds that `covered`, the (start, end) of everything found so far, leaves readable."""
+    model = _model()
+    if model is None or not text.strip():
+        return []
+    hidden, out = bytearray(len(text)), []
+    for a, b in covered:
+        hidden[a:b] = b"\1" * (b - a)
+    for a, b, kind, _ in model.find(text):
+        if kind in ("NUMBER", "USERNAME", "SECRET"):
+            a, b = _whole(text, a, b)
+        if kind == "NUMBER" and not any(c.isdigit() for c in text[a:b]):
+            continue
+        if any(c.isalnum() and not hidden[i] for i, c in enumerate(text[a:b], a)):
+            out.append(Match(a, b, TYPES[kind], SCORE, "word_model"))
+    return out
