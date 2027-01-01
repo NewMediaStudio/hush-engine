@@ -34,7 +34,7 @@ def redact(detector, text):
     ("Ticket #48217 is a duplicate of #48102", ["48217", "48102"]),
     ("I called about 4821776 twice already", ["4821776"]),
     ("Yes, my number is 48 21 77 and the other one 4821.77.93", ["48 21 77", "4821.77.93"]),
-    ("Your order 48217 has shipped", ["48217"]),
+    ("Your order 482176 has shipped, case 48217 is open", ["482176", "48217 "]),
     # the same value again
     ("Customer ID: CUST-48213-AB. We sent 48213 a mail and CUST 48213 AB replied", ["CUST-48213-AB", "sent 48213", "CUST 48213 AB"]),
     ("Order no 4821-77 is late; 482177 was paid", ["4821-77", "482177"]),
@@ -72,6 +72,7 @@ def test_hides(detector, text, values):
     "The network 10.0.0.0/8 and 192.168.1.0/24 are private.",
     "WH-1000XM4 headphones, RTX 4090 card, M3 screws",
     "@property\ndef size(self): pass\n@Override\npublic void run()",
+    "Your order #48217 will ship soon.",
     "Orders rose 4821 to a new high. Order 66 parts.",
     "The code is easy to read. Order in the court, case in point.",
 ])

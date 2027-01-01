@@ -89,6 +89,9 @@ def _mentions(text: str) -> Iterator[Match]:
         pointed = bool(m["number"] or m["sign"] or m["hash"])
         if digits < (4 if pointed or re.search("[A-Z]", value) else 5) or _A_DATE.match(value) or _PUBLIC_PREFIX.match(value) or re.fullmatch(r"(?:19|20)\d\d(?:[\-/](?:19|20)?\d\d)?|\d{1,3}(?:\.\d{3})+|\d+\.\d\d?|\d\d?[./]\d\d?[./]\d{2,4}", value):
             continue
+        # A short order number alone says little about anyone: "your order #48217"
+        if value.isdigit() and digits < 6 and re.match("order", m["label"], re.IGNORECASE):
+            continue
         # "orders 48213 parts", "the account 20000 euros short"
         if not pointed and value.isdigit() and re.match(r"[ ][a-z]{3,}s\b|[ ](?:euros?|dollars)", text[m.end("value"):m.end("value") + 16]) and value.isdigit() and not re.match(r"[ ](?:has|was|is)\b", text[m.end("value"):m.end("value") + 5]):
             continue

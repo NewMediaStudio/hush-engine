@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Numbers without a label:** customer, order, case, ticket, booking and other reference numbers are found by their shape or a word such as "my order 48217", also in lists and quotes. A number found once is hidden again when it is spaced differently, shortened, or named by its last digits.
+- **Numbers without a label:** customer, order, case, ticket, booking and other reference numbers are found by their shape or a word such as "my case 48217", also in lists and quotes. Order numbers of up to five digits stay readable. A number found once is hidden again when it is spaced differently, shortened, or named by its last digits.
 - **Handles:** user names on social networks with or without @, and logins made of a first and a last name.
 - **Passports:** numbers anywhere near a mention of travel papers, and the machine-readable lines. One-time codes, and network addresses with a range, mask or port.
 - `python -m evaluation.study` scores the engine on a file of outside documents and counts the documents that still show each type.
