@@ -26,7 +26,7 @@ _BEFORE = re.compile(r"(?:(?:(?i:(?:submitted|signed|issued|written|prepared|rep
                      r"from|notify|pin|staff|(?:\*\*)?(?:street |home |mailing )?address(?: as|:)(?:\*\*)?|(?:report|overview|information|notice|letter|summary|review|profile|notes?|batch [^ ]{3,20} (?:is|was) produced|dear|ssn|company:) ?(?:for |of |from |to |by )?(?:the )?|(?:blood )?type:?|state:|city:)|[\-*•]|\d\.)\s+(?=\S)|[A-Z][a-z]+ ID (?=[A-Z]*-?\d))")
 _NEXT_FIELD = re.compile(r"\s*[,;/\n|.]\s*(?:Social Security(?: Number)?|SSN|(?:Credit Card|Permit|Phone|Account|Policy) Number|Postcode|Postal Code|ZIP(?: Code)?|State|City|County|Country)\s*:\s*|,\s*postcode\s+", re.IGNORECASE)
 # "username=olabrandt", "<firstName>Ola": the key goes, the value stays
-_KEY = re.compile(r"<?(?:user_?name|first_?name|last_?name|api_?key|password|token|secret)[=>](?=\S{3})", re.IGNORECASE)
+_KEY = re.compile(r"<?(?:user_?name|first_?name|last_?name)[=>](?=\S{3})", re.IGNORECASE)
 _TRIMMED = {"CREDENTIAL", "PERSON", "LOCATION", "COMPANY", "NATIONAL_ID", "BANK_NUMBER", "VEHICLE_ID", "MEDICAL"}
 _BEFORE_FOR = {
     "LOCATION": re.compile(r"[\-*•\d]|of |at |for |from |like |Dear |(?i:(?:\*\*)?(?:street |home |mailing )?address)"),
@@ -37,8 +37,8 @@ _STREET_WORD = re.compile(r"st|street|ave|avenue|rd|road|ln|lane|dr|drive|blvd|b
                           r"island|lake|river|bay|beach|mount|mountain|valley|port|harbor|harbour|church|hospital|school|university|college|haven|garden|gardens|heights|hotel|airport|station|tower|house|hall",
                           re.IGNORECASE)
 _BUSY = re.compile(r"\b(?:by|from|at|with|between|for|to|of)(?: the)? [*\"]{0,2}$")
-_LEGAL = re.compile(r"\b(?:inc|ltd|llc|llp|corp|corporation|gmbh|ag|plc|co|company|s\.?a|b\.?v|pty|group|holdings|bank)\b\.?", re.IGNORECASE)
-_FIRM_END = re.compile(r"\b(?:inc|ltd|llc|llp|corp|corporation|gmbh|plc|group|holdings|bank)\b\.?$", re.IGNORECASE)
+_LEGAL = re.compile(r"\b(?:inc|incorporated|limited|ltd|llc|llp|corp|corporation|gmbh|ag|plc|co|company|s\.?a|b\.?v|pty|group|holdings|bank)\b\.?", re.IGNORECASE)
+_FIRM_END = re.compile(r"\b(?:inc|incorporated|limited|ltd|llc|llp|corp|corporation|gmbh|plc|group|holdings|bank)\b\.?$", re.IGNORECASE)
 _UNIT = re.compile(r"\d+(?:[kM]?VA|[kMG]?Hz|ms|k?W|V|A|[GMKT]B|hrs?|min|mg|ml|kg|cm|mm|px|GHz)", re.IGNORECASE)
 _MACHINE = re.compile(r"(?:win|x|amd|arm|base|utf|sha|aes|rsa|http|ipv|i)-?\d{1,4}", re.IGNORECASE)
 _ACCOUNT = re.compile(r"(?:user ?(?:name|id)?|login|handle|account|profile|nick(?:name)?|alias|member|author|by|screen ?name|@|id)[\"'*`]*\s*(?:[:=|>]|is|was)?\s*[\"'*`|>(]*$", re.IGNORECASE)
@@ -146,7 +146,7 @@ def _no_person(e, text: str) -> bool:
     if value == "IDs" or e.pattern_name == "labeled_text_name" and len(words) == 1 and words[0] in _known() and text[e.end:e.end + 1] == ":":
         return True
     # A person's last word is the last name. "Sales Figures" ends in a word that is none
-    return len(words) > 1 and _all_known(value) and not names.is_name(words[-1].capitalize()) and not _WHO.search(before)
+    return len(words) > 1 and _all_known(value) and not re.search(r"[a-z][A-Z]", value) and not names.is_name(words[-1].capitalize()) and not _WHO.search(before)
 
 
 def _needless(e, text: str) -> bool:
