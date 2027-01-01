@@ -7,8 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.15.0] - 2027-01-01
 
-Not released yet: this version is ready and waits for its release.
-
 Documents that still show something private, from 1.13.1 to this version: on 1,000 documents made by others that nobody had used before, 58.1% to 3.0%. See the README.
 
 ### Added

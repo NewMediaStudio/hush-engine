@@ -280,7 +280,7 @@ Each engine process keeps its temporary files in its own folder in `~/.hush/tmp`
 ## Performance
 
 The number that matters for redaction is how many documents still show something private after everything found is hidden.
-On a Mac with default settings, scored letter by letter, with 95% intervals in brackets. 1.15.0 is not released yet; `pip install hush-engine` still gives you 1.13.1:
+On a Mac with default settings, scored letter by letter, with 95% intervals in brackets. 1.13.1 was the release before this one:
 
 | | 1.13.1 | 1.15.0 |
 |---|---|---|
