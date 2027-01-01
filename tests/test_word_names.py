@@ -84,3 +84,9 @@ def test_a_proven_name_may_still_be_a_word(detector):
     text = "Mark Temple called. Mark the box, then give the form to Mark."
     assert hidden(detector, text, "Mark", 0) and hidden(detector, text, "Mark", 2)
     assert not hidden(detector, text, "Mark", 1)
+
+
+def test_a_faith_stays_hidden(detector):
+    full = AROUND + "She told the school about her Christian values and asked for a free Sunday."
+    at = full.index("Christian")
+    assert any(e.start <= at and at + 9 <= e.end for e in detector.analyze_text(full))

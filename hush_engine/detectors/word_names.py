@@ -474,7 +474,7 @@ _FIXED = {
     "agreement money scheme proposal writing", "law": "firm firms enforcement school department", "sales": "team manager report tax", "service": "level levels fee fees charge desk provider", "faith": "groups group leaders", "frank": "words "
     "discussion exchange talk", "joy": "ride", "hope": "chest", "charity": "shop shops event gala number donation", "winter": "tyres tires coat coats season break", "summer": "camp break season holiday holidays job term party",
     "river": "cruise cruises bank banks boat", "sunny": "spells day days weather", "holly": "bush", "cash": "flow payment payments register", "miles": "driven per", "page": "number numbers up down", "case": "number "
-    "study studies file", "street": "name parking address", "cook": "book time", "christian": "faith church holiday holidays values", "amber": "light alert", "ruby": "red", "hunter": "green", "forest": "green fires", "crystal": "clear glasses",
+    "study studies file", "street": "name parking address", "cook": "book time", "amber": "light alert", "ruby": "red", "hunter": "green", "forest": "green fires", "crystal": "clear glasses",
     "violet": "light", "olive": "oil green", "angel": "investor investors", "dawn": "raid", "brown": "sugar bread rice paper", "green": "tea paint energy light", "white": "paper bread wine", "black": "ink tea box",
 }
 _VERBS = frozenset("mark bill grant chase rob jack pat drew park cook skip sue will may hope post order frank price rose page stone brook lance nick carol".split())
@@ -494,7 +494,8 @@ def plainly_a_word(text: str, a: int, b: int) -> bool:
         # "Summer Sales", "May Day"
         one, two = low.split()
         return two in _FIXED.get(one, "").split() or one in _MONTHS and low.split()[1] in {"sale", "sales", "day", "days", "service", "services", "house", "street", "school", "holidays", "camp"}
-    if not _is_word(word) or word.isupper():
+    # A faith is worth hiding, whatever it was taken for
+    if not _is_word(word) or word.isupper() or low == "christian":
         return False
     before, after = text[max(0, a - 30):a], text[b:b + 40]
     begins = _starts_a_sentence(before)
