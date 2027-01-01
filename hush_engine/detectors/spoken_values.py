@@ -65,6 +65,8 @@ _NETWORK = re.compile(
 
 def _networks(text: str) -> Iterator[Match]:
     for m in _NETWORK.finditer(text):
+        if ":" in m.group() and "::" not in m.group() and m.group().count(":") < 7 and not m["plain"] and not re.search(r"[a-fA-F]", m.group()):
+            continue  # "[14:22:10]"
         if re.match(r"(?:127|0)\.|\[?::1?\]?(?:[:/%]|$)", m.group()) or re.search(r"\b(?i:v|ver|version|release)\.?[ ]?$", text[max(0, m.start() - 12):m.start()]):
             continue
         yield Match(m.start(), m.end(), "IP_ADDRESS", 0.95, "network_address")

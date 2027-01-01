@@ -39,6 +39,7 @@ from .ordinary_text import (
 )
 from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
+from .own_words import find_in_own_language, ordinary_here
 from .spoken_values import find_spoken_values
 from .structured import find_structured
 from .told_addresses import told_addresses
@@ -9204,7 +9205,7 @@ class PIIDetector:
                           confidence=m.score, pattern_name=m.kind, recognition_metadata={"recognizer_name": "Letopis"})
                 for m in find_with_letopis(text))
 
-        entities = [e for e in entities if not not_a_name(e, text)]
+        entities = [e for e in entities if not not_a_name(e, text) and not ordinary_here(e, text)]
 
         # Types the user switched off go first, so they cannot absorb a match that is wanted
         settings = get_config()
@@ -9322,6 +9323,8 @@ class PIIDetector:
         exact += rest_of_addresses(text, exact)
         exact += places_again(text, exact)
         exact += address_runs(text, [*entities, *exact])
+        both = [*entities, *exact]
+        exact += find_in_own_language(text, [(x.start, x.end) for x in both if x.entity_type == "PERSON"], [x.end for x in both if x.entity_type == "PHONE_NUMBER"])
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
         known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])
