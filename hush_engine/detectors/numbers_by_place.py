@@ -167,7 +167,9 @@ def _find(text: str, words: _Words, code: str, covered: bytearray) -> Iterator[M
             elif digits >= 7:
                 good = beside or not round_number
             elif beside:
-                good = not round_number or digits > 5
+                # "Сотрудников: 1250": a count of them, unless a sign or a word for a number comes first
+                counted = digits < 6 and value.endswith("0") and not re.search(("" if digits < 5 else "[:：=|]|") + r"[#№º°]|[Nn]r?\.[ ]?$|номер|رقم|नंबर|संख्या|号|號", before[-8:])
+                good = not counted and (not round_number or digits > 5)
             else:
                 named = bool(words.named.search(before))
                 good = not round_number and (digits == 6 or field or digits == 5 and named and (alone or _small_word(after, code)))
