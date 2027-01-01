@@ -184,7 +184,7 @@ def _fill(template, r):
         if kind in ("P", "L", "F") or not people:
             people.append((first_name(r), last_name(r)))
         first, last = people[-1]
-        value = {"P": lambda: f"{last}, {first}" if r.random() < 0.08 else f"{first} {r.choice(string.ascii_uppercase)}. {last}" if r.random() < 0.08 else f"{first} {last}",
+        value = {"P": lambda: " ".join([first, *(first_name(r) for _ in range(r.choice((0, 1, 1)))), last, last_name(r)][:4 if r.random() < 0.3 else 3]) if r.random() < 0.15 else f"{last}, {first}" if r.random() < 0.08 else f"{first} {r.choice(string.ascii_uppercase)}. {last}" if r.random() < 0.08 else f"{first} {last}",
                  "P1": lambda: first, "F": lambda: first, "P2": lambda: last, "L": lambda: last, "A": lambda: address(r), "C": lambda: code(r),
                  "X": lambda: code(r), "U": lambda: username(r, first, last)}.get(kind)
         if value is None:

@@ -226,6 +226,18 @@ def _whole(text: str, a: int, b: int) -> Tuple[int, int]:
     return a, b
 
 
+_SECRET_WORD = re.compile(r"(?:\b|_)(?:pass(?:word|wd|code|phrase|key)?|pwd|pw|pin|secret|token|key|credentials?|login|cookie|session|cvv2?|cvc)s?(?:\b|_)", re.IGNORECASE)
+
+
+def _secret(text: str, a: int, b: int) -> bool:
+    """A password needs a word for it shortly before, and letters that are not just a word, a name in code or a version."""
+    value = text[a:b]
+    if not _SECRET_WORD.search(text, max(0, a - 40, text.rfind("\n", 0, a) + 1), a) or re.fullmatch(r"[\w.]*[a-z_]+\.[a-z_]+[\w.]*|v?\d+(?:\.\d+)+", value):
+        return False
+    kinds = [any(f(c) for c in value) for f in (str.isdigit, str.isupper, str.islower, lambda c: not c.isalnum())]
+    return 4 <= len(value) and (value.isdigit() or sum(kinds) > 1 + value.istitle())
+
+
 def _possible(value: str, kind: str) -> bool:
     digits = sum(c.isdigit() for c in value)
     if kind == "NUMBER":            # "29%", "10-K"
@@ -246,7 +258,7 @@ def find_unseen(text: str, covered: Sequence[Tuple[int, int]]) -> List[Match]:
     for a, b, kind, _ in model.find(text):
         if kind in ("NUMBER", "USERNAME", "SECRET"):
             a, b = _whole(text, a, b)
-        if not _possible(text[a:b], kind):
+        if not _possible(text[a:b], kind) or kind == "SECRET" and not _secret(text, a, b):
             continue
         if any(c.isalnum() and not hidden[i] for i, c in enumerate(text[a:b], a)):
             out.append(Match(a, b, TYPES[kind], SCORE, "word_model"))
