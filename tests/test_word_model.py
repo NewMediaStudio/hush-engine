@@ -111,6 +111,11 @@ def test_a_password_needs_a_word_for_it(before, value, ok):
     assert word_model._secret(before + value, len(before), len(before + value)) is ok
 
 
+@pytest.mark.parametrize("value,ok", [("9:00 to 17:30", False), ("20 minutes", False), ("10:15 - 12:45", False), ("4 March 1988", True), ("1988-03-04", True)])
+def test_a_time_alone_is_left_to_the_rules(value, ok):
+    assert word_model._possible(value, "WHEN") is ok
+
+
 @pytest.mark.parametrize("part,whole", [("5581", "QX-5581-B"), ("QX", "QX-5581-B")])
 def test_a_part_of_a_code_becomes_the_whole_code(part, whole):
     text = 'id="QX-5581-B", next'

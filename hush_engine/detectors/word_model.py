@@ -152,7 +152,7 @@ FOLDER = Path(__file__).resolve().parent.parent / "models" / "words"
 TYPES = {"PERSON": "PERSON", "STREET": "LOCATION", "PLACE": "LOCATION", "NUMBER": "ID", "USERNAME": "USERNAME", "SECRET": "CREDENTIAL", "WHEN": "DATE_TIME"}
 # How much better a kind has to score than "nothing", on average over the words, in natural logarithms
 SCORE = 0.85
-SURE = {"PERSON": 1.0, "STREET": 1.0, "PLACE": 2.0, "NUMBER": 2.0, "USERNAME": 2.0, "SECRET": 2.0, "WHEN": 2.0}
+SURE = {"PERSON": 1.0, "STREET": 2.0, "PLACE": 3.0, "NUMBER": 3.0, "USERNAME": 2.0, "SECRET": 2.0, "WHEN": 3.0}
 # The rest of a name that is hidden in part, and a value that is sure elsewhere in the text, need less
 LEAN = 1.5
 
@@ -239,12 +239,18 @@ def _secret(text: str, a: int, b: int) -> bool:
     return 4 <= len(value) and (value.isdigit() or sum(kinds) > 1 + value.istitle())
 
 
+_HOUR = r"\d{1,2}(?:[:.]\d\d){0,2}\s*(?:[ap]\.?m\.?)?"
+_CLOCK = re.compile(rf"{_HOUR}(?:\s*(?:to|until|and|[-–—])\s*{_HOUR})?|[\d.]+\s*(?:hours?|hrs?|minutes?|mins?|seconds?|days?|weeks?|months?|years?)", re.IGNORECASE)
+
+
 def _possible(value: str, kind: str) -> bool:
     digits = sum(c.isdigit() for c in value)
     if kind == "NUMBER":            # "29%", "10-K"
         return digits > 2 and not value.endswith("%")
     if kind in ("STREET", "PLACE"):     # "2014"
         return digits > 4 or any(c.isalpha() for c in value)
+    if kind == "WHEN":              # opening hours and "20 minutes" are for the rules to judge
+        return not _CLOCK.fullmatch(value)
     return kind != "PERSON" or sum(c.isalpha() for c in value) > 1
 
 
