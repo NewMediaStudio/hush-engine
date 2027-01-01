@@ -181,9 +181,16 @@ _NAME_OF_A_THING = re.compile(r"\b(?:product|chemical|drug|brand|equipment|event
                               r"medication|substance|test|system|server|database|table|field|column|function|variable|package|vaccine|material|carrier|trade)[ _]?names?\b[^\w\n]*(?:\w+ ){0,2}$", re.IGNORECASE)
 # "Customer Name:\n[[First]] Name: Ines", "[[Inspector]] Email: ...": the next label
 _REST_OF_LABEL = re.compile(r"(?:['’]s)?(?:[ ][A-Za-z]+){0,2}[ ](?:name|id|identifier|e-?mail|phone|address|number|date|of birth|signature|inspection|details|information|value|type)\b[^\w\n]{0,3}[:|]", re.IGNORECASE)
+_IN_HEADING = re.compile(r"[^\n]*\|[ \t]*\n[ \t]*\|?[ \t]*:?-{2,}[\s|:\-]*(?:\n|$)")
 _AFTER_LABEL = {"labelled_name", "labeled_text_name", "completed_name"}
 _GREETED = re.compile(r"(?i:(?:valued|prospective|esteemed|future|new|fellow) ?\w*|(?:guest|customer|client|supplier|policy ?holder|share ?holder|stake ?holder|supporter|donor|subscriber|member|partner|"
                       r"parent|student|employee|colleague|resident|tenant|applicant|candidate|reader|user|investor|vendor|patient|participant|passenger|traveler|traveller|volunteer|neighbou?r)s?)")
+
+
+# "- Make: Nissan", "Price per unit", "Total Price: 40", "Sales Tax:", "Parts Used:"
+_MAKE = re.compile(r"(?:^|[\n|])[^\w\n]*(?:make|model|manufacturer|vehicle(?: make)?|trim)[^\w\n]*[:|][^\w\n]*$", re.IGNORECASE)
+_PRICE = re.compile(r"(?:(?:total|unit|list|net|gross|sale|purchase|retail|share|market|base|final) price|price per \w+|price)(?=\W{0,3}(?:per\b|:\W*(?:\d|$|\n)))|sales (?:tax|invoice|order|report|price|volumes?)|(?:spare |auto )?parts (?:used|replaced|needed|list)"
+                    r"|parts(?= (?:used|replaced|needed|list)\b)|sales(?= (?:tax|invoice|order|report)\b)|price(?= per\b)", re.IGNORECASE)
 
 
 def _label_for_a_name(entity, text: str) -> bool:
@@ -191,6 +198,12 @@ def _label_for_a_name(entity, text: str) -> bool:
     value = entity.text.strip()
     if value == "N" and text[entity.end:entity.end + 2].upper() == "/A":
         return True
+    if (entity.recognition_metadata or {}).get("recognizer_name") == "PersonRecognizer":
+        at = entity.start + len(entity.text) - len(entity.text.lstrip())
+        if (m := _PRICE.match(text, at)) and m.end() >= entity.start + len(entity.text.rstrip()):
+            return True
+        if _MAKE.search(text[max(0, entity.start - 30):entity.start]):
+            return not re.search(r"[A-Z][a-z]+ [A-Z][a-z]+", value)
     if entity.pattern_name == "labeled_greeting":
         return bool(_GREETED.fullmatch(value))
     # "Hydroxide" follows from "Sodium Hydroxide"
@@ -202,8 +215,8 @@ def _label_for_a_name(entity, text: str) -> bool:
         return not any(get_names_database().is_first_name(w.capitalize()) for w in words)
     if not words or entity.pattern_name == "last_name_alone" or any(get_names_database().is_name(w.capitalize()) or w not in _ordinary_words() and w not in work_words() for w in words):
         return False
-    # "First name: Precious" is a name, "| Name | Biometric Identifier |" is none
-    return len(words) > 1 or bool(_REST_OF_LABEL.match(text, entity.end))
+    # "Author: Gene Race" is a name, the heading "| Name | Biometric Identifier |" is none
+    return len(words) > 1 and bool(_IN_HEADING.match(text, entity.end)) or bool(_REST_OF_LABEL.match(text, entity.end))
 
 
 def not_a_name(entity, text: str) -> bool:

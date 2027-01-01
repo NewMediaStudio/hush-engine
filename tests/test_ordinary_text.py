@@ -240,6 +240,7 @@ def test_a_column_of_names_is_still_hidden(detector):
     ("Dear Valued Customer,\n\nthe shop is closed on Monday.", "Valued"),
     ("Dear Guest,\n\nthe pool is closed on Monday.", "Guest"),
     ("Customer Name:\nFirst Name: Ines\nLast Name: Okafor\n", "First"),
+    ("Two boxes of butter, Price per unit: 7.00", "Price"), ("| Item | Price |\n|---|---|\n| Rope | 4.00 |\n**Parts Used:** rope\n", "Parts"), ("Vehicle\n- Make: Nissan\n- Year: 2019\n", "Nissan"),
     ("Product Name: Sodium Hydroxide\nProduct Code: none\n", "Sodium Hydroxide"),
     ("| Employee | Name | Biometric Identifier | Scan |\n|---|---|---|---|\n| 1 | Ines Okafor | left | done |\n", "Biometric Identifier"),
 ])
@@ -249,7 +250,7 @@ def test_labels_that_announce_no_person(detector, text, value):
 
 
 @pytest.mark.parametrize("text,value", [
-    ("Name: Nadia\nPhone: none\n", "Nadia"), ("Dear Hunter,\n\nthe shop is closed.", "Hunter"),
+    ("Name: Nadia\nPhone: none\n", "Nadia"), ('{"author": "Gene Race", "status": "draft"}', "Gene Race"), ("The order was signed by Vincent Price: two copies.", "Vincent Price"), ("Dear Hunter,\n\nthe shop is closed.", "Hunter"),
     ("First name: Precious\nDepartment: Billing\n", "Precious"), ("Customer Name: Mark Price\nEmail: none\n", "Mark Price"), ("Inspector Name: Grace Long\nInspector Email: none", "Grace Long"),
 ])
 def test_names_after_a_label_are_hidden(detector, text, value):
