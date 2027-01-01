@@ -46,7 +46,7 @@ def test_it_finds_values_by_what_is_around_them(text, value):
 
 def test_the_engine_uses_it(detector, switch, monkeypatch):
     text = "Zug zug zug 42"
-    monkeypatch.setattr("hush_engine.detectors.pii_detector.find_unseen", lambda t, seen: [word_model.Match(0, 3, "USERNAME", 0.85, "word_model")])
+    monkeypatch.setattr("hush_engine.detectors.pii_detector.find_unseen", lambda t, seen, reading: [word_model.Match(0, 3, "USERNAME", 0.85, "word_model")])
     switch(False)
     assert visible(detector, text, "Zug")
     switch(True)
@@ -143,3 +143,102 @@ def test_training_texts_mark_their_values():
         new, places = word_model_texts.people(r)
         assert all(0 <= a < b <= len(new) and new[a:b].strip() for a, b, _ in places)
         assert word_model_texts.clean(r)[1] == []
+
+
+# --- Dropping weak guesses -----------------------------------------------------------------
+
+LONG = ("The kitchen was cleaned on both days and the old shelves were taken down before the new ones arrived. Nobody had time to paint the wall, so it will "
+        "be done next week, when the weather is dry and the windows can stay open. ")
+
+
+@pytest.fixture
+def cuts(monkeypatch):
+    return lambda on: monkeypatch.setitem(get_config().config["enabled_integrations"], "word_model_cuts", on)
+
+
+def guess(text, value, **about):
+    from hush_engine.detectors.pii_detector import PIIEntity
+    a = text.index(value)
+    return PIIEntity("PERSON", value, a, a + len(value), 0.8, recognition_metadata={"recognizer_name": "PersonRecognizer", "detection_source": "lgbm", **about})
+
+
+def doubted(text, value):
+    a = text.index(value)
+    return word_model.mere_guesses(text, [(a, a + len(value))], word_model.read(text))[0]
+
+
+def test_ordinary_words_are_dropped_and_names_are_not():
+    assert doubted(LONG + "The shelves are made of oak.", "shelves are made")
+    assert not doubted(LONG + "Please ask Ngozi Oyelade about the paint.", "Ngozi Oyelade")
+    assert not doubted(LONG + "Please ask Oyelade about the paint.", "Oyelade")
+
+
+def test_short_texts_are_left_alone():
+    assert not doubted("The shelves are made of oak.", "shelves")
+
+
+@pytest.mark.parametrize("text", [
+    "Die Küche wurde an beiden Tagen geputzt, und die alten Regale wurden abgebaut, bevor die neuen kamen. Niemand hatte Zeit, die Wand zu streichen. ",
+    "La cuisine a été nettoyée les deux jours et les vieilles étagères ont été démontées avant que les nouvelles arrivent. Personne n'a eu le temps de peindre. ",
+    "La cocina se limpió los dos días y los estantes viejos se quitaron antes de que llegaran los nuevos. Nadie tuvo tiempo de pintar la pared del fondo. ",
+    "De keuken werd op beide dagen schoongemaakt en de oude planken werden weggehaald voordat de nieuwe kwamen. Niemand had tijd om de muur te verven. ",
+    "A cozinha foi limpa nos dois dias e as prateleiras velhas foram retiradas antes de chegarem as novas. Ninguém teve tempo para pintar a parede. ",
+    "Kuchnia była sprzątana przez dwa dni, a stare półki zostały zdjęte przed przyjazdem nowych. Nikt nie miał czasu pomalować ściany w pokoju. ",
+    "La cucina è stata pulita in entrambi i giorni e i vecchi scaffali sono stati tolti prima che arrivassero i nuovi. Nessuno ha avuto tempo di dipingere. ",
+])
+def test_other_languages_are_left_alone(text):
+    text += text
+    reading = word_model.read(text)
+    assert not any(word_model.mere_guesses(text, reading[0], reading))
+    # also as a paragraph of an English text
+    text = LONG + LONG + "\n\n" + text
+    reading = word_model.read(text)
+    inside = [p for p in reading[0] if p[0] > 2 * len(LONG) + 120]
+    assert not any(word_model.mere_guesses(text, inside, reading))
+
+
+@pytest.mark.parametrize("value", ["王伟", "Иванов", "Müllerova"])
+def test_other_letters_are_left_alone(value):
+    assert not doubted(LONG + f"It was {value} who did it.", value)
+
+
+def test_only_guesses_by_one_source_are_doubted(detector):
+    detector.analyze_text("warm up")
+    text = LONG + "Shelves"
+    weak = guess(text, "Shelves")
+    assert detector._only_a_guess(weak, [])
+    from dataclasses import replace
+    label = replace(weak, pattern_name="labelled_name", recognition_metadata={"recognizer_name": "StructuredDetector"})
+    assert not detector._only_a_guess(label, [])
+    assert not detector._only_a_guess(weak, [label])                                        # a label speaks for it
+    assert not detector._only_a_guess(weak, [replace(label, start=0, end=7)])               # so does the same name, proven elsewhere
+    assert not detector._only_a_guess(guess(text, "Shelves", detection_source="lgbm+privacy_filter"), [])
+    for kind in ("ID", "USERNAME", "CREDENTIAL", "DATE_TIME", "MEDICAL"):
+        assert not detector._only_a_guess(replace(weak, entity_type=kind), [])
+    for kind in ("COMPANY", "LOCATION"):        # a recognizer that a user added
+        assert not detector._only_a_guess(replace(weak, entity_type=kind, recognition_metadata={"recognizer_name": "PatternRecognizer", "recognizer_identifier": "x"}), [])
+
+
+def test_what_a_user_adds_is_never_dropped(cuts, monkeypatch):
+    monkeypatch.setattr("hush_engine.detectors.pii_detector.mere_guesses", lambda t, spans, reading: [True] * len(spans))
+    from presidio_analyzer import Pattern, PatternRecognizer
+    for warm in (False, True):
+        mine = PIIDetector()
+        if warm:
+            mine.analyze_text("warm up")
+        mine.analyzer.registry.add_recognizer(PatternRecognizer(supported_entity="LOCATION", patterns=[Pattern("mine", r"\bKitchen Shelves\b", 0.9)]))
+        text = LONG + "The Kitchen Shelves are made of oak."
+        cuts(True)
+        assert any(e.start <= text.index("Kitchen Shelves") < e.end for e in mine.analyze_text(text))
+
+
+def test_the_switch_gives_back_every_guess(detector, switch, cuts, monkeypatch):
+    text = LONG + "Ask Ines Okafor for the key, or write to ines@example.org."
+    switch(True)
+    cuts(False)
+    full = {(e.start, e.end, e.entity_type) for e in detector.analyze_text(text)}
+    monkeypatch.setattr("hush_engine.detectors.pii_detector.mere_guesses", lambda t, spans, reading: pytest.fail("asked while switched off"))
+    assert {(e.start, e.end, e.entity_type) for e in detector.analyze_text(text)} == full
+    monkeypatch.setattr("hush_engine.detectors.pii_detector.mere_guesses", lambda t, spans, reading: [True] * len(spans))
+    cuts(True)
+    assert {(e.start, e.end, e.entity_type) for e in detector.analyze_text(text)} <= full

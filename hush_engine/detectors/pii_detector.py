@@ -44,7 +44,7 @@ from .spoken_values import find_spoken_values
 from .structured import find_structured
 from .told_addresses import told_addresses
 from .whole_names import whole_names
-from .word_model import find_unseen
+from .word_model import find_unseen, mere_guesses, read
 
 # Phone number validation using Google's libphonenumber
 try:
@@ -370,6 +370,9 @@ CREDENTIAL_ENTROPY_MIN = 3.0  # Minimum entropy for secrets
 CREDENTIAL_ENTROPY_MAX = 6.5  # Maximum entropy (theoretical max ~6.0 for base64)
 
 
+_NAME_FINDERS = {"nltagger", "lgbm", "names_db", "spacy"}      # sources of PersonRecognizer that guess from a list or from the look of a word
+
+
 class PIIDetector:
     """
     Detects PII and technical secrets in text and structured data
@@ -485,6 +488,7 @@ class PIIDetector:
         if self._extended_loaded:
             return
         self._extended_loaded = True
+        added_before = {r.id for r in self.analyzer.registry.recognizers}
 
         self._add_location_recognizers()
         self._add_company_recognizers()
@@ -505,6 +509,9 @@ class PIIDetector:
         # libpostal address detection (slowest recognizer)
         if self._enable_libpostal_deferred:
             self._add_libpostal_recognizer()
+        # A recognizer that somebody else adds, before this or after, is not ours to doubt
+        self._own_patterns = {r.id for r in self.analyzer.registry.recognizers
+                              if r.id not in added_before and r.name == "PatternRecognizer" and set(r.supported_entities) <= {"COMPANY", "LOCATION"}}
 
         # Denylist of common words that should not be detected as PII
         # These are often document headers (e.g. "Email:", "Phone:")
@@ -9222,6 +9229,9 @@ class PIIDetector:
 
         entities = [e for e in entities if not not_a_name(e, text)]
 
+        # What is more than a guess: labelled values, exact formats, proven names and everything a user added
+        spoken_for = [e for e in entities if not self._is_weak(e)]
+
         # Types the user switched off go first, so they cannot absorb a match that is wanted
         settings = get_config()
         # and an address left visible on purpose is not hidden as a username instead
@@ -9308,12 +9318,19 @@ class PIIDetector:
                 e.start, e.end = whole_code(text, e.start, e.end, e.entity_type)
                 e.text = text[e.start:e.end]
 
-        # Last, the learned model adds what is still readable. It takes nothing away
-        if settings.get_enabled_integrations().get("word_model"):
+        switches = settings.get_enabled_integrations()
+        reading = read(text) if switches.get("word_model") or switches.get("word_model_cuts") else None
+        # The learned model drops guesses that only one weak source made, if it is certain they are ordinary English
+        if switches.get("word_model_cuts"):
+            weak = [e for e in entities if self._only_a_guess(e, spoken_for)]
+            drop = {id(e) for e, gone in zip(weak, mere_guesses(text, [(e.start, e.end) for e in weak], reading)) if gone}
+            entities = [e for e in entities if id(e) not in drop]
+        # Last, it adds what is still readable
+        if switches.get("word_model"):
             seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
             more = [PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score,
                               pattern_name=m.kind, recognition_metadata={"recognizer_name": "WordModel"})
-                    for m in find_unseen(text, seen)]
+                    for m in find_unseen(text, seen, reading=reading)]
             entities.extend(e for e in more if settings.is_enabled(e.entity_type) and e.confidence >= (settings.user_threshold(e.entity_type) or 0)
                             and not any(a < e.end and e.start < b for a, b in left_alone)
                             and not implausible(e, text, lower) and not only_ordinary_words(e, text) and not not_a_name(e, text))
@@ -9328,6 +9345,22 @@ class PIIDetector:
                     e.text = original_text[e.start:e.end]
 
         return entities
+
+    def _is_weak(self, e: PIIEntity) -> bool:
+        """From the name finder, or from our own patterns for firms, places and headings in bold."""
+        about = e.recognition_metadata or {}
+        if e.entity_type == "PERSON" and about.get("recognizer_name") == "PersonRecognizer":
+            return set(str(about.get("detection_source", "")).split("+")) <= _NAME_FINDERS
+        if e.entity_type == "PERSON":
+            return e.pattern_name == "labeled_bold_name"
+        return e.entity_type in ("COMPANY", "LOCATION") and about.get("recognizer_identifier") in self._own_patterns
+
+    def _only_a_guess(self, e: PIIEntity, spoken_for: List[PIIEntity]) -> bool:
+        if not self._is_weak(e):
+            return False
+        words = set(re.findall(r"[^\W_]{2,}", e.text.lower()))
+        return not any(x.start < e.end and e.start < x.end
+                       or x.entity_type == "PERSON" and words & set(re.findall(r"[^\W_]{2,}", x.text.lower())) for x in spoken_for)
 
     @staticmethod
     def _column_matches(original_text: str, offsets) -> List:

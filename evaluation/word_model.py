@@ -1,6 +1,6 @@
 """Score the engine on a file of labelled documents from outside this repository:
 
-    python -m evaluation.word_model DOCS.jsonl [--part check] [--without-model] [--save OUT] [--compare OUT]
+    python -m evaluation.word_model DOCS.jsonl [--part check] [--without-model] [--without-cuts] [--save OUT] [--compare OUT]
 
 One document per line: {"text": ..., "spans": [[start, end, label], ...]}, with the labels of
 Nemotron-PII. It prints totals only, never a value from the documents.
@@ -23,12 +23,13 @@ OTHER = set("""occupation education_level language employment_status company_nam
 blood_type gender age""".split())
 
 
-def _start(model):
+def _start(model, cuts=True):
     global _detector
     os.environ["HF_HUB_OFFLINE"] = "1"
     from hush_engine.detection_config import get_config
     from hush_engine.detectors import PIIDetector
     get_config().config["enabled_integrations"]["word_model"] = model
+    get_config().config["enabled_integrations"]["word_model_cuts"] = cuts
     _detector = PIIDetector()
     _detector.analyze_text("My name is Ann Lee.")
 
@@ -38,8 +39,8 @@ def _find(text):
     return [(e.start, e.end, e.entity_type) for e in _detector.analyze_text(text)], time.perf_counter() - began
 
 
-def find(docs, model=True, workers=2):
-    with mp.get_context("spawn").Pool(workers, _start, (model,)) as pool:
+def find(docs, model=True, workers=2, cuts=True):
+    with mp.get_context("spawn").Pool(workers, _start, (model, cuts)) as pool:
         return pool.map(_find, [d["text"] for d in docs], 20)
 
 
@@ -75,12 +76,13 @@ def main():
     ap.add_argument("docs", type=Path)
     ap.add_argument("--part")
     ap.add_argument("--without-model", action="store_true")
+    ap.add_argument("--without-cuts", action="store_true", help="keep the weak guesses that the model would drop")
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--save", type=Path)
     ap.add_argument("--compare", type=Path)
     args = ap.parse_args()
     docs = [json.loads(line) for line in args.docs.read_text(encoding="utf-8").splitlines()]
-    done = find(docs, not args.without_model, args.workers)
+    done = find(docs, not args.without_model, args.workers, not args.without_cuts)
     if args.save:
         args.save.write_text(json.dumps(done))
     runs = ([json.loads(args.compare.read_text())] if args.compare else []) + [done]

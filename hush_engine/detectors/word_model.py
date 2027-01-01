@@ -3,7 +3,8 @@
 Each word is described by its letters, its shape, the words around it and the label before
 it, and not by what the rules found: a model told that leans on them, and adds less. Every description points to a row of whole-number
 weights, one per kind of value, and the rows are added up. Whole numbers give the same
-answer on every computer. It adds to what the rules find and takes nothing away.
+answer on every computer. `find_unseen` adds to what the rules find. `mere_guesses` names weak
+guesses of the rules that are ordinary English words: the engine drops those, and nothing else.
 
 Trained by tools/train_word_model.py on Nemotron-PII (NVIDIA, CC BY 4.0), which is made-up
 text, and on no other model's answers. The weights are in models/words/.
@@ -12,6 +13,7 @@ text, and on no other model's answers. The weights are in models/words/.
 import functools
 import re
 import sys
+from bisect import bisect_left, bisect_right
 from pathlib import Path
 from typing import List, NamedTuple, Sequence, Tuple
 from zlib import crc32
@@ -173,17 +175,17 @@ class WordModel:
         total, kinds = total.astype(np.int64), len(KINDS) + 1
         return total[:, :kinds] * self.times + np.maximum(total[:, kinds:] + self.start, 0) @ self.mix
 
-    def find(self, text: str, sure=SURE, lean=LEAN) -> List[Tuple[int, int, str, float]]:
+    def find(self, text: str, sure=SURE, lean=LEAN, reading=None) -> List[Tuple[int, int, str, float]]:
         """(start, end, kind, how sure) of every run of words of one kind."""
-        page = describe(text)
-        if not page.places:
+        places, score = reading or ((page := describe(text)).places, self.scores(page))
+        if not places:
             return []
-        score = self.scores(page)
+        score = score.copy()
         nothing = score[:, 0].copy()
         score[:, 0] -= int(lean * self.scale)
         best, spans = score.argmax(1), []
         margin = (score.max(1) - nothing) / self.scale
-        places, i, n = page.places, 0, len(best)
+        i, n = 0, len(best)
         while i < n:
             k = best[i]
             if not k or KINDS[k - 1] not in sure:
@@ -268,7 +270,51 @@ def _possible(value: str, kind: str) -> bool:
     return kind != "PERSON" or sum(c.isalpha() for c in value) > 1
 
 
-def find_unseen(text: str, covered: Sequence[Tuple], sure=SURE) -> List[Match]:
+def read(text: str):
+    """(places, scores) of every word, for `find_unseen` and `mere_guesses`, or None without the model."""
+    model = _model()
+    if model is None or not any(c.isalpha() for c in text):
+        return None
+    page = describe(text)
+    return page.places, model.scores(page)
+
+
+CERTAIN = 8.0       # so much has "nothing" to win by, in every word of a guess
+ENOUGH = 40         # words. A cell, a line from a picture or a note gives too little to go by
+_ENGLISH = frozenset("the a an and or of to in on for with by from at is are was be this that as it we you your our please not all any will has have".split())
+
+
+def _in_english(text: str, places) -> bool:
+    """Is this English, as far as the words around tell? The model knows no other language."""
+    _, _, ordinary, _ = _lists()
+    words = [w for w in (text[a:b].lower() for a, b in places) if w.isalpha() and len(w) > 2]
+    return bool(words) and sum(w in ordinary for w in words) >= 0.5 * len(words) and any(w in _ENGLISH for w in words)
+
+
+def mere_guesses(text: str, guesses: Sequence[Tuple[int, int]], reading) -> List[bool]:
+    """For each (start, end): is the model certain that every word of it is ordinary text?
+
+    Only for guesses that nothing else speaks for. Always False for short texts, for letters
+    beyond the English alphabet, and where the words around are in another language.
+    """
+    if reading is None or not guesses or len(reading[0]) < ENOUGH:
+        return [False] * len(guesses)
+    places, score = reading
+    if not _in_english(text, places):
+        return [False] * len(guesses)
+    limit, starts, out = CERTAIN * _model().scale, [a for a, _ in places], []
+    for a, b in guesses:
+        i = max(0, bisect_right(starts, a) - 1)
+        i += places[i][1] <= a
+        j = bisect_left(starts, b)
+        around = places[max(0, i - 40):j + 40]
+        line = text[text.rfind("\n", 0, a) + 1:b + 60]
+        out.append(text[a:b].isascii() and not any(c.isalpha() and ord(c) > 0x24F for c in line) and _in_english(text, around)
+                   and j > i and all(score[k, 0] - score[k, 1:].max() > limit for k in range(i, j) if text[places[k][0]].isalnum()))
+    return out
+
+
+def find_unseen(text: str, covered: Sequence[Tuple], sure=SURE, reading=None) -> List[Match]:
     """What the model finds that `covered`, the (start, end, type) of everything found so far, leaves readable."""
     model = _model()
     # A number in a cell of its own could be anything
@@ -279,7 +325,7 @@ def find_unseen(text: str, covered: Sequence[Tuple], sure=SURE) -> List[Match]:
     for a, b, _ in covered:
         hidden[a:b] = b"\1" * (b - a)
     guesses = []
-    for a, b, kind, score in model.find(text, dict.fromkeys(sure, -LEAN), LEAN):
+    for a, b, kind, score in model.find(text, dict.fromkeys(sure, -LEAN), LEAN, reading):
         if kind in ("NUMBER", "USERNAME", "SECRET"):
             a, b = _whole(text, a, b)
         if kind not in ("USERNAME", "SECRET"):
