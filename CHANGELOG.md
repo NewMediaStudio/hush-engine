@@ -5,9 +5,9 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.15.0] - Unreleased
+## [1.15.0] - 2026-12-31
 
-Generated, held-back documents that still show something private: 2.1%, from 9.2% in 1.13.1. Real essays: 2.0%, from 2.7%, with 3.5
+Generated, held-back documents that still show something private: 1.8%, from 9.2% in 1.13.1. Real essays: 2.0%, from 2.7%, with 3.5
 false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%.
 
 ### Added
