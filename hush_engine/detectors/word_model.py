@@ -152,7 +152,7 @@ FOLDER = Path(__file__).resolve().parent.parent / "models" / "words"
 TYPES = {"PERSON": "PERSON", "STREET": "LOCATION", "PLACE": "LOCATION", "NUMBER": "ID", "USERNAME": "USERNAME", "SECRET": "CREDENTIAL", "WHEN": "DATE_TIME"}
 # How much better a kind has to score than "nothing", on average over the words, in natural logarithms
 SCORE = 0.85
-SURE = {"PERSON": 1.0, "STREET": 2.0, "PLACE": 3.0, "NUMBER": 3.0, "USERNAME": 2.0, "SECRET": 2.0, "WHEN": 3.0}
+SURE = {"PERSON": 1.0, "STREET": 1.0, "PLACE": 3.0, "NUMBER": 2.0, "USERNAME": 2.0, "SECRET": 2.0, "WHEN": 3.0}
 # The rest of a name that is hidden in part, and a value that is sure elsewhere in the text, need less
 LEAN = 1.5
 
@@ -240,6 +240,20 @@ def _secret(text: str, a: int, b: int) -> bool:
 
 
 _HOUR = r"\d{1,2}(?:[:.]\d\d){0,2}\s*(?:[ap]\.?m\.?)?"
+# "SSN 473 ...", "I7338022, DOB": a label that the run of words took along
+_LABELS = r"(?:SSN|DOB|ID|ADDRESS|NAME|PHONE|TEL|EMAIL|PASSPORT|MRN|Address|Name|Phone|Tel|Email|Passport|Reviewer|Borrower|Debtor|Customer|Patient|Employee|Date)"
+_LABEL_FIRST = re.compile(rf"{_LABELS}(?:\s*[:#]\s*|\s+)(?=\w)")
+_LABEL_LAST = re.compile(rf"[\s,;.]+{_LABELS}[\s:#]*$")
+
+
+def _trimmed(text: str, a: int, b: int) -> Tuple[int, int]:
+    if m := _LABEL_FIRST.match(text, a, b):
+        a = m.end()
+    if m := _LABEL_LAST.search(text[a:b]):
+        b = a + m.start()
+    return a, b
+
+
 _CLOCK = re.compile(rf"{_HOUR}(?:\s*(?:to|until|and|[-–—])\s*{_HOUR})?|[\d.]+\s*(?:hours?|hrs?|minutes?|mins?|seconds?|days?|weeks?|months?|years?)", re.IGNORECASE)
 
 
@@ -268,6 +282,8 @@ def find_unseen(text: str, covered: Sequence[Tuple], sure=SURE) -> List[Match]:
     for a, b, kind, score in model.find(text, dict.fromkeys(sure, -LEAN), LEAN):
         if kind in ("NUMBER", "USERNAME", "SECRET"):
             a, b = _whole(text, a, b)
+        if kind not in ("USERNAME", "SECRET"):
+            a, b = _trimmed(text, a, b)
         if _possible(text[a:b], kind) and (kind != "SECRET" or _secret(text, a, b)):
             guesses.append((a, b, kind, score))
     certain = {(kind, text[a:b].lower()) for a, b, kind, score in guesses if score >= sure[kind]}

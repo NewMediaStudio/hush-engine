@@ -116,6 +116,13 @@ def test_a_time_alone_is_left_to_the_rules(value, ok):
     assert word_model._possible(value, "WHEN") is ok
 
 
+@pytest.mark.parametrize("value,left", [
+    ("SSN 473 081 131", "473 081 131"), ("QX-5581, DOB", "QX-5581"), ("Borrower Ines Okafor", "Ines Okafor"), ("Ines Okafor", "Ines Okafor"), ("ID-5581", "ID-5581")])
+def test_labels_stay_readable(value, left):
+    a, b = word_model._trimmed(value, 0, len(value))
+    assert value[a:b] == left
+
+
 @pytest.mark.parametrize("part,whole", [("5581", "QX-5581-B"), ("QX", "QX-5581-B")])
 def test_a_part_of_a_code_becomes_the_whole_code(part, whole):
     text = 'id="QX-5581-B", next'
