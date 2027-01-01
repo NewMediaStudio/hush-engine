@@ -13,6 +13,7 @@ from hush_engine.ocr import VisionOCR
 from hush_engine.detectors import PIIDetector
 from hush_engine.anonymizers import ImageAnonymizer
 from PIL import Image, ImageDraw, ImageFont
+import pytest
 
 
 def create_test_screenshot(output_path: str):
@@ -170,6 +171,19 @@ def test_a_saved_pdf_keeps_its_page_size(tmp_path):
     before, after = pdfinfo_from_path(str(sample)), pdfinfo_from_path(str(tmp_path / "out.pdf"))
     assert after["Pages"] == before["Pages"]
     assert after["Page size"].split()[:3] == before["Page size"].split()[:3]
+
+
+@pytest.mark.parametrize("kind", ["png", "pdf"])
+def test_a_name_is_hidden_in_the_names_of_attachments_too(tmp_path, kind):
+    """The name and the attachments are separate blocks of text: "Brennan_1040_2025.pdf"."""
+    from hush_engine.ui.file_router import FileRouter
+    router, copy = FileRouter(), tmp_path / f"out.{kind}"
+    sample = Path(__file__).parent / f"data/samples/exports/email-financial.{kind}"
+    found = router.detect(str(sample))["detections"]
+    save = router.save_scrubbed_image if kind == "png" else router.save_scrubbed_pdf
+    save(str(sample), str(copy), found, list(range(len(found))))
+    left = " ".join(b["text"] for b in router.detect(str(copy))["all_text_blocks"]).lower()
+    assert "brennan" not in left and "8879" in left
 
 
 def main():

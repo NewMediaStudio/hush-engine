@@ -12,7 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Numbers without a label:** customer, order, case, ticket, booking and other reference numbers are found by their shape or a word such as "my case 48217", also in lists and quotes. Order numbers of up to five digits stay readable. A number found once is hidden again when it is spaced differently, shortened, or named by its last digits.
 - **Handles:** user names on social networks with or without @, and logins made of a first and a last name.
 - **Passports:** numbers anywhere near a mention of travel papers, and the machine-readable lines. One-time codes, and network addresses with a range, mask or port.
-- `python -m evaluation.study` scores the engine on a file of outside documents and counts the documents that still show each type.
+- **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of
+  all Latin alphabets, nicknames ("goes by", "call me", in quotes or brackets), and later mentions in small letters or capitals.
+- **Addresses after words that announce them** ("resides at", "Address:", "delivered to") in any country's order, without a known street word or postcode. Indian
+  addresses, and street words in small letters ("5 Harrow viaduct").
+- `evaluation/study.py` counts the documents that still show a value. `evaluation/names_in_layouts.py` tests invented names in 54 layouts.
+
+### Fixed
+
+- **Names inside file names, logins and codes:** a name found once is hidden in "Vossk_1040.pdf", "scan-vossk-2.png" and "LunaraVossk7" too. In pictures, PDFs and
+  spreadsheets this also works when the name stands in another block of text, on another page or in another column.
 
 ## [1.15.0] - 2026-12-31
 

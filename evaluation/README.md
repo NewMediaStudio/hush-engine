@@ -68,5 +68,7 @@ python -m evaluation --split dev --without lightgbm  # what a component is worth
 
 ## Outside documents
 
-Some rules were written after studying documents from Nemotron-PII, NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and from Gretel's synthetic documents with personal details, [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). `python -m evaluation.study FILE` scores such a set.
-None of its texts or values are in this repository.
+Some rules were written after studying documents from Nemotron-PII, NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Later rules for names and addresses, also after Gretel's synthetic PII documents, [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+None of their texts or values are in this repository. `python -m evaluation.study FILE` measures such a file, and
+`python -m evaluation.names_in_layouts` tests our own invented names.
