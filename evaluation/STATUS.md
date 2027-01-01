@@ -28,14 +28,14 @@ Far fewer false alarms are possible only for more showing: taking back more brin
 
 ### Rare shapes (`detectors/rare_misses.py`) and plain mistakes (`detectors/tidy_finds.py`)
 Rules for web addresses with a space, coordinates without a comma, short numbers to call, user names after a role, half-hidden codes and a few more. Metres taken for an age, CAS numbers, "TBD" and the like are no longer hidden.
-The rules were written after reading the misses in the first three rows and in 9,071 more Nemotron training documents, so those rows flatter them. Only the last two rows are a fair check.
+The rules were written after reading the misses in the first three rows and in 9,071 more Nemotron training documents, so those rows flatter them. The 1,586 documents of the fourth row were among them too: we first wrote that their texts had not been read, which was wrong. Only the last row is a fair check.
 
 | | Still showing something | Fixed / newly showing | False alarms per document |
 |---|---|---|---|
 | 2,500 practice documents by Gretel | 0.60% to 0.36% | 6 / 0 | 0.63 to 0.62 |
 | 4,000 Nemotron-PII, practice | 1.57% to 1.40% | 7 / 0 | 0.77 to 0.75 |
 | 1,485 Nemotron-PII | 1.82% to 1.55% | 4 / 0 | 0.67 to 0.64 |
-| 1,586 Nemotron-PII, texts never read | 2.02% to 1.77% | 4 / 0 | 0.72 to 0.70 |
+| 1,586 Nemotron-PII | 2.02% to 1.77% | 4 / 0 | 0.72 to 0.70 |
 | 1,633 outside documents | 1.91% to 1.84% | 1 / 0 | 0.74 to 0.74 |
 
 On the outside documents they fix one in 31. What is left is rare and different each time, so more rules of this sort will not close the gap to GPT.
