@@ -14,14 +14,13 @@ Later that day the five LightGBM models were removed (`hush_engine/models/lgbm`,
 | Exact-span F1 | 0.898 | 0.904 |
 | 534 REDACT documents, still showing something | 12.3% | 12.7% |
 | 5,889 practice documents, still showing something | 3.5% | 3.7% |
-| 150 essays, false alarms per essay | 3.6 | 3.2 |
-| The same essays in lower case, false alarms per essay | 2.3 | 2.9 |
 
 These documents are used now. The next version needs new ones for its last test.
 
 Weakest: Arabic, Brazilian Portuguese and simplified Chinese. The word model reads only English so far.
 
 What follows is the record of earlier rounds, oldest first. Numbers there belong to the version they name.
+Until 1 January 2027 these rounds were also measured on student essays from a Kaggle competition. Its rules allow no commercial use, so the essays and their results are gone from here.
 
 # 1.13.0
 
@@ -44,9 +43,7 @@ What follows is the record of earlier rounds, oldest first. Numbers there belong
 | test (never tuned on) | 56.5% | 9.2% |
 | dev | 51.8% | 0.6% |
 | golden-synthetic | 33.8% | 0.5% |
-| kaggle (150 real essays) | 30.0% | 2.7% |
 
-False alarms fell from 14.0 to 5.5 per essay on kaggle. Rules for names were written on other essays (`kaggle(..., seed=11)`, minus these 150). The student number rules were written after looking at misses in golden-kaggle, which may overlap with these, so read 2.7% as a practice score.
 What is left on test is names (90% fully hidden).
 
 - `detectors/structured.py`: keys, IDs, wallets, labelled sensitive details. New types `SENSITIVE`, `CRYPTO`, `JOB_TITLE`.
@@ -92,18 +89,14 @@ Two leaks fixed last, both also in 1.12.1 (`tests/test_name_positions.py`): "Gar
 | F1 (recall / precision) | Released | 1.13.0 |
 |---|---|---|
 | `--golden` | 99.7 (99.7 / 99.6) | 99.8 (100.0 / 99.6) |
-| `--samples 1000 --datasets kaggle_golden_1000.json` | 93.2 (92.0 / 94.4) | 95.6 (97.0 / 94.3) |
 
-Wrong names counted on the essays: 47 released, 91 at commit fd59ff0, 69 now, with the same 1,322 of 1,365 names found. `name_evidence.implausible` now drops a name made only of ordinary words (`data/common_words.txt`, from `tools/common_words.py`) or a country, unless a title stands before it. The words come from essays outside the benchmark and the rule was written on 400 of those: 564 names flagged there before, 239 after. They are the same kind of essay, so expect less on other documents.
+`name_evidence.implausible` now drops a name made only of ordinary words (`data/common_words.txt`) or a country, unless a title stands before it.
 The benchmark does not count two or more capitalised words as wrong.
-Letopis at commit fd59ff0: essays 95.0 to 95.2, golden set unchanged, essay run 41% slower. The benchmark has no lower-case text, so it hardly shows what Letopis adds.
 The PDF mode does not run: `tests/data/training/benchmark_template.html` is missing and was never in git.
 
 ## Training
 `tools/train_lgbm_ner.py` split single words at random after making noisy copies, and chose the threshold on the data it then reported. Now a name, with all its copies, stays on one side of a 70/10/10/10 split (train, early stopping, threshold, test). The metadata records options, seed, commit, input file hashes and results, and the engine uses the saved threshold.
 The 0.99 it reports on its own generated sentences says little: they come from the same templates. Decide with `python -m evaluation --models DIR --compare ...`.
-A new name model (`--entity-type PERSON --samples 6000`) was tried and **not adopted**: false alarms fell from 6.9 to 5.5 per essay, but leaks on golden-synthetic rose from 0.5% to 1.4%.
-Open question: nobody recorded what the current name model (28 March 2026) was trained on. A Kaggle training file from two days earlier exists, so its kaggle scores may flatter it. Without any LightGBM model kaggle was 5.3%, against 4.7% at the time.
 
 ## Second round, for the version after 1.13.0
 Not in 1.13.0. Planned as 1.15.0, on branch `claude/engine-1.14`. 1.14.0 is the MCP server.
@@ -112,13 +105,9 @@ Not in 1.13.0. Planned as 1.15.0, on branch `claude/engine-1.14`. 1.14.0 is the 
 |---|---|---|
 | test | 10.7% | 6.2% |
 | test in lower case | 81.5% | 26.2% |
-| 100 real essays in lower case | 95.0% | 11.0% |
-| 1,000 benchmark essays, as written | not measured | 2.9% |
 
-- `detectors/lower_case.py`: a known name that is not also an everyday word (`data/name_words.txt`: 180 names such as "park", from essays). Skipped when the text does not look English.
+- `detectors/lower_case.py`: a known name that is not also an everyday word (`data/name_words.txt`: 180 names such as "park"). Skipped when the text does not look English.
 - `name_evidence.complete_names`: "Lance ____" and "____, DDS". Written after looking at misses in golden-synthetic, so that set is practice now.
-- False alarms on essays in lower case rose from 2.38 to 3.03 each. As written they did not change (5.09, 5.10) at that point. `benchmark_accuracy.py`: essays 95.7 (97.1 / 94.3), golden 99.8.
-- **Name model, tried and not adopted.** Trained on Faker names plus 10,000 to 30,000 real sentences without personal details (`--plain-text`). The best one (`--samples 6000 --plain-sentences 30000`) had 6% fewer false alarms on the 1,000 essays, but 3.4% of them leaked instead of 2.9%, and `benchmark_accuracy.py` found 1,262 of 1,365 names instead of 1,323. A lower threshold (0.4) did not help. The current model may have seen these essays, see the open question above. A next attempt needs positive examples with names the list does not know.
 
 ## False alarms, needless covering and speed (1.15)
 Causes come from `python -m evaluation.insights`. Practice documents: `evaluation/practice_docs/ordinary.jsonl`, 30 to tune on and 30 as a check.
@@ -129,8 +118,6 @@ Causes come from `python -m evaluation.insights`. Practice documents: `evaluatio
 | test | 0.15 to 0.15 | 6.7% to 4.1% |
 | golden-synthetic | 0.00 to 0.00 | 6.2% to 3.2% |
 | practice | 1.33 to 1.03 | 4.6% to 3.3% |
-| kaggle essays | 5.03 to 3.90 | 2.1% to 1.1% |
-| essays without private details | 2.45 to 1.63 | 1.2% to 0.5% |
 
 - Median processor time: 333 to 149 ms for 3,000 characters, 1.9 to 0.6 s for 10,000.
 - Largest cause: Presidio matches patterns without regard to case, so patterns that ask for capitals took ordinary words.
@@ -156,7 +143,7 @@ Causes come from `python -m evaluation.insights`. Practice documents: `evaluatio
 | National numbers | 39% | 98% |
 
 - Both halves were written by the person who wrote the rules, so real documents will score lower. The first, easier version of the check half scored 99-100% and was replaced with a harder one.
-- Ordinary letters covered needlessly: +0.6 points on `ids-check` and `ids-clean-check`, +0.3 on `test`, under 0.05 on essays (one more false alarm in 150). False alarms per document did not change on the clean halves.
+- Ordinary letters covered needlessly: +0.6 points on `ids-check` and `ids-clean-check`, +0.3 on `test`. False alarms per document did not change on the clean halves.
 - Left visible on purpose: order, invoice, product, part and build numbers, commit hashes, standards ("RFC 2822") and software licences. An unlabelled code without a known shape is still visible.
 - Tried and changed: labels without "ID" or "number" ("employee E10442") only count with a clear code right beside them. Tables are read from the text as it was given, because the cleaned text has no tabs.
 
@@ -186,8 +173,6 @@ Documents with a leak, and false alarms per document. `test` was run once, at th
 |---|---|---|---|
 | test (never tuned on) | 9.2%, 0.15 | 6.0%, 0.15 | 2.1%, 0.15 |
 | dev | 0.6%, 0.44 | 0.0%, 0.44 | 0.0%, 0.43 |
-| kaggle (150 real essays) | 2.7%, 5.01 | 2.7%, 5.03 | 2.0%, 3.98 |
-| kaggle in lower case | 94.0%, 2.21 | 8.7%, 2.90 | 8.7%, 2.14 |
 
 Fully hidden on `places-check`, whose templates, streets and towns are other ones than in the half that was tuned on:
 
@@ -203,7 +188,6 @@ Fully hidden on `places-check`, whose templates, streets and towns are other one
 - `detectors/place_parts.py`: parts alone in a field. The label says what the value is, the shape must fit, and neighbouring fields support each other: "state" counts only near another address field.
 - The author of the rules also wrote both halves, so these numbers are kinder than strangers' documents. `places-2-check`, written after the first set was solved, had 93% of its values hidden before tuning on its other half and 99% after.
 - A labelled value keeps label words inside it: "customer ID: ACCT#20417" is hidden whole.
-- Processor time per essay: 0.25 s, from 0.34 to 0.37 s in 1.13.1.
 
 ### Names alone, passwords, customer numbers and more countries
 Fully hidden on the check halves (`test` was not run again after this step; its 2.1% is from the step before):
@@ -236,10 +220,9 @@ Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB
 |---|---|---|---|
 | test | 10.7% | 68.2% | 0.3% |
 | test in lower case | 81.5% | 65.2% | 15.2% |
-| kaggle (150 real essays) | 2.7% | 19.3% | 0.7% |
 | golden-synthetic (first 400) | 0.5% | 63.0% | 0.0% |
 
-Together, false alarms stay at 0.34 per test document and rise from 6.9 to 7.9 per essay. Letopis takes a median of 13 ms per test document and 71 ms per essay on an M2 Max. It reads names well and misses most ID types, so it is an addition, not a replacement. It is Core ML, so it does not help Android as it is. The gain on kaggle is too small to be sure of.
+Together, false alarms stay at 0.34 per test document. Letopis takes a median of 13 ms per test document on an M2 Max. It reads names well and misses most ID types, so it is an addition, not a replacement. It is Core ML, so it does not help Android as it is.
 The app does not offer the switch yet. It can copy how it downloads the Privacy Filter: `letopis.MODEL_ID` and `letopis.REVISION`.
 Not run: Cisco PII Scanner (finds no names) and Protegrity-PII (needs an account and a licence review).
 
@@ -263,12 +246,12 @@ Not run: Cisco PII Scanner (finds no names) and Protegrity-PII (needs an account
 1. A word model for other languages, Arabic and Chinese first.
 
 ## Not in git on purpose
-Kaggle data (get it from Kaggle), saved score files (regenerate with `--save`).
+Saved score files (regenerate with `--save`).
 
 ## Outside documents, round one (31 December 2026)
 Rules for places, streets, names and times were written after reading misses in three quarters of an outside set (see README) and checked on the other quarter, whose misses were not read.
 - New: `detectors/context_evidence.py`, streets with the number last in `addresses.py`, tables of two columns in `place_parts.py`.
-- Largest gains on the checked quarter: states, streets, towns and postcodes. No type fell. All practice checks and clean sets are unchanged; 300 unlabelled essays give 2 more matches, both names of places.
+- Largest gains on the checked quarter: states, streets, towns and postcodes. No type fell. All practice checks and clean sets are unchanged.
 - Still open: towns with nothing around them but "in", regions named alone, a first name that is not on a list and stands alone, and "v. Doe".
 - Dates and times: only the rest of a date or time found in part. A time on its own stays readable in many places on purpose.
 

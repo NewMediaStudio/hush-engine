@@ -250,7 +250,7 @@ cfg.set_privacy_filter_excluded_entities(["PHONE_NUMBER"])  # default
 
 ### Per-entity exclude
 
-`privacy_filter_excluded_entities` removes specific hush-mapped entity types from PF output. The default ships with `["PHONE_NUMBER"]` because the 2026-04-23 Kaggle ablation showed PF dropping PHONE F1 by 5.71 pp versus Hush's libphonenumber-validated spans. Empty the list to let PF contribute phones when your document mix benefits.
+`privacy_filter_excluded_entities` removes specific hush-mapped entity types from PF output. The default ships with `["PHONE_NUMBER"]` because the 2026-04-23 ablation showed PF dropping PHONE F1 by 5.71 pp versus Hush's libphonenumber-validated spans. Empty the list to let PF contribute phones when your document mix benefits.
 
 ### Arbiter callback
 
@@ -287,12 +287,10 @@ Version 1.15, on a Mac with default settings, scored letter by letter. 1.15.0 is
 | 833 generated documents by Gretel, in many fields, that nobody had used before this test | 3.2% | 0.63 |
 | 800 generated documents by NVIDIA (Nemotron-PII), held back from the people and the model that learned from this source | 3.3% | 0.77 |
 | 340 generated forms, letters and records of our own that no rule was tuned on | 0.0% | 0.15 |
-| 150 real student essays (Kaggle), used while improving the rules | 0.7% | 3.2 |
-| The same essays in lower case | 2.0% | 2.9 |
 
 In the NVIDIA documents, general words such as job titles, company names, plain dates and religion count neither way.
-All but the essays were made by a computer, so expect more misses on yours, and check the result before you share it.
-Reproduce the last three rows with `python -m evaluation`; see [evaluation](evaluation/README.md).
+All of these documents were made by a computer, so expect more misses on yours, and check the result before you share it.
+Reproduce the last row with `python -m evaluation`; see [evaluation](evaluation/README.md).
 
 ### Beside language models
 
@@ -385,15 +383,6 @@ Bootstrap 95% confidence intervals:
 
 ```bash
 python tools/bootstrap_ci.py --dataset tests/data/synthetic_golden.json
-```
-
-### Kaggle dataset (optional)
-
-The Kaggle PII Detection 2024 set requires a Kaggle account. After downloading `train.json`:
-
-```bash
-python tools/create_kaggle_golden.py  # 1,000-sample golden set for benchmarks
-python tools/kaggle_pii_adapter.py --input tests/data/kaggle_train.json
 ```
 
 ## Requirements

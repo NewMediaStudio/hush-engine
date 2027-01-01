@@ -191,41 +191,6 @@ def filters(per_template: int = 20) -> List[Document]:
     return docs
 
 
-_KAGGLE_TYPES = {"NAME_STUDENT": "PERSON", "EMAIL": "EMAIL", "ID_NUM": "STUDENT_ID", "PHONE_NUM": "PHONE",
-                 "STREET_ADDRESS": "ADDRESS", "URL_PERSONAL": "URL", "USERNAME": "USERNAME"}
-
-
-def kaggle(path: Path, limit: int = 150, seed: int = 7) -> List[Document]:
-    """Real student essays (Kaggle PII 2024, CC BY 4.0), downloaded separately.
-
-    Only the author's own details are labelled, so other names the engine finds
-    are not mistakes. Use this set for what was missed, not for false alarms.
-    """
-    rows = [r for r in json.loads(Path(path).read_text()) if any(x != "O" for x in r["labels"])]
-    rows = random.Random(seed).sample(rows, min(limit, len(rows)))
-    docs = []
-    for r in rows:
-        pos, spans = 0, []
-        for tok, space, label in zip(r["tokens"], r["trailing_whitespace"], r["labels"]):
-            if label != "O":
-                kind = _KAGGLE_TYPES[label[2:]]
-                if label[0] == "I" and spans and spans[-1][2] == kind:
-                    spans[-1] = (spans[-1][0], pos + len(tok), kind)
-                else:
-                    spans.append((pos, pos + len(tok), kind))
-            pos += len(tok) + bool(space)
-        docs.append(Document(f"kaggle-{r['document']}", r["full_text"], spans, f"kaggle-{r['document']}", ["essay"]))
-    return docs
-
-
-def kaggle_clean(path: Path, limit: int = 100, seed: int = 7) -> List[Document]:
-    """Essays with no private details, to count false alarms. A few still name
-    authors or public figures, so compare two runs rather than read one alone."""
-    rows = [r for r in json.loads(Path(path).read_text()) if all(x == "O" for x in r["labels"])]
-    rows = random.Random(seed).sample(rows, min(limit, len(rows)))
-    return [Document(f"clean-{r['document']}", r["full_text"], [], f"clean-{r['document']}", ["essay"]) for r in rows]
-
-
 def golden(path: Path, limit: int = 0) -> List[Document]:
     """The older golden files, which list values without positions.
 
