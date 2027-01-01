@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   touches money, dates, times, labelled values, exact formats, proven names and their later mentions, or what you added yourself. `enabled_integrations["word_model_cuts"] = False` switches this off.
 - In a form of two columns, a row such as "First Name | Ines" is no longer read as the heading of the table, so the labels below it ("Date of Birth") are not taken for names.
 - Not taken for people any more: the "N" of "N/A", "Dear Valued Customer", the next label after an empty name field, and the names of products, chemicals and drugs, makes of cars, and labels such as "Price per unit".
+- **Less ordinary text is covered.** Finds are cut back to the value: no more "The" of the next sentence, "or via", "submitted by", "blood type" or the next label. Labels taken for places or firms ("Building Permit"),
+  product codes, units and keys of a file taken for user names ("ITM003", "50Hz", "request_date"), and phrases such as "Bill of Lading" or "Monthly Sales Figures" stay readable. See `detectors/tidy_finds.py`.
 - Names and home addresses in Chinese, Japanese, Korean, Cyrillic, Arabic, Thai, Greek, Hebrew and Hindi writing inside English documents: after a label, beside the same name in Latin letters, in the shape of a name, and at every later mention.
 - **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of
   all Latin alphabets, nicknames ("goes by", "call me", in quotes or brackets), and later mentions in small letters, in capitals or without accents.

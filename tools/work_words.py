@@ -4,8 +4,7 @@
 
 Takes the training texts of the word model (Nemotron-PII, CC BY 4.0, without our test and study
 sets), one {"text": ..., "spans": [[start, end, label], ...]} per line. A word counts if at least
-20 documents use it in lower case outside every private value, and 30 times as many as use it in
-a person's name. The word model may only drop a guess whose words are all known.
+20 documents use it in lower case outside every private value, and none has it in a person's name. The word model may only drop a guess whose words are all known.
 """
 
 import collections
@@ -36,7 +35,7 @@ def main():
                 if label in NAMES:
                     named.update(set(re.findall(r"[a-z]{3,}", text[a:b].lower())))
             used.update(set(re.findall(r"(?<![\w@./\-])[a-z]{3,}(?![\w@])", "".join(rest))))
-    words = sorted(w for w, n in used.items() if n >= 20 and n >= 30 * named[w] and w not in _ordinary_words())
+    words = sorted(w for w, n in used.items() if n >= 20 and not named[w] and w not in _ordinary_words())
     (ROOT / "hush_engine/data/work_words.txt").write_text("\n".join(words) + "\n")
     print(len(words), "words")
 

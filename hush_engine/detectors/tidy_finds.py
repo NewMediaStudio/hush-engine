@@ -1,0 +1,191 @@
+"""Cuts a find back to the value in it, and drops finds that are only a label or a product code.
+
+"[[4 Oak Road. The]] lease", "[[submitted by Ines Okafor]]" and "State: [[NC, Postcode: 27511]]" cover
+words that protect nobody. Only words of the sentence or the form are cut, never a digit, and never
+anything from dates, times or amounts of money.
+"""
+
+import re
+from dataclasses import replace
+from functools import lru_cache
+from typing import FrozenSet, List
+
+from hush_engine.data.cities_database import get_cities_db
+
+# Words that start the next sentence, or go on with this one
+_AFTER = re.compile(r"(?:[\s,;:/(]+(?:and|or|via|to|at|for|will|between|by|from|is|was|are|were|has|on|with|place|and (?:I|can|my|the|his|her|we|is|was))(?= |$)"
+                    r"|[.!?]['\")]?\s+(?:The|This|That|These|Those|My|Our|Your|His|Her|Their|Its?|I|We|You|He|She|They|For|Please|If|In|On|At|To|As|No|All|Any|Born(?: on)?|Contact|Once|When|After|Before)"
+                    r"|[,;/]\s*(?:City|State|Phone(?: Number)?|Medical(?: Record)?|Member ID|Account|Data Controller|Date(?: of Birth)?|DOB|SSN|Email|ZIP(?: Code)?|Postcode|Country|County|Credit Card(?: Number)?|Permit Number|Social Security(?: Number)?|Notably|Grantee|Grantor)"
+    r"|[.!?]\s+(?:His|Her|My|The|Their) (?:Social Security|phone|email|date of birth|credit card)(?: number)?"
+    r"|(?<=[a-z]) (?:Newsletter|(?:Marketing )?Strategy Document|(?:Legal )?Agreement|Report|Policy|Certification|Unveils|Announces|Annual)"
+                    r")$")
+_OWNER = re.compile(r"(?<=[^\W\d_]{2})['’]s$")
+_BEFORE = re.compile(r"(?:(?i:(?:submitted|signed|issued|written|prepared|reported|approved|requested|owned|managed|manufactured) (?:by|to)|consigned to|harvested on|born on|as of|cvv of|like|being|identifiers?|for|of|at|"
+                     r"from|notify|pin|staff|(?:\*\*)?(?:street |home |mailing )?address(?: as|:)(?:\*\*)?|(?:report|overview|information|notice|letter|summary|review|profile|notes?|batch [^ ]{3,20} (?:is|was) produced|dear|ssn|company:) ?(?:for |of |from |to |by )?(?:the )?|(?:blood )?type:?|state:|city:)|[\-*•]|\d\.)\s+(?=\S)")
+_NEXT_FIELD = re.compile(r"\s*[,;/\n|]\s*(?:Postcode|Postal Code|ZIP(?: Code)?|State|City|County|Country)\s*:\s*|,\s*postcode\s+", re.IGNORECASE)
+_TRIMMED = {"PERSON", "LOCATION", "COMPANY", "NATIONAL_ID", "BANK_NUMBER", "VEHICLE_ID", "MEDICAL"}
+_BEFORE_FOR = {
+    "LOCATION": re.compile(r"[\-*•\d]|of |at |for |from |like |Dear |(?i:(?:\*\*)?(?:street |home |mailing )?address)"),
+    "PERSON": re.compile(r"(?i:\w+ (?:by|to)|from|notify)\s"), "COMPANY": re.compile(r"(?i:at|from|notify|by|ssn|company:|(?:report|overview|information|notice|letter|summary|review|profile|notes?) (?:for|of|from|to|by)|batch \S+ (?:is|was) produced by)\s"), "MEDICAL": re.compile(r"(?i:blood|type)"),
+}
+
+_STREET_WORD = re.compile(r"st|street|ave|avenue|rd|road|ln|lane|dr|drive|blvd|boulevard|court|ct|plaza|square|park|parkway|way|highway|hwy|circle|terrace|row|hill|hills|bridge|city|county|town|village|"
+                          r"island|lake|river|bay|beach|mount|mountain|valley|port|harbor|harbour|church|hospital|school|university|college|haven|garden|gardens|heights|hotel|airport|station|tower|house|hall",
+                          re.IGNORECASE)
+_BUSY = re.compile(r"\b(?:by|from|at|with|between|for|to|of)(?: the)? [*\"]{0,2}$")
+_LEGAL = re.compile(r"\b(?:inc|ltd|llc|llp|corp|corporation|gmbh|ag|plc|co|company|s\.?a|b\.?v|pty|group|holdings|bank)\b\.?", re.IGNORECASE)
+_UNIT = re.compile(r"\d+(?:[kM]?VA|[kMG]?Hz|ms|k?W|V|A|[GMKT]B|hrs?|min|mg|ml|kg|cm|mm|px|GHz)", re.IGNORECASE)
+_MACHINE = re.compile(r"(?:win|x|amd|arm|base|utf|sha|aes|rsa|http|ipv|i)-?\d{1,4}", re.IGNORECASE)
+_ACCOUNT = re.compile(r"(?:user ?(?:name|id)?|login|handle|account|profile|nick(?:name)?|alias|member|author|by|screen ?name|@|id)[\"'*`]*\s*(?:[:=|>]|is|was)?\s*[\"'*`|>(]*$", re.IGNORECASE)
+_PRODUCT = re.compile(r"(?:\b(?:sku|part(?: number| no\.?)?|item(?: code| number)?|product(?: code| id)?|model|models|offer code|promo code|coupon|series|course|flight|route|altitude|grade|standard|astm|iso)\b[\"'*]*\s*[:#=|]?\s*[\"'*|]*)$",
+                      re.IGNORECASE)
+
+
+@lru_cache(maxsize=1)
+def _known() -> FrozenSet[str]:
+    from .name_evidence import _ordinary_words, work_words
+    return _ordinary_words() | work_words()
+
+
+def _words(value: str) -> List[str]:
+    return [w.lower() for w in re.findall(r"[^\W\d_]+", value) if len(w) > 2]
+
+
+def _all_known(value: str) -> bool:
+    words = _words(value)
+    return bool(words) and all(w in _known() for w in words)
+
+
+def _a_label(e, text: str) -> bool:
+    """"Building Permit", "Shipping Method:", "My street": words of a form that were taken for a place or a firm."""
+    value, after, before = e.text.strip(), text[e.end:e.end + 12], text[max(0, e.start - 30):e.start]
+    if re.search(r"\d", value) or not _all_known(value):
+        return False
+    if e.entity_type == "LOCATION":
+        if re.fullmatch(r"(?:my|your|her|his|their|our|the) street", value, re.IGNORECASE):
+            return after.startswith(" address")
+        return not _STREET_WORD.fullmatch(value.split()[-1].strip(".,")) and not get_cities_db().is_city(value)
+    if re.match(r"(?: Names?)?[*\"']{0,3}\s*[:|]", text[e.end:e.end + 12]) and re.search(r"(?:^|[\n|*\-])[ \t*]*$", before):       # "| Consignee Company | ..."
+        return True
+    return not _LEGAL.search(value) and not _BUSY.search(before)
+
+
+_SECRET = re.compile(r"\b(?:pass\w*|key|token|secret|pin|code|credentials?)\b[^\n]{0,8}$", re.IGNORECASE)
+
+
+def _plain_words(value: str) -> bool:
+    return bool(re.fullmatch(r"[^\W\d_]+(?:[\-_][^\W\d_]+)*", value)) and _all_known(value)
+
+
+def _a_code(e, text: str) -> bool:
+    """"SKU: ABC123", "Win64", "50Hz", "third-party": nobody's user name."""
+    value, before = e.text.strip(), text[max(0, e.start - 30):e.start]
+    if _UNIT.fullmatch(value) or _MACHINE.fullmatch(value):
+        return True
+    if _SECRET.search(before):
+        return False
+    account = _ACCOUNT.search(before)
+    # "placed by third-party networks", "Login Time", "Member shall": without a mark in between, words are words
+    if account and not (_plain_words(value) and re.fullmatch(r"[\w ]+ ", account.group()) and not re.search(r" (?:is|was) $", account.group())):
+        return False
+    if _PRODUCT.search(before) and sum(c.isdigit() for c in value) < 6:
+        return True
+    if re.fullmatch(r"[A-Z]{1,5}-?\d{1,4}", value):          # "ITM003", "P001": in a table or a list, where nothing says who
+        return bool(re.search(r"[|:\-][ \t*]*$", before)) and bool(re.match(r"[ \t*]*(?:[|:\n]|$)", text[e.end:e.end + 20]))
+    if re.fullmatch(r"[A-Z]\d{2,3}", value):                # "a Galaxy S24"
+        return bool(re.search(r"[a-z] $", before))
+    return _plain_words(value) and not re.search(r"[:=]\W*$", before)
+
+
+_MAKES = re.compile(r"\b(?:Toyota|Honda|Ford|Nissan|Mazda|Subaru|Hyundai|Kia|Volkswagen|VW|BMW|Audi|Chevrolet|Chevy|Dodge|Jeep|Chrysler|Lexus|Acura|Infiniti|Volvo|Renault|Peugeot|Citro[eë]n|Fiat|Skoda|Seat|Opel|"
+                    r"Suzuki|Mitsubishi|Tesla|Porsche|Jaguar|Land Rover|Buick|Cadillac|GMC|Lincoln|Samsung|Canon|Nikon|Sony) $")
+_WHO = re.compile(r"(?:name|author|owner|contact|manager|driver|patient|tenant|customer|client|employee|member|assigned to|signed|by|from|to|dear|attn|who|mrs?|ms|dr)[\"'*.]*\s*[:|=]?\W*$", re.IGNORECASE)
+
+
+# Names that are words, in phrases where they are words: "Bill of Lading", "Grant Agreement", "County of ...", "Allen wrench"
+_PHRASE = re.compile(r"Bills?(?= (?:of (?:Lading|Materials|Sale|Rights|Exchange)|Summary|Statement|Payment|Amount|Number|Date)\b)|Bill (?:Summary|Statement|Payment)|(?:Utility|Phone|Electric(?:ity)?|Freight|Hospital|Water|Gas|Unique) Bills?|"
+                     r"Green Cards?|County(?= of\b)|Grant(?= (?:of|Agreement|Application|Duration|Amount|Number|Proposal|Research|Program)\b)|Grant (?:Agreement|Application|Amount|Proposal|Research)|"
+                     r"(?:Summer|Winter|Autumn|Spring)(?= (?:Campaign|Collection|Sale|Season|Semester|Term)\b)|(?:Summer|Winter) (?:Campaign|Collection|Sale|Season)|Allen(?= (?:wrench|key|bolt|screw))|Title [IVX]+|"
+                     r"Born(?= on\b)|(?:WHEREOF|Whereof)|Case Law|(?:Hard |Soft )?Art(?= (?:Gallery|Director|Supplies)\b)")
+
+
+def _no_person(e, text: str) -> bool:
+    """"Monthly Sales Figures", "Machined Parts", "The Shopify Team", "Toyota Camry". Nothing that holds a first name."""
+    from .name_evidence import get_names_database
+    names, value, before = get_names_database(), e.text.strip(), text[max(0, e.start - 30):e.start]
+    at = e.start + len(e.text) - len(e.text.lstrip())
+    if (m := _PHRASE.match(text, at)) and m.end() == at + len(value) and not _WHO.search(before):
+        return True
+    if value[:1].islower() and before[-1:].isalpha() and e.pattern_name == "party_to_a_case":       # "to provi[[de]] Plaintiff"
+        return True
+    words = _words(value)
+    if not words or any(names.is_first_name(w.capitalize()) for w in words):
+        return False
+    if re.search(r" (?:Team|Department|Helpdesk|Rewards)$", value) or _MAKES.search(before):
+        return True
+    if value == "IDs" or e.pattern_name == "labeled_text_name" and len(words) == 1 and words[0] in _known() and text[e.end:e.end + 1] == ":":
+        return True
+    # A person's last word is the last name. "Sales Figures" ends in a word that is none
+    return len(words) > 1 and _all_known(value) and not names.is_name(words[-1].capitalize()) and not _WHO.search(before)
+
+
+def _needless(e, text: str) -> bool:
+    about = e.recognition_metadata or {}
+    after = text[e.end:e.end + 20]
+    if e.entity_type == "PERSON":
+        return _no_person(e, text)
+    if e.entity_type == "USERNAME" and re.match(r"[\"']\s*:", after) and text[e.start - 1:e.start] in ("'", '"') and _all_known(e.text):       # {"request_date": ...}
+        return True
+    if about.get("recognizer_name") == "WordModel" and e.entity_type == "LOCATION":
+        return _a_label(e, text)
+    if about.get("recognizer_name") not in ("PatternRecognizer", None):
+        return False
+    if e.entity_type in ("LOCATION", "COMPANY"):
+        return _a_label(e, text)
+    if e.entity_type == "USERNAME":
+        return _a_code(e, text)
+    if e.entity_type == "MEDICAL":
+        value = e.text.strip().lower()
+        return (value in ("a positive", "a negative", "ab positive") and value.startswith("a ") and e.text[:1].islower() or value == "respiratory" and re.match(r"\W+rate\b", after, re.IGNORECASE) is not None)
+    return False
+
+
+def _pieces(e, text: str):
+    """(start, end) of what remains of a find."""
+    start, end = e.start, e.end
+    if e.entity_type == "LOCATION":
+        for m in _NEXT_FIELD.finditer(text, start, end):
+            if m.start() > start and m.end() < end:
+                yield start, m.start()
+                start = m.end()
+    while True:
+        m = _AFTER.search(text[start:end])
+        if m and m.start() > 1:
+            end = start + m.start()
+            continue
+        if e.entity_type in ("PERSON", "COMPANY") and (m := _OWNER.search(text[start:end])):       # not "St. John's"
+            end = start + m.start()
+            continue
+        m = _BEFORE.match(text, start, end)
+        if m and m.end() < end and (any(c.isdigit() or c.isupper() for c in text[m.end():end])) and (
+                e.entity_type not in _BEFORE_FOR or _BEFORE_FOR[e.entity_type].match(text, start)):
+            start = m.end()
+            continue
+        break
+    yield start, end
+
+
+def tidy(text: str, entities: list, ours) -> list:
+    """`ours(entity)` is False for what a user's own recognizer found. Those stay as they are."""
+    out = []
+    for e in entities:
+        if not ours(e):
+            out.append(e)
+        elif _needless(e, text):
+            continue
+        elif e.entity_type not in _TRIMMED:
+            out.append(e)
+        else:
+            pieces = list(_pieces(e, text))
+            out += [e] if pieces == [(e.start, e.end)] else [replace(e, start=a, end=b, text=text[a:b]) for a, b in pieces if b > a]
+    return out

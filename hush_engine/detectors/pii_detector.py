@@ -44,6 +44,7 @@ from .spoken_values import find_spoken_values
 from .structured import find_structured
 from .told_addresses import told_addresses
 from .whole_names import whole_names
+from .tidy_finds import tidy
 from .word_model import find_unseen, mere_guesses, read
 
 # Phone number validation using Google's libphonenumber
@@ -471,6 +472,7 @@ class PIIDetector:
         self._remove_default_person_recognizers()
         self._remove_default_ssn_recognizers()
         self._use_offline_email_recognizer()
+        self._first_recognizers = {r.id for r in self.analyzer.registry.recognizers}
 
     def _use_offline_email_recognizer(self):
         """Replace Presidio's EmailRecognizer, which downloads a domain list."""
@@ -509,6 +511,7 @@ class PIIDetector:
         # libpostal address detection (slowest recognizer)
         if self._enable_libpostal_deferred:
             self._add_libpostal_recognizer()
+        self._our_recognizers = self._first_recognizers | {r.id for r in self.analyzer.registry.recognizers} - added_before
         # A recognizer that somebody else adds, before this or after, is not ours to doubt
         self._own_patterns = {r.id for r in self.analyzer.registry.recognizers
                               if r.id not in added_before and r.name == "PatternRecognizer" and set(r.supported_entities) <= {"COMPANY", "LOCATION"}}
@@ -9325,13 +9328,15 @@ class PIIDetector:
             weak = [e for e in entities if self._only_a_guess(e, spoken_for)]
             drop = {id(e) for e, gone in zip(weak, mere_guesses(text, [(e.start, e.end) for e in weak], reading)) if gone}
             entities = [e for e in entities if id(e) not in drop]
+        # Words of the sentence or the form that a find took along, labels taken for places, product codes taken for users
+        entities = tidy(text, entities, self._is_ours)
         # Last, it adds what is still readable
         if switches.get("word_model"):
             seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
             more = [PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score,
                               pattern_name=m.kind, recognition_metadata={"recognizer_name": "WordModel"})
                     for m in find_unseen(text, seen, reading=reading)]
-            entities.extend(e for e in more if settings.is_enabled(e.entity_type) and e.confidence >= (settings.user_threshold(e.entity_type) or 0)
+            entities.extend(e for e in tidy(text, more, self._is_ours) if settings.is_enabled(e.entity_type) and e.confidence >= (settings.user_threshold(e.entity_type) or 0)
                             and not any(a < e.end and e.start < b for a, b in left_alone)
                             and not implausible(e, text, lower) and not only_ordinary_words(e, text) and not not_a_name(e, text))
 
@@ -9345,6 +9350,11 @@ class PIIDetector:
                     e.text = original_text[e.start:e.end]
 
         return entities
+
+    def _is_ours(self, e: PIIEntity) -> bool:
+        """Not from a recognizer that a user added, nor from encoded text, where the positions are not those of the words."""
+        found_by = (e.recognition_metadata or {}).get("recognizer_identifier")
+        return (found_by is None or found_by in self._our_recognizers) and not (e.pattern_name or "").startswith("encoded_")
 
     def _is_weak(self, e: PIIEntity) -> bool:
         """From the name finder, or from our own patterns for firms, places and headings in bold."""

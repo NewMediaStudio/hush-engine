@@ -187,9 +187,25 @@ _GREETED = re.compile(r"(?i:(?:valued|prospective|esteemed|future|new|fellow) ?\
 
 
 # "- Make: Nissan", "Price per unit", "Total Price: 40", "Sales Tax:", "Parts Used:"
-_MAKE = re.compile(r"(?:^|[\n|])[^\w\n]*(?:make|model|manufacturer|vehicle(?: make)?|trim)[^\w\n]*[:|][^\w\n]*$", re.IGNORECASE)
+_MAKE = re.compile(r"(?:^|[\n|,])[^\w\n]*(?:make|make/model|model|manufacturer|vehicle(?: make)?|trim)[^\w\n]*[:|][^\w\n]*$", re.IGNORECASE)
 _PRICE = re.compile(r"(?:(?:total|unit|list|net|gross|sale|purchase|retail|share|market|base|final) price|price per \w+|price)(?=\W{0,3}(?:per\b|:\W*(?:\d|$|\n)))|sales (?:tax|invoice|order|report|price|volumes?)|(?:spare |auto )?parts (?:used|replaced|needed|list)"
                     r"|parts(?= (?:used|replaced|needed|list)\b)|sales(?= (?:tax|invoice|order|report)\b)|price(?= per\b)", re.IGNORECASE)
+
+
+def _with_work_words(entity, text: str, known):
+    """The words to go by. One word alone ("Cargo") may be a last name, unless it is part of a heading: "Cargo Description", "Cargo:"."""
+    from .name_evidence import work_words
+    if len(re.findall(r"[^\W\d_]{3,}", entity.text)) > 1 or re.match(r"[*\"']{0,3}:", text[entity.end:entity.end + 4]):
+        return known
+    before, after = text[max(0, entity.start - 20):entity.start], text[entity.end:entity.end + 20]
+    if re.search(r"\bthe $", before) or re.search(r"(?:^|\n)[*# ]*$", before) and re.match(r"[* ]+(?:for|of)\b", after):       # "by the Borrower", "Waybill for"
+        return known
+    beside = re.search(r"([A-Z][a-z]+) $", before), re.match(r" ([A-Z][a-z]+)\b", after)
+    return known if any(m and m[1].lower() in known for m in beside) else known - work_words()
+
+
+# "author": "Gene Race"
+_WHO = re.compile(r"(?:name|author|owner|contact|manager|driver|patient|tenant|customer|client|employee|member|assigned to|signed|by|from|to|dear|attn|who)[\"'*]*\s*[:|=]\W*$", re.IGNORECASE)
 
 
 def _label_for_a_name(entity, text: str) -> bool:
@@ -229,8 +245,10 @@ def not_a_name(entity, text: str) -> bool:
     # "Password: Green Table" is worth hiding, whatever it was taken for
     if _SECRET_BEFORE.search(text[max(0, entity.start - 40):entity.start]) and not _BLANK.match(entity.text.strip()):
         return False
-    from .name_evidence import _ordinary_words, get_names_database
+    from .name_evidence import _ordinary_words, get_names_database, work_words
     names, ordinary = get_names_database(), _ordinary_words()
+    if (entity.recognition_metadata or {}).get("recognizer_name") == "PersonRecognizer" and not _WHO.search(text[max(0, entity.start - 30):entity.start]):
+        ordinary = _with_work_words(entity, text, ordinary | work_words())
     value = entity.text.strip()
     # A detection may run into the next table cell. The first one decides
     parts = [w for w in re.findall(r"[^\W\d_]+", re.split(r"[\t|\n]", value)[0]) if len(w) > 2]
