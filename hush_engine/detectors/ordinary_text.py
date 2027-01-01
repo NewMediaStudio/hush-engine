@@ -118,6 +118,8 @@ _SURNAME_AND_WORD = frozenset("""
     long major notice parks part parts pay plan pool post power price rate rush sales score sharp shift short site small speed staff
     steel street tax terms tool towers unit wage wages water weeks white wood work yard
 """.split())
+_FIRST_IN_COMPOUNDS = frozenset("anti auto bio co cross de eco full geo half high inter intra long low macro micro mid mini multi non off on over part post pre pro re self semi short sub "
+                                "super trans ultra under up well".split())
 _LABEL_BEFORE = re.compile(r"(?:^|[|\n#*\[(•\-]|\d\.)[ \t]*\*{0,2}$")
 _LABEL_AFTER = re.compile(r"\*{0,2}[ \t]*(?:[|:\n*\])]|$)")
 _NAME_FIELD = re.compile(r"(?:(?:first|last|given|family|full|middle|maiden)[ _]?names?|surname|dear|mr|mrs|ms|dr|prof|"
@@ -165,8 +167,19 @@ def _is_field_name(entity, text: str) -> bool:
 _PROVEN = {"field_person", "last_name_alone", "name_of_email", "name_in_context", "party_to_a_case", "speaker", "done_by", "titled", "whole_name", "other_script"}
 
 
+# The next label of a form, taken for the value of the one before it: "| Last name | |\n| Date of birth |"
+_FORM_LABEL = re.compile(
+    r"(?:(?:current|home|work|mailing|e-?mail|phone|mobile|contact|emergency|full|first|last|middle|approval|employment|marital|blood|job|user|customer|employee|"
+    r"patient|member|account|national|tax|passport|medical|health|social|security|driver'?s?|license|licence|insurance|policy|plan|beneficiary|record|expiration|expiry|"
+    r"issue|start|end|hire|birth|biometric|government-issued|relationship|racial|ethnic|and|of|to|the|place|device|vehicle|certificate)[ _/\-]+)*"
+    r"(?:date|birth|email|phone|telephone|number|no|id|identifier|address|status|signature|diagnosis|information|details|type|name|title|department|position|age|gender|sex|"
+    r"nationality|occupation|background|employee|patient|contact|password|username|pin|city|state|country|code)\W*", re.IGNORECASE)
+
+
 def not_a_name(entity, text: str) -> bool:
     """Headings and table labels taken for people: "**Balance Sheet**", "Name | Relationship"."""
+    if entity.entity_type == "PERSON" and entity.pattern_name == "field_person" and _FORM_LABEL.fullmatch(entity.text.strip()):
+        return True
     if entity.entity_type != "PERSON" or entity.pattern_name in _PROVEN:
         return False
     # "Password: Green Table" is worth hiding, whatever it was taken for
@@ -247,6 +260,10 @@ def only_ordinary_words(entity, text: str) -> bool:
         # "state-of-the-art", "37-year-old": in the middle of a compound, or without a label right before it
         if "-" in value and value.islower() and any(known) and (re.search(r"[\w]-$", before) or (
                 all(known) and not re.search(r"(?:[:=]|\bby|\bto|@)\W*$|\b(?:user(?:name)?|login|handle)\W+$", before, re.IGNORECASE))):
+            return True
+        # "Post-Production", "eco-friendly": a compound in a heading or a table
+        if re.fullmatch(r"[^\W\d_]+(?:-[^\W\d_]+)+", value) and (all(known) or parts[0] in _FIRST_IN_COMPOUNDS and any(known)) and not re.search(
+                r"(?:[:=@]|\bby)\W*$|\b(?:user(?:[ _]?name)?|login|handle|account)\W+$", before, re.IGNORECASE):
             return True
         # "long-standing", "Cross-Functional": a compound in a sentence. Usernames have a first name in them, or a label
         if (re.fullmatch(r"[^\W\d_]+(?:-[^\W\d_]+)+", value) and re.search(r"[a-z,] $", before) and not _ACCOUNT_LABEL.search(before)

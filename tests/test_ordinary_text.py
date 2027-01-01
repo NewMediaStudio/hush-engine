@@ -196,3 +196,19 @@ def test_a_passphrase_keeps_its_first_words():
     text = "Password: my home is on 42 Elm"
     trimmed, = without_labels([PIIEntity("CREDENTIAL", text, 0, len(text), 0.9)], text)
     assert trimmed.text == "my home is on 42 Elm"
+
+
+@pytest.mark.parametrize("text,value", [
+    ("| First name | |\n| Last name | |\n| Date of birth | 1988-03-04 |\n| Phone number | |\n", "Date of birth"),
+    ("| Stage | Cost |\n| --- | --- |\n| Post-Production | 400 |\n| Filming | 900 |\n", "Post-Production"),
+    ("**Eco-Friendly Packaging**\n\nWe use less plastic than before.", "Eco-Friendly"),
+])
+def test_labels_and_compounds_stay_readable(detector, text, value):
+    at = text.index(value)
+    assert not [e.text for e in detector.analyze_text(text) if e.start < at + len(value) and at < e.end]
+
+
+def test_a_user_name_with_a_hyphen_is_still_hidden(detector):
+    for text, value in (("username: eco-friendly\nlast seen today", "eco-friendly"), ("| First name | Ines |\n| Last name | Okafor |", "Okafor")):
+        at = text.index(value)
+        assert any(e.start <= at and at + len(value) <= e.end for e in detector.analyze_text(text))
