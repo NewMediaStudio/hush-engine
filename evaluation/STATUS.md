@@ -260,3 +260,16 @@ still show a name or address went from 13.9% to 5.4% (half that was read: 13.5% 
   `NamesOfADocument` in `same_person.py` (a name in file names and codes, across blocks, pages and columns).
 - Invented names from 20 groups of languages in 54 layouts: part of a name still shows in 7.1% of cases, from 28%. Composed and decomposed accents give the same result.
 - Still open: two unlisted names without accents at the start of a sentence ("Fiorenza Colantuoni paid"), unlisted names in small letters, a lone unlisted first name, lone towns after "in".
+
+## Names that are also words
+`detectors/word_names.py` decides by the words around a name such as Hope, Mark, Price or Banks. Its word lists were put together from word fields (flowers, trades, colours), not from data.
+
+| | Before | Now |
+|---|---|---|
+| `names_that_are_words`, part read | 69.1% | 94.1% |
+| the same, part check | 68.1% | 95.3% |
+| `practice_word_names`, names hidden / words readable | 84.2% / 61.5% | 100% / 89.4% |
+| the same with `--later`, written after the rules | 75.9% / 69.9% | 93.7% / 78.5% |
+
+The two parts of `names_that_are_words` share their fifty wordings, so part check says little about new wordings. `--later` is the better guide.
+Left alone on purpose: one such word alone in bold, "King signed the form", "Cash" as a customer. Still hidden without need: plants and stones in product tables and lists.

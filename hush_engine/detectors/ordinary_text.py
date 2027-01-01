@@ -164,7 +164,7 @@ def _is_field_name(entity, text: str) -> bool:
 
 
 # The document itself says these are people, also when the name is a word: "Fields" after "Peter Fields"
-_PROVEN = {"field_person", "last_name_alone", "name_of_email", "name_in_context", "party_to_a_case", "speaker", "done_by", "titled", "whole_name", "other_script"}
+_PROVEN = {"field_person", "last_name_alone", "name_of_email", "name_in_context", "party_to_a_case", "speaker", "done_by", "titled", "whole_name", "other_script", "word_name"}
 
 
 # The next label of a form, taken for the value of the one before it: "| Last name | |\n| Date of birth |"
@@ -230,6 +230,9 @@ def not_a_name(entity, text: str) -> bool:
     if _SECRET_BEFORE.search(text[max(0, entity.start - 40):entity.start]) and not _BLANK.match(entity.text.strip()):
         return False
     from .name_evidence import _ordinary_words, get_names_database
+    from .word_names import plainly_a_word
+    if plainly_a_word(text, entity.start, entity.end):
+        return True
     names, ordinary = get_names_database(), _ordinary_words()
     value = entity.text.strip()
     # A detection may run into the next table cell. The first one decides
