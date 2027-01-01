@@ -54,6 +54,9 @@ def redact(detector, text):
     ("482193 is your login code", ["482193"]),
     ("Two-factor authentication code for user gholt: 4821", ["4821"]),
     ("Ring (0191) 4960032 or 236 049 8832", ["4960032", "236 049 8832"]),
+    ("Note: 0482 563 178, 01632 960 032, 04 82 17 73 01 or 1300 482 177 answered", ["563 178", "960 032", "17 73 01", "482 177"]),
+    ("Employees E-4821 and K-4822 were absent, technician 48217 was not", ["E-4821", "K-4822", "48217"]),
+    ("Approved by E-4821 and assigned to KH/4821", ["E-4821", "KH/4821"]),
     # addresses on a network
     ("Blocked: 84.12.9.0/24, 84.12.9.10-84.12.9.55, 84.12.9.10-55, 84.12.9.* and 84.12.9.10:443", ["84.12.9.0/24", "84.12.9.55", "10-55", "84.12.9.*", "84.12.9.10"]),
 ])

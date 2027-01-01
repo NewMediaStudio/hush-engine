@@ -68,13 +68,16 @@ def _codes(text: str) -> Iterator[Match]:
 # --- Mentioned in passing: "your order 48213-7", "ticket #48213 repeats #48102", "I called about 482137" --------
 
 _AFFAIR = (r"(?:order|ticket|case|claim|booking|reservation|refund|return|shipment|parcel|delivery|tracking|confirmation|request|enquiry|inquiry|complaint|contract|policy|account|"
-           r"customer|client|account holder|member|subscriber|patient|reference|ref|docket|application|dossier|matter|quote|loan|card|badge|passenger|guest)")
+           r"customer|client|account holder|member|subscriber|patient|reference|ref|docket|application|dossier|matter|quote|loan|card|badge|passenger|guest|"
+           r"employee|staff member|worker|colleague|technician|inspector|operator|agent|officer|driver|nurse|engineer|clerk|user|person)")
 _CODE = r"(?=[A-Za-z]{0,6}[\-/. ]?\d|[A-Z]{2})[A-Z]{0,5}\d*(?:[\-/.]?[A-Z0-9]+){0,7}"
 _MENTION = re.compile(
     rf"\b(?P<label>{_AFFAIR}s?(?P<number>[ ](?:no|number|num|nr|id|code|ref|reference)s?\b\.?)?(?:[ ](?:is|was))?)[ ]?(?P<sign>[:#=])?[ ]{{0,2}}[\"'“(*]{{0,2}}(?P<hash>#?)"
     rf"(?P<value>(?-i:{_CODE}))(?![\w%]|[\-/][\w]|[.,]\d)", re.IGNORECASE)
 _MY_NUMBER = re.compile(r"\b(?:my|your|her|his|their|our|the|other)(?: [a-z]+)? (?:number|one|code|id|ref(?:erence)?)(?: is| was|:)? (?P<value>[A-Z]{0,4}[ \-]?\d{2,8}(?:[ .\-/]\d{1,6}){0,5})(?![\w%]|[\-/.,]\d|[ ](?:of|percent|people|years|euros?|dollars|times|hours|minutes|days|items))", re.IGNORECASE)
 _ABOUT = re.compile(r"\b(?:about|regarding|re|under|quot(?:e|ing)|mention(?:ing)?|concerning|cancel(?:led|ling)?|closed?|reopen(?:ed)?)[ :]{1,2}#?(?P<value>[A-Z]{0,4}-?\d{6,10})(?=[.,;)?!](?!\d)|[ ]?\n|$|[ ](?:and|but|again|twice|yesterday|today|last|from|please|is|was|has)\b)", re.IGNORECASE)
+# "approved by E-4821", "assigned to KH/4821"
+_BY = re.compile(r"\b(?:by|assigned to|reported to|handed to|sent to|signed|inspector|attn)[: ]{1,2}(?P<value>[A-Z]{1,4}[\-/.]?\d{4,8}(?:[\-/][A-Z0-9]{1,4})?)(?![\w%]|[\-/]\w|[.,]\d)")
 _HASH = re.compile(r"(?<![\w#&/])#(?P<value>[A-Z]{0,4}-?\d{5,12}(?:-\d{1,6})?)(?![\w\-])")
 
 
@@ -84,7 +87,7 @@ def _mentions(text: str) -> Iterator[Match]:
         value = m["value"]
         digits = sum(c.isdigit() for c in value)
         pointed = bool(m["number"] or m["sign"] or m["hash"])
-        if digits < (4 if pointed else 5) or _A_DATE.match(value) or _PUBLIC_PREFIX.match(value) or re.fullmatch(r"(?:19|20)\d\d(?:[\-/](?:19|20)?\d\d)?|\d{1,3}(?:\.\d{3})+|\d+\.\d\d?|\d\d?[./]\d\d?[./]\d{2,4}", value):
+        if digits < (4 if pointed or re.search("[A-Z]", value) else 5) or _A_DATE.match(value) or _PUBLIC_PREFIX.match(value) or re.fullmatch(r"(?:19|20)\d\d(?:[\-/](?:19|20)?\d\d)?|\d{1,3}(?:\.\d{3})+|\d+\.\d\d?|\d\d?[./]\d\d?[./]\d{2,4}", value):
             continue
         # "orders 48213 parts", "the account 20000 euros short"
         if not pointed and value.isdigit() and re.match(r"[ ][a-z]{3,}s\b|[ ](?:euros?|dollars)", text[m.end("value"):m.end("value") + 16]) and value.isdigit() and not re.match(r"[ ](?:has|was|is)\b", text[m.end("value"):m.end("value") + 5]):
@@ -95,6 +98,9 @@ def _mentions(text: str) -> Iterator[Match]:
         for m in pattern.finditer(text):
             if sum(c.isdigit() for c in m["value"]) >= 5 and not _A_DATE.match(m["value"]) and not re.fullmatch(r"(?:19|20)\d\d", m["value"]):
                 yield Match(m.start("value"), m.end("value"), "ID", 0.9, "mentioned")
+    for m in _BY.finditer(text):
+        if not _PUBLIC_PREFIX.match(m["value"]):
+            yield Match(m.start("value"), m.end("value"), "ID", 0.9, "mentioned")
     if hashes:  # "ticket #48213 is the same as #48102"
         for m in _HASH.finditer(text):
             yield Match(m.start("value"), m.end("value"), "ID", 0.9, "mentioned")
@@ -111,7 +117,7 @@ _ONE_TIME = re.compile(
     r"(?<![\w.,\-])(?P<first>\d{4,8}|\d{3}[ -]\d{3}) is your (?:[\w\-]+ ){0,3}(?:code|OTP|passcode)\b", re.IGNORECASE)
 
 
-_PHONES = re.compile(r"(?<![\w.,\-+/$€£)])(?:\(0\d{1,4}\)[ ]?\d{3,4}[ ]?\d{3,4}|0\d-\d{4}-\d{4}|[2-9]\d\d[ ]\d{3}[ ]\d{4})(?![\w\-]|[.,]\d|[ ]\d)")
+_PHONES = re.compile(r"(?<![\w.,\-+/$€£)])(?:\(0\d{1,4}\)[ ]?\d{3,4}[ ]?\d{3,4}|0\d(?P<s>[ .\-])\d{4}(?P=s)\d{4}|0\d{2,4}(?P<t>[ .\-])\d{3}(?P=t)\d{3,4}|0[1-9](?P<u>[ .])\d\d(?:(?P=u)\d\d){3}|1[38]00[ \-]\d{3}[ \-]\d{3}|0(?!123456789)[1-9]\d{8,9}|[2-9]\d\d[ ]\d{3}[ ]\d{4})(?![\w\-]|[.,]\d|[ ]\d)")
 # "mail us or ring 4821 7730": eight digits are a number to call after such words
 _REACH = re.compile(r"\b(?i:call|contact|reach|phone|ring|dial|text|whatsapp|hotline|helpline|support)\b[^\n]{0,80}?\b(?:at|or|on|to|call|ring|dial)[ ](?P<value>[2-9]\d{3}[ ]?\d{4})(?![\w\-%]|[ ]?\d|[.,]\d)")
 
@@ -199,7 +205,7 @@ def _names():
     return frozenset(n.lower() for n in names.first_names), frozenset(n.lower() for n in names.last_names)
 
 
-_ENGLISH_END = re.compile(r"(?:(?:[^k]|nk)ing|ies|ed|tion|sion|able|ible|ate|ism|ist|ity|ment|ness|ous|ive|ian|ical|ology|ally|ence|ance)$")
+_ENGLISH_END = re.compile(r"(?:(?:[^k]|nk)ing|ies|ed|tion|sion|able|ible|ate|ism|ist|ity|ment|ness|ous|ive|ian|ical|ology|ally|ence|ance|ure)s?$")
 
 
 @lru_cache(maxsize=4096)
@@ -264,7 +270,7 @@ def same_again(text: str, found: Iterable) -> List[Match]:
     for m in found:
         value = re.sub(r"[^A-Za-z0-9]", "", text[m.start:m.end]).upper()
         digits = sum(c.isdigit() for c in value)
-        letters_only = not digits and m.entity_type == "ID" and text[m.start:m.end].isupper() and value.lower() not in _ordinary()
+        letters_only = not digits and m.entity_type == "ID" and re.fullmatch("[A-Z]+", text[m.start:m.end]) and value.lower() not in _ordinary()
         if m.entity_type in _KNOWN_TYPES and 6 <= len(value) <= 34 and (digits >= 4 or letters_only) and len(known) < 200:
             known.setdefault(value, m.entity_type)
     if not known:
@@ -280,7 +286,7 @@ def same_again(text: str, found: Iterable) -> List[Match]:
             count += 1
             piece = text[a:b]
             if (len(piece) <= len(value) + spread and re.fullmatch(r"[A-Za-z0-9]+(?:[ \-./_–][A-Za-z0-9]+)*", piece)
-                    and not re.search(r"[A-Za-z0-9]$", text[max(0, a - 1):a]) and not re.match(r"[A-Za-z0-9%]|[.,]\d", text[b:b + 2])
+                    and not re.search(r"[A-Za-z0-9]$", text[max(0, a - 1):a]) and not (value.isalpha() and text[max(0, a - 1):a] == "_") and not re.match(r"[A-Za-z0-9%]|[.,]\d", text[b:b + 2])
                     and not re.search(r"[$€£]$|\d[.,]$", text[max(0, a - 2):a])):
                 out.append(Match(a, b, entity_type, 0.9, "same_again"))
             at = bare.find(value, at + 1)
