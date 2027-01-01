@@ -251,7 +251,8 @@ def _possible(value: str, kind: str) -> bool:
 def find_unseen(text: str, covered: Sequence[Tuple], sure=SURE) -> List[Match]:
     """What the model finds that `covered`, the (start, end, type) of everything found so far, leaves readable."""
     model = _model()
-    if model is None or not text.strip():
+    # A number in a cell of its own could be anything
+    if model is None or not any(c.isalpha() for c in text):
         return []
     hidden, out = bytearray(len(text)), []
     names = [(a, b) for a, b, kind in covered if kind == "PERSON"]

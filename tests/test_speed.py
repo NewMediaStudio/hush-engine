@@ -14,6 +14,7 @@ from hush_engine.detectors.name_evidence import names_by_position, numbers_and_u
 from hush_engine.detectors.names_addresses import find_names_and_addresses
 from hush_engine.detectors.place_parts import find_place_columns, find_place_parts
 from hush_engine.detectors.structured import find_structured
+from hush_engine.detectors.word_model import find_unseen
 
 SIZE = 5000
 _UNITS = {
@@ -30,7 +31,7 @@ def _widen_every_code(text):
 
 
 FUNCTIONS = {
-    "whole_addresses": lambda t: whole_addresses(t, t), "whole_code": _widen_every_code,
+    "whole_addresses": lambda t: whole_addresses(t, t), "whole_code": _widen_every_code, "find_unseen": lambda t: find_unseen("a " + t, []),
     **{f.__name__: (lambda t, f=f: list(f(t))) for f in (
         find_place_parts, find_place_columns, find_labelled_ids, find_columns, lower_case_names, lower_case_places, names_by_position, numbers_and_usernames,
         find_names_and_addresses, find_structured)},

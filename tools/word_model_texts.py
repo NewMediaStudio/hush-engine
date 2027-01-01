@@ -278,6 +278,8 @@ CLEAN = [
     "Goals for {y}-{y}: {V} the {t}, {V} the {t} and grow {D} by {n} percent.", "Sales, IT, HR and Legal each {v} one {t}. {s}", "Q{n} {y}: {D} {nn}, {D} {nn}, {D} {nn}. {s}",
 ]
 PEOPLE = [
+    "- {P}\n- {P}\n- {P}\n", "{F} called.\n{F}: see {C}", "Support agent {F} answered. {s}", "Surgeon: dr. {L}\nDate: {n} {m} {y}\n{s}", "Guest: {P}\nBooked by: {P}\nRoom {nn}", "| {P} | {nn} |\n| {P} | {nn} |\n| {F} | {nn} |\n",
+    "I, {P}, born {n} {m} {y}, confirm that {s}", "To: {P} ({C})\nFrom: {U}\n", "contact {U} at the {D} desk", "Prepared by {U} for {P}.", "sent from {A} to {A}", "{s}\n\n-- \n{P}\n{A}", "{P} and {F} {L} were there. {P1} left early.",
     "{P}\n{s}", "{s} {P} said so. {s} {P1} agrees.", "{s} According to {P}, the {t} is ready. {P2} will {v} it.", "Hi {F},\n\n{s}\n\nThanks,\n{P}", "dear {F}, {s} best, {F}", "Hello {P},\n{s}\n\n{P}\n{D} Manager",
     "{U}: did you {v} the {t}?\n{U}: yes\n{U}: ask {F} about it\n", "[10:{nn}] {F}: {s}\n[10:{nn}] {F}: ok thanks {F}\n", "{P}: {s}\n{P}: {s}\n", "Present: {P}, {P}, {P} and {P}\nApologies: {P}\n{s} {F} takes notes.",
     "Name | Department | Employee ID\n--- | --- | ---\n{P} | {D} | {C}\n{P} | {D} | {C}\n{P} | {D} | {C}\n", "first,last,id,city\n{F},{L},{C},\n{F},{L},{C},\n{F},{L},{C},\n", "{P}\t{C}\t{D}\n{P}\t{C}\t{D}\n{P}\t{C}\t{D}\n",

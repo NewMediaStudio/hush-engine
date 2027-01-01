@@ -36,12 +36,21 @@ def visible(detector, text, value):
     ("Packing list for shipment KTRM-220418 is attached. Please sign on delivery.", "KTRM-220418"),
     ("The technician was sent to 14 Wexcombe hollow, Port Tamsin to look at the boiler.", "14 Wexcombe hollow, Port Tamsin"),
     ("Goods go by truck M482-7719-350-62 and leave at noon.", "M482-7719-350-62"),
+    ("The guest list was drawn up by Ngozi Valdrésson Oyelade on Monday.", "Ngozi Valdrésson Oyelade"),
 ])
-def test_it_finds_what_the_rules_leave(detector, switch, text, value):
+def test_it_finds_values_by_what_is_around_them(text, value):
+    hidden = {i for m in word_model.find_unseen(text, []) for i in range(m.start, m.end)}
+    at = text.index(value)
+    assert all(i in hidden for i in range(at, at + len(value)) if text[i].isalnum())
+
+
+def test_the_engine_uses_it(detector, switch, monkeypatch):
+    text = "Zug zug zug 42"
+    monkeypatch.setattr("hush_engine.detectors.pii_detector.find_unseen", lambda t, seen: [word_model.Match(0, 3, "USERNAME", 0.85, "word_model")])
     switch(False)
-    assert visible(detector, text, value)
+    assert visible(detector, text, "Zug")
     switch(True)
-    assert not visible(detector, text, value)
+    assert not visible(detector, text, "Zug")
 
 
 def test_it_only_adds(detector, switch):
@@ -58,6 +67,7 @@ def test_it_only_adds(detector, switch):
     "def total(items):\n    count = items.shape[0]\n    assert count == 417\n    return count * 2.5\n",
     "The valve is tested twice. Close it, wait ten minutes and measure the pressure again.",
     "File the 1099-MISC and the 10-K in March. Capacity is 29% and parts follow ISO 9001:2015.",
+    "482913", "7,450.00", "Oak Desk", "Quantity", "Warehouse B",
     "GET /assets/app.5c1e77d2.js HTTP/1.1 304 0",
 ])
 def test_it_leaves_ordinary_text_alone(text):
@@ -92,6 +102,13 @@ def test_size():
 @pytest.mark.parametrize("text", ["", "   ", "\n\n", "x", "::", "\u200b", "a\tb\tc\n", "|||", "=\n=", "\ud800 broken"])
 def test_odd_texts(text):
     assert isinstance(word_model.find_unseen(text, []), list)
+
+
+@pytest.mark.parametrize("before,value,ok", [
+    ("password is ", "Kestrel#4471", True), ("pin: ", "48213", True), ("agent=", "Safari", False), ("token = ", "self.reader", False),
+    ("sha256 ", "9f2c41d07be8", False), ("key version ", "2.14.0", False), ("the password\n", "Kestrel#4471", False)])
+def test_a_password_needs_a_word_for_it(before, value, ok):
+    assert word_model._secret(before + value, len(before), len(before + value)) is ok
 
 
 @pytest.mark.parametrize("part,whole", [("5581", "QX-5581-B"), ("QX", "QX-5581-B")])

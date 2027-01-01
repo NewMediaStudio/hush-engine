@@ -1,0 +1,4 @@
+weights.npz was trained by tools/train_word_model.py on texts from Nemotron-PII by NVIDIA
+(https://huggingface.co/datasets/nvidia/Nemotron-PII), licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Names, addresses, user names and codes in the
+texts were changed, and texts of our own were added. NVIDIA does not endorse this model.

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A learned model of our own**, built in and on by default (9 MB, no new dependency, no network). It reads a text word by word and hides names, addresses, places, numbers, user names, passwords
+  and dates that the rules leave readable. It takes nothing away. `enabled_integrations["word_model"] = False` switches it off. Trained on Nemotron-PII (NVIDIA, CC BY 4.0), see `evaluation/README.md`.
 - **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of
   all Latin alphabets, nicknames ("goes by", "call me", in quotes or brackets), and later mentions in small letters or capitals.
 - **Addresses after words that announce them** ("resides at", "Address:", "delivered to") in any country's order, without a known street word or postcode. Indian

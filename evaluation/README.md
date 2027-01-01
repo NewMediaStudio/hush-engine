@@ -70,3 +70,21 @@ python -m evaluation --split dev --without lightgbm  # what a component is worth
 
 Some rules were written after studying documents from Nemotron-PII, NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and from Gretel's synthetic documents with personal details, [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 None of their texts or values are in this repository. `python -m evaluation.study FILE` scores such a set, and `python -m evaluation.names_in_layouts` tests our own invented names.
+
+## The word model
+
+`hush_engine/detectors/word_model.py` is a small model of our own. It reads a text word by word and adds what the rules leave readable.
+
+- **Training texts:** Nemotron-PII, NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which is made-up text. Every document of our test and study sets, and near copies of them, were taken out first.
+  In three of four documents the names, addresses, user names and codes are swapped for invented ones, a third of them names in no list, so that the model learns what stands around a value.
+  `tools/word_model_texts.py` does that, and adds texts of its own full of invented people, and texts with nothing private: prose, contracts, tables, logs, code and Python's own manual texts.
+- **No other model's answers** were used, and none of Gretel's documents.
+- **Choices** (size, thresholds) were made on one in thirty documents held out from training, half of them with other values, and on clean texts.
+
+```bash
+python tools/train_word_model.py TRAIN.jsonl --held-out FOLDER      # write the held-out part
+python tools/train_word_model.py TRAIN.jsonl --documents 90000 --mix 0.75 1.0 0.7     # about 20 minutes, 8 GB of disk space for a while
+python -m evaluation.word_model DOCS.jsonl --without-model --save rules.json          # with and without the model
+python -m evaluation.word_model DOCS.jsonl --compare rules.json
+python tools/tune_word_model.py DOCS.jsonl rules.json               # right and wrong additions at each threshold
+```
