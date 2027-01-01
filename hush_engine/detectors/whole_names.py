@@ -13,6 +13,7 @@ from hush_engine.data.names_database import get_names_database
 
 from .addresses import _UP, _everyday
 from .lower_case import _english
+from .own_words import language_of
 from .name_evidence import (
     _AMBIGUOUS,
     _MORE_OFTEN_A_THING,
@@ -216,7 +217,7 @@ def whole_names(text: str, people: Iterable[Tuple[int, int]]) -> Iterator[Match]
                 found.add((m.start("name"), m.start("name") + len(word)))
     for m in _TWO_UNKNOWN.finditer(text):
         words = re.findall(_WORD, re.sub(r"['’][sS]$", "", m["name"]))
-        if all(re.fullmatch(_CAPITAL, w) or len(w) > 3 and not w.isupper() and not re.search(r"[a-z][A-Z]", w) and not _a_word(w) and _unusual(w, lower) for w in words) and not _FIRM_AFTER.match(text, m.end()):
+        if all(re.fullmatch(_CAPITAL, w) or len(w) > 3 and not w.isupper() and not re.search(r"[a-z][A-Z]", w) and not _a_word(w) and _unusual(w, lower) for w in words) and not _FIRM_AFTER.match(text, m.end()) and (not language_of(text) or any(_first(w) or _last(w) for w in words)):
             found.add((m.start("name"), m.end("name")))
     for pattern in (_BY_ONE, _SAYS):
         for m in pattern.finditer(text):
