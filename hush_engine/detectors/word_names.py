@@ -126,7 +126,6 @@ _BEFORE_VERB = re.compile(r"(?:\b(?:asked|told|met|thanked|reminded|invited|inte
 _BEFORE_ASK = re.compile(r"(?:^|[.!?\n] ?|[\"“(] ?)(?:Has|Have|Did|Does|Is|Was|Can|Could|Would|Should|Will|When did|When does|When will|Why did|Where did|Where is|How did|What did|What does) $")
 _AFTER_ASK = re.compile(rf" (?:{_DONE}|{_ACTS}|already {_DONE}|coming|going|still (?:here|ill|sick|away|working)|(?:here|ill|sick|away|in today|back)\b[ ?])(?![a-z])")
 _BEFORE_SPEAKS = re.compile(r"^[ \t]*(?:[-*•] )?[\[(]?\d{1,2}[:.]\d{2}(?::\d{2})?(?: ?[APap][Mm])?[\])]?,? ?[-–—]? ?<?$")
-_LINE_START = re.compile(r"^[ \t>]*(?:\*{2}|__)?$")
 _HELLO = re.compile(r"(?:^|[\n.!?>*\"“] ?)(?i:hi|hello|hey|hiya|dear|good (?:morning|afternoon|evening|day)|morning|evening|thanks|thank you|thanks again|sorry|welcome|congratulations|congrats|happy birthday|bye|goodbye),? $")
 _AFTER_HELLO = re.compile(r"(?: (?:and|&) [A-Z][a-z]+)?(?:[,!]|[.:]? *(?:\n|$)| ?[-–—] )")
 _SIGNED = re.compile(r"(?i:regards|best|best wishes|all the best|thanks|many thanks|thank you|cheers|sincerely|yours|yours truly|yours faithfully|yours sincerely|love|take care|respectfully|cordially|"

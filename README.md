@@ -25,7 +25,7 @@ About 30 types out of the box: names, emails, phone numbers, SSN, credit cards, 
 A 9 MB model, built in and on by default, reads the text word by word. It hides what the rules leave readable, and drops weak guesses in English text. It needs no other package and no network. See [evaluation](evaluation/README.md#the-word-model).
 
 **NER stack**
-LightGBM classifiers handle token-level PERSON, LOCATION, ORGANIZATION, DATE_TIME, and ADDRESS at ~10MB total. A 7,500-name curated database across 54 locales provides fallback coverage. Optional heavyweight models (Flair, Transformers/BERT, GLiNER, OpenAI Privacy Filter) slot into the cascade for workloads where recall matters more than throughput.
+Apple's name finder and our rules come first. A 7,500-name curated database across 54 locales provides fallback coverage. Optional heavyweight models (Flair, Transformers/BERT, GLiNER, OpenAI Privacy Filter) slot into the cascade for workloads where recall matters more than throughput.
 
 **Languages**
 English first. Whole documents in Spanish, French, German, Portuguese, Italian, Dutch, Russian, Chinese, Japanese, Korean, Arabic and Hindi work too, but [more is missed there](#other-languages).
@@ -123,20 +123,20 @@ See [docs/PII_REFERENCE.md](docs/PII_REFERENCE.md) for an example of each type, 
 |---|---|
 | `FileRouter` | Entry point for file-level processing |
 | `PIIDetector` | Presidio analyzer with 50+ custom recognizers |
-| `PersonRecognizer` | NER cascade: NLTagger → LightGBM → name database → (optional) spaCy/Flair/Transformers/GLiNER |
+| `PersonRecognizer` | NER cascade: NLTagger → name database → (optional) spaCy/Flair/Transformers/GLiNER |
 | `word_model` | Our own small language model: adds what the rules miss, drops weak guesses |
 | `VisionOCR` | Apple Vision wrapper at 400 DPI |
 | `PDFProcessor` | PDF-to-image with parallel page processing |
 | `TableDetector` | Context-aware detection for spreadsheets and tables |
 | `ImageAnonymizer`, `SpreadsheetAnonymizer` | Redaction output |
 | `FaceDetector` | Apple Vision, or OpenCV where it is missing |
-| `AddressVerifier`, `CompanyVerifier`, `CredentialEntropy`, `HeuristicVerifier` | Precision verifiers |
+| `CredentialEntropy`, `HeuristicVerifier` | Precision verifiers |
 | `DetectionConfig` | Runtime thresholds and toggles |
 
 ### PERSON cascade
 
 ```
-pattern match → LightGBM NER → NLTagger → names database → [spaCy] → [Flair] → [Transformers] → [GLiNER] → [Privacy Filter]
+pattern match → NLTagger → names database → [spaCy] → [Flair] → [Transformers] → [GLiNER] → [Privacy Filter]
 ```
 
 Lightweight engines run first. The cascade exits early when a high-confidence match is found. Heavy engines are skipped unless installed and explicitly enabled.
@@ -169,7 +169,7 @@ config.set_enabled_entity("FACE", False)
 config.set_enabled_integration("flair", False)
 ```
 
-Thresholds persist to `~/.hush/detection_config.json`. Integrations: `lgbm_ner`, `spacy`, `flair`, `transformers`, `gliner`, `name_dataset`, `libpostal`, `urlextract`, `phonenumbers`, `openai_privacy_filter`, `openai_privacy_filter_authoritative`, `word_model`, `word_model_cuts`. The last two are our own model and its right to drop weak guesses; both are on.
+Thresholds persist to `~/.hush/detection_config.json`. Integrations: `spacy`, `flair`, `transformers`, `gliner`, `name_dataset`, `libpostal`, `urlextract`, `phonenumbers`, `openai_privacy_filter`, `openai_privacy_filter_authoritative`, `word_model`, `word_model_cuts`. The last two are our own model and its right to drop weak guesses; both are on.
 
 ## Add-on model: Letopis
 
@@ -206,7 +206,7 @@ cfg.set_enabled_integration("openai_privacy_filter_authoritative", False)
 
 Two gating modes:
 
-- **candidate** (default when enabled): Privacy Filter votes in the ensemble alongside LightGBM, spaCy, Flair, Transformers. The cascade's early-exit threshold still applies, so it runs only when lighter engines haven't produced a high-confidence hit.
+- **candidate** (default when enabled): Privacy Filter votes in the ensemble alongside spaCy, Flair, Transformers. The cascade's early-exit threshold still applies, so it runs only when lighter engines haven't produced a high-confidence hit.
 - **authoritative**: Privacy Filter's PERSON decision replaces the cascade output. Verifiers skip.
 
 Privacy Filter covers 8 span categories: `private_person`, `private_email`, `private_phone`, `private_address`, `private_url`, `private_date`, `account_number`, `secret`. The 6 non-PERSON categories register as a Presidio recognizer that feeds into Hush's standard entity-type pipeline. To load weights from disk instead of HuggingFace Hub, set `HUSH_PRIVACY_FILTER_MODEL=/path/to/dir`.
@@ -235,7 +235,7 @@ OpenAI publishes five ONNX variants in the repo: `model.onnx` (full), `model_fp1
 | Mode | Trigger | Action |
 |---|---|---|
 | `off` (default) | — | Skip PF entirely. |
-| `candidate` | Cascade didn't hit the early-exit confidence | PF votes in the ensemble alongside LightGBM, spaCy, Flair, Transformers. |
+| `candidate` | Cascade didn't hit the early-exit confidence | PF votes in the ensemble alongside spaCy, Flair, Transformers. |
 | `authoritative` | Always | PF's PERSON verdict short-circuits the cascade; verifiers skip. |
 | `tiebreaker` | Any ensemble span in `privacy_filter_contested_band` (default `[0.45, 0.75]`) and no early-exit winner | PF runs once. Matching spans get boosted; PF-only spans are added. |
 | `veto` | Every Hush detection with score < 0.75 | PF scans the document. Hush spans PF doesn't corroborate are dropped (unless an arbiter keeps them). |
@@ -357,16 +357,6 @@ Bootstrap 95% confidence intervals:
 
 ```bash
 python tools/bootstrap_ci.py --dataset tests/data/synthetic_golden.json
-```
-
-### Training LightGBM classifiers
-
-Training needs `pip install -e ".[dev]"` and `brew install libomp`. The engine reads the trained models without LightGBM.
-
-```bash
-python tools/train_lgbm_ner.py --entity-type PERSON --samples 5000
-python tools/train_lgbm_ner.py --all --ai4privacy --augment --samples 10000
-python tools/train_lgbm_ner.py --entity-type PERSON --custom-dataset path/to/data.json
 ```
 
 ### Kaggle dataset (optional)

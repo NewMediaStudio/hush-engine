@@ -127,9 +127,3 @@ def filter_ocr_artifacts(text: str, entity_type: str) -> tuple[bool, str]:
             return False, "common_word_needs_suffix"
 
     return True, "ok"
-
-
-# For backwards compatibility with existing code
-def is_likely_ocr_noise(text: str) -> bool:
-    """Alias for is_ocr_garbage for compatibility."""
-    return is_ocr_garbage(text)

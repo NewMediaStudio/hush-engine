@@ -19,9 +19,7 @@ Usage:
         pass
 """
 
-import json
 import logging
-from pathlib import Path
 from typing import Dict, Set
 
 logger = logging.getLogger(__name__)
@@ -338,90 +336,3 @@ def is_single_common_word(text: str, entity_type: str) -> bool:
         return False
 
     return True
-
-
-def get_negative_words_for_entity(entity_type: str) -> Set[str]:
-    """
-    Get the complete set of negative words for an entity type.
-
-    Combines common words with entity-specific gazetteer.
-
-    Args:
-        entity_type: Type of PII entity
-
-    Returns:
-        Set of words that should be filtered for this entity type
-    """
-    result = COMMON_ENGLISH_WORDS.copy()
-
-    if entity_type in ENTITY_NEGATIVE_GAZETTEERS:
-        result.update(ENTITY_NEGATIVE_GAZETTEERS[entity_type])
-
-    if entity_type == "ADDRESS":
-        result.update(ENTITY_NEGATIVE_GAZETTEERS.get("LOCATION", set()))
-
-    return result
-
-
-def load_feedback_false_positives(feedback_path: Path) -> Dict[str, Set[str]]:
-    """
-    Load false positives from feedback files to extend gazetteer.
-
-    Reads JSON feedback files and extracts text that was marked as
-    false positive (detected but shouldn't have been).
-
-    Args:
-        feedback_path: Path to feedback directory
-
-    Returns:
-        Dict mapping entity types to sets of false positive texts
-    """
-    updates: Dict[str, Set[str]] = {}
-
-    if not feedback_path.exists():
-        logger.debug(f"Feedback path does not exist: {feedback_path}")
-        return updates
-
-    try:
-        for f in feedback_path.glob("*.json"):
-            try:
-                with open(f, 'r', encoding='utf-8') as fp:
-                    entry = json.load(fp)
-
-                detected_type = entry.get("detectedEntityType", "")
-                suggested_types = entry.get("suggestedEntityTypes", [])
-                detected_text = entry.get("detectedText", "").lower().strip()
-
-                # If suggested types is empty or doesn't include detected type,
-                # this is a false positive
-                if detected_text and (not suggested_types or detected_type not in suggested_types):
-                    if detected_type not in updates:
-                        updates[detected_type] = set()
-                    updates[detected_type].add(detected_text)
-
-            except (json.JSONDecodeError, KeyError) as e:
-                logger.debug(f"Skipping invalid feedback file {f}: {e}")
-                continue
-
-    except Exception as e:
-        logger.warning(f"Error loading feedback false positives: {e}")
-
-    return updates
-
-
-def get_gazetteer_stats() -> Dict[str, int]:
-    """
-    Get statistics about the negative gazetteer.
-
-    Returns:
-        Dict with counts for each category
-    """
-    stats = {
-        "common_english_words": len(COMMON_ENGLISH_WORDS),
-        "person_negatives": len(ENTITY_NEGATIVE_GAZETTEERS.get("PERSON", set())),
-        "company_negatives": len(ENTITY_NEGATIVE_GAZETTEERS.get("COMPANY", set())),
-        "location_negatives": len(ENTITY_NEGATIVE_GAZETTEERS.get("LOCATION", set())),
-        "address_negatives": len(ENTITY_NEGATIVE_GAZETTEERS.get("ADDRESS", set())),
-    }
-    stats["total"] = sum(stats.values())
-    return stats

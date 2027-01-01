@@ -99,7 +99,6 @@ def main():
     ap.add_argument("--misses", type=int, default=0, help="print this many missed values (dev only)")
     ap.add_argument("--without", action="append", default=[], choices=sorted(COMPONENTS), help="run as if this were not installed")
     ap.add_argument("--no-nltagger", action="append_const", dest="without", const="nltagger", help="same as --without nltagger")
-    ap.add_argument("--models", type=Path, help="folder with a newly trained name model, to compare with the one in use")
     ap.add_argument("--stress", choices=sorted(STRESS), help="change how every document is written")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
@@ -107,7 +106,7 @@ def main():
         ap.error(f"{args.split} failures stay hidden so nobody tunes on them; use --split dev or the first half")
 
     docs = load(args)
-    scores, speed = evaluate(docs, args.workers, args.verbose, args.without, args.models)
+    scores, speed = evaluate(docs, args.workers, args.verbose, args.without)
 
     # Neither printed nor saved, so nobody tunes on them
     scores = [replace(s, missed=[]) if held_back(s.id) else s for s in scores]

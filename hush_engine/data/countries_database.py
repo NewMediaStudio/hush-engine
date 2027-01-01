@@ -175,44 +175,6 @@ class CountriesDatabase:
 
         return False
 
-    def is_nationality(self, text: str) -> bool:
-        """Check if text is a nationality/demonym."""
-        return text.lower().strip() in self._nationalities
-
-    def normalize_country(self, text: str) -> Optional[str]:
-        """Normalize country name to standard form."""
-        text_lower = text.lower().strip()
-        text_upper = text.upper().strip()
-
-        if text_lower in self._countries:
-            return text_lower
-
-        if text_lower in self._abbreviations:
-            return self._abbreviations[text_lower]
-
-        if text_upper in self._abbreviations_upper:
-            return self._abbreviations_upper[text_upper]
-
-        return None
-
-    def get_confidence(self, text: str) -> float:
-        """Get confidence score for country match."""
-        text_lower = text.lower().strip()
-        text_upper = text.upper().strip()
-
-        # Exact country name match - high confidence
-        if text_lower in self._countries:
-            return 0.90
-
-        # Abbreviation - slightly lower (could be ambiguous)
-        if text_lower in self._abbreviations or text_upper in self._abbreviations_upper:
-            # Common abbreviations like USA, UK get high confidence
-            if text_upper in {"USA", "UK", "UAE", "US", "U.S.", "U.S.A.", "U.K."}:
-                return 0.90
-            return 0.80
-
-        return 0.0
-
     def find_countries_in_text(self, text: str) -> list:
         """Find all country mentions in text.
 

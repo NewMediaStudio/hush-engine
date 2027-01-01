@@ -364,18 +364,6 @@ class CitiesDatabase:
         lower_text = text.lower().strip()
         return lower_text in self._na_cities
 
-    def is_state_capital(self, text: str) -> bool:
-        """
-        Check if text is a US state capital.
-
-        Args:
-            text: The text to check
-
-        Returns:
-            True if the text is a US state capital
-        """
-        return text.lower().strip() in self._us_state_capitals
-
     def get_confidence_boost(self, text: str) -> float:
         """
         Get a confidence boost for a city name based on its importance.

@@ -1,38 +1,10 @@
-#!/usr/bin/env python3
-"""
-LightGBM-based ADDRESS Verification
-
-Uses trained LightGBM classifier to filter false positive ADDRESS detections.
-Similar approach to COMPANY verification - uses LOCATION classifier to evaluate
-whether a detected span is likely a real address.
-"""
+"""Is a piece of text really an address? Rules that turn away what only looks like one."""
 
 import logging
 import re
-from pathlib import Path
 from typing import Optional, Tuple
 
 logger = logging.getLogger(__name__)
-
-# Try to import numpy (needed for predictions)
-try:
-    import numpy as np
-    _NUMPY_AVAILABLE = True
-except ImportError:
-    np = None
-    _NUMPY_AVAILABLE = False
-
-
-# The reader of the trained models. `python -m evaluation --without lightgbm` blocks it
-try:
-    from .tree_model import load_model
-    _LGBM_AVAILABLE = True
-except ImportError:
-    _LGBM_AVAILABLE = False
-
-# Model directory
-MODEL_DIR = Path(__file__).parent.parent / "models" / "lgbm"
-
 
 # Common false positive patterns for ADDRESS
 ADDRESS_FALSE_POSITIVE_PATTERNS = frozenset({
@@ -289,51 +261,7 @@ def validate_address_components(text: str) -> tuple[bool, float, int]:
 
 
 class AddressVerifier:
-    """
-    Verifies ADDRESS detections using LightGBM classifier.
-
-    Uses the ADDRESS model to score address candidates
-    and filter out false positives.
-    """
-
-    def __init__(
-        self,
-        model_path: Optional[Path] = None,
-        threshold: float = 0.40,
-        min_confidence_boost: float = 0.1,
-    ):
-        """
-        Initialize the address verifier.
-
-        Args:
-            model_path: Path to the ADDRESS classifier model
-            threshold: Minimum LightGBM score to keep a detection
-            min_confidence_boost: Minimum boost for high-confidence predictions
-        """
-        self.model_path = model_path or MODEL_DIR / "address_classifier.txt"
-        self.threshold = threshold
-        self.min_confidence_boost = min_confidence_boost
-        self._model = None
-        self._loaded = False
-
-    @property
-    def is_available(self) -> bool:
-        """Check if verifier is available."""
-        return _NUMPY_AVAILABLE and self.model_path.exists()
-
-    def load(self) -> bool:
-        """Load the classifier model."""
-        if self._loaded:
-            return True
-        if not _LGBM_AVAILABLE or not self.is_available:
-            return False
-        try:
-            self._model = load_model(self.model_path)
-            self._loaded = True
-            return True
-        except Exception as e:
-            logger.error(f"Failed to load address verifier: {e}")
-            return False
+    """Rules that turn away what only looks like an address."""
 
     def verify_address(
         self,
@@ -434,77 +362,7 @@ class AddressVerifier:
             adjusted = original_confidence * component_multiplier
             return True, min(1.0, adjusted)
 
-        # Use LightGBM for nuanced verification of marginal cases
-        if not self._loaded and not self.load():
-            return self._heuristic_verify(address_text, original_confidence, has_street_indicator, has_numbers, component_multiplier)
-
-        try:
-            lgbm_score = self._get_lgbm_score(text, address_text, start, end)
-
-            if lgbm_score < self.threshold:
-                # Below threshold - likely false positive
-                # Allow if component validation passed OR has both street indicator and numbers
-                if component_multiplier >= 0.5:
-                    return True, original_confidence * component_multiplier
-                if has_street_indicator and has_numbers:
-                    return True, original_confidence * 0.7
-                # Neither - filter it
-                return False, 0.0
-
-            # Above threshold - likely valid
-            if lgbm_score > 0.6:
-                adjusted = min(1.0, original_confidence + self.min_confidence_boost)
-            else:
-                adjusted = original_confidence
-
-            return True, adjusted
-
-        except Exception as e:
-            logger.debug(f"LightGBM verification failed: {e}")
-            return self._heuristic_verify(address_text, original_confidence, has_street_indicator, has_numbers, component_multiplier)
-
-    def _get_lgbm_score(
-        self,
-        text: str,
-        address_text: str,
-        start: int,
-        end: int
-    ) -> float:
-        """Get LightGBM score for an address span."""
-        from .feature_extractor import (
-            FEATURE_NAMES,
-            extract_features_with_context,
-            features_to_matrix,
-            tokenize,
-        )
-
-        tokens = tokenize(text)
-        if not tokens:
-            return 0.5
-
-        features_list = extract_features_with_context(text)
-        feature_dicts = features_to_matrix(features_list)
-
-        # Find tokens that overlap with the address span
-        span_indices = []
-        for i, (token, tok_start, tok_end) in enumerate(tokens):
-            if tok_start < end and tok_end > start:
-                span_indices.append(i)
-
-        if not span_indices:
-            return 0.5
-
-        # Build feature matrix for span tokens
-        X = np.zeros((len(span_indices), len(FEATURE_NAMES)))
-        for idx, span_idx in enumerate(span_indices):
-            feat_dict = feature_dicts[span_idx]
-            for j, name in enumerate(FEATURE_NAMES):
-                X[idx, j] = feat_dict.get(name, 0)
-
-        # Predict
-        probs = self._model.predict(X)
-
-        return float(np.mean(probs))
+        return self._heuristic_verify(address_text, original_confidence, has_street_indicator, has_numbers, component_multiplier)
 
     def _heuristic_verify(
         self,
@@ -612,9 +470,3 @@ def verify_address_detection(
     return verifier.verify_address(
         text, address_text, start, end, original_confidence
     )
-
-
-def is_address_verifier_available() -> bool:
-    """Check if address verifier is available."""
-    verifier = get_address_verifier()
-    return verifier.is_available

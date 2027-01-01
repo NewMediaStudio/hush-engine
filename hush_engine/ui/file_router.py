@@ -311,21 +311,6 @@ def _reconstruct_card_expiry(detections: list) -> list:
     return results
 
 
-def _luhn_check(number: str) -> bool:
-    """Validate a number string with the Luhn algorithm."""
-    digits = [int(d) for d in number if d.isdigit()]
-    if len(digits) < 13:
-        return False
-    checksum = 0
-    for i, d in enumerate(reversed(digits)):
-        if i % 2 == 1:
-            d *= 2
-            if d > 9:
-                d -= 9
-        checksum += d
-    return checksum % 10 == 0
-
-
 def extract_pdf_text_blocks(pdf_path: str, page_num: int, image_width: float, image_height: float) -> list:
     """
     Extract text blocks from a PDF page using pdfplumber (direct text extraction).

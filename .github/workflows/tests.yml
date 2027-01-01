@@ -24,8 +24,7 @@ jobs:
 
       - name: Install system dependencies
         run: |
-          brew install poppler libomp   # libomp: for lightgbm, which only the tests use
-          echo "DYLD_LIBRARY_PATH=$(brew --prefix libomp)/lib:$DYLD_LIBRARY_PATH" >> $GITHUB_ENV
+          brew install poppler
 
       - name: Install package
         run: |

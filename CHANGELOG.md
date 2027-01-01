@@ -5,6 +5,25 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+The next version, after 1.15.0.
+
+### Added
+- User names made of two words with a dot, PINs inside a sentence, tracking codes written as `name=code`, long hashes, and order, invoice and ticket numbers
+- Phone numbers that a narrow column cuts short: "(212) 555-01..."
+- A second look at small pictures at twice their size, for small, faint text (#12)
+
+### Changed
+- PDF pages too large for 400 DPI, such as A0, get a lower resolution and keep their size on paper. They used to stop with an error (#5)
+- On a Mac, a missing library for faces, QR codes or barcodes stops the scan. It used to leave one line in the log (#5)
+- Apple's text recognition gets a second try when it fails, and the error keeps Apple's reason (#5)
+
+### Removed
+- The five LightGBM models from February 2026, and the tools that trained them. The address and company checks keep their written rules, and our own word model does the rest:
+  without the five the engine misses as much as before and covers less ordinary text. The setting `lgbm_ner` no longer does anything
+- `hush_engine.calibration`, which nothing started, and about forty helpers that nothing called
+
 ## [1.15.0] - 2027-01-01
 
 Documents that still show something private, from 1.13.1 to this version: generated documents of our own, held back, 9.2% to 0.0%; real essays 2.7% to 0.7%,

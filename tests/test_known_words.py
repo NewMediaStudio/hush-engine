@@ -22,6 +22,15 @@ def found(text, seen=()):
     ("Signature: 448120", "448120"),
     ("Component QK7RANDOTWLM arrived", "QK7RANDOTWLM"),
     ("signed by Tamble and Sons", "Tamble and Sons"),
+    ("The file came from petra.quillfeather yesterday.", "petra.quillfeather"),
+    ("Please contact our clerk, petraquillo, about it.", "petraquillo"),
+    ("Call (212) 555-01... for help", "(212) 555-01"),
+    ("The PIN for the side door is 4471.", "4471"),
+    ("card security code 318", "318"),
+    ("sent with visitor_id=k3j9x2m8qa today", "visitor_id=k3j9x2m8qa"),
+    ("sum 9f86d081884c7d659a2feaa0c55ad015 matches", "9f86d081884c7d659a2feaa0c55ad015"),
+    ("Your order number is 48213077.", "48213077"),
+    ("Home State: OR", "OR"),
 ])
 def test_found(text, value):
     assert value in found(text)
@@ -30,6 +39,8 @@ def test_found(text, value):
 @pytest.mark.parametrize("text", [
     "I was reading on a mobile in a nice bath.", "We report on transport and support.", "The hull and the turkey sandwich.",
     "PROCESSOR12 and COVID19 and WINDOWS2000", "e.g. a clerk, i.e. one person", "Ask Jordan about it.", "Meet at 12:30:15.",
+    "Use data.items and report.html here.", "set width=1200px and size=large", "Ask the author, sustainability, and more.",
+    "The pin is 5 mm wide.", "The order of 1482 pages", "either this OR that",
     "see www.france.example/italy and src/peru.py", "Thanks,\nsupport",
 ])
 def test_left_alone(text):

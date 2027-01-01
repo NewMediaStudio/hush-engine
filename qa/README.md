@@ -21,7 +21,7 @@ If a Python version was tested by GitHub instead, add `--elsewhere "3.12=<link t
 | Release gate | a set goes over its limit in `evaluation/gate.py` |
 | Benchmark | recall or precision falls under the limits in the script |
 | Sample files, network blocked | a saved copy still shows a value that was found and is not listed with a reason in `KNOWN` in the script, or anything needs the network |
-| Beside torch (`tests/test_tree_model.py`) | with the Privacy Filter's packages installed, a scan or torch does not answer in time |
+| Beside torch (`tests/test_beside_torch.py`) | with the Privacy Filter's packages installed, a scan or torch does not answer in time |
 | Speed | 10,000 characters of prose take over 15 seconds (1.12.1 and 1.13.0 take about 9) |
 
 "Not run" also blocks. The benchmark files are not in git: get them from whoever ran the last release.
