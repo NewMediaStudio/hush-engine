@@ -131,6 +131,26 @@ NOBODY_THIRD = {
 }
 NOBODY_THIRD["br"] = NOBODY_THIRD["pt"]
 
+# Written after the rules were finished, and only ever counted: no rule was made from what is missed here
+UNSEEN = {
+    "zh": "电梯里遇到{N.1}，聊了几句。;{N.1}弹钢琴弹得很好。;驾驶证上的名字是{N.1}。;{N.1}因病请假三天。;仓库钥匙由{N.1}保管。;请{N.1}到二楼领取包裹。;表演者：{N.1}（小提琴）;{N.1}骑车摔伤了膝盖。;这张照片里左边是{N.1}，右边是{N.2}。;姑姑{N.1}从外地回来了。;教练{N.1}安排了训练计划。;群主{N.1}禁言了{N.2}。;信封上写着“{N.1}亲启”。",
+    "ja": "エレベーターで{N.1}に会った。;{N.1}はピアノが上手だ。;免許証の名前は{N.1}になっている。;{L.1}は病気で三日休んだ。;倉庫の鍵は{L.1}が管理しています。;演奏者：{N.1}（バイオリン）;{L.1}が自転車で転んだ。;左が{N.1}、右が{N.2}です。;叔母の{F.1}が帰ってきた。;コーチの{N.1}が練習を組んだ。;封筒に「{N.1}様」と書いてある。;{N.1}、三十二歳、会社員。",
+    "ru": "В лифте встретил {N2.1}.;{F.1} прекрасно играет на пианино.;В правах указано имя {N.1}.;{L.1} болеет третий день.;Ключи от склада хранит {N.1}.;Исполнитель: {N.1} (скрипка);{F.1} упала с велосипеда.;Слева на фото {N.1}, справа {N.2}.;Приехала тётя {F.1}.;Тренер {L.1} составил план.;На конверте написано: {N3.1} лично в руки.;Познакомьтесь, это {N.1}.;Я видела {F2.1} с {F5.2} в парке.",
+    "ar": "قابلت {N.1} في المصعد.;{F.1} تعزف على البيانو ببراعة.;الاسم في رخصة القيادة هو {N.1}.;{N.1} مريض منذ ثلاثة أيام.;يحتفظ {N.1} بمفاتيح المخزن.;العازف: {N.1} (كمان);سقطت {F.1} عن الدراجة.;على يسار الصورة {N.1} وعلى يمينها {N.2}.;وصلت خالتي {F.1} من السفر.;المدرب {N.1} وضع الخطة.;كتب على الظرف: إلى {N.1} شخصيا.;أعرفك على {N.1}، زميلنا الجديد.;رأيت {F.1} مع {F.2} في الحديقة.",
+    "pt": "Encontrei {N.1} no elevador.;A {F.1} toca piano muito bem.;O nome na carta de condução é {G.1}.;O {L.1} está doente há três dias.;As chaves do armazém estão com {N.1}.;Intérprete: {G.1} (violino);A {F.1} caiu da bicicleta.;À esquerda na foto {N.1}, à direita {N.2}.;Chegou a tia {F.1}.;O treinador {L.1} fez o plano.;No envelope lê-se: para {G.1}, em mão.;Apresento-te {N.1}, o novo colega.;Vi a {F.1} com o {F.2} no parque.",
+    "nl": "In de lift kwam ik {N.1} tegen.;{F.1} speelt prachtig piano.;Op het rijbewijs staat {N.1}.;{L.1} is al drie dagen ziek.;{N.1} bewaart de sleutels van het magazijn.;Uitvoerende: {N.1} (viool);{F.1} viel van de fiets.;Links op de foto {N.1}, rechts {N.2}.;Tante {F.1} is aangekomen.;Trainer {L.1} maakte het schema.;Op de envelop staat: aan {N.1}, persoonlijk.;Dit is {N.1}, onze nieuwe collega.;Ik zag {F.1} met {F.2} in het park.",
+}
+UNSEEN["br"] = UNSEEN["pt"].replace("carta de condução", "carteira de motorista").replace("lê-se", "está escrito").replace("Apresento-te", "Te apresento")
+NOBODY_UNSEEN = {
+    "zh": "电梯坏了，请走楼梯。;弹钢琴需要耐心。;驾驶证下个月到期。;因病请假需要证明。;仓库钥匙在前台。;包裹请到二楼领取。;教练安排了训练计划。;左边是超市，右边是银行。;高铁和飞机都晚点。;白菜和萝卜便宜了。;安静一点，孩子睡了。;万事如意，身体健康！",
+    "ja": "エレベーターは故障中です。;ピアノの練習には根気がいる。;免許証は来月で切れます。;倉庫の鍵は受付にあります。;左が銀行、右が駅です。;コーチが練習を組んだ。;病気で三日休んだ。;自転車は裏に止めてください。;公園の桜が満開だ。;山田駅で降りてください。;天気は晴れ、風は北から。;会社員、三十二歳。",
+    "ru": "Лифт сломан.;Играть на пианино непросто.;Права действуют до осени.;Ключи от склада на вахте.;Слева банк, справа вокзал.;Тренер составил план.;Велосипед стоит во дворе.;В парке цветёт сирень.;Третий день идёт дождь.;Тётя приехала вчера.;Слава победителям!;Майя и ацтеки строили пирамиды.",
+    "ar": "المصعد معطل.;العزف على البيانو يحتاج إلى صبر.;تنتهي الرخصة الشهر القادم.;مفاتيح المخزن عند الحارس.;على اليسار بنك وعلى اليمين محطة.;وضع المدرب الخطة.;الدراجة خلف المبنى.;أزهرت الأشجار في الحديقة.;السماء صافية اليوم.;وصلت الطائرة في موعدها.;هذا شريف وعادل في حكمه.;شكرا جزيلا لكم.",
+    "pt": "O elevador está avariado.;Tocar piano exige paciência.;A carta caduca em maio.;As chaves estão na Portaria.;À esquerda o Banco, à direita a Estação.;O treinador fez o plano.;A bicicleta está lá fora.;As flores do Parque abriram.;Chove há três dias.;A tia chegou ontem.;Vitória no último minuto!;O Pinheiro caiu com o vento.",
+    "nl": "De lift is kapot.;Piano spelen vraagt geduld.;Het rijbewijs verloopt in mei.;De sleutels liggen bij de Portier.;Links de Bank, rechts het Station.;De trainer maakte het schema.;De fiets staat buiten.;De bloemen in het Park bloeien.;Het regent al drie dagen.;Tante kwam gisteren aan.;Winst in de laatste minuut!;De Eik viel om door de storm.",
+}
+NOBODY_UNSEEN["br"] = NOBODY_UNSEEN["pt"]
+
 # The same layouts and sentences without a person: whatever is hidden here as a name or place is needless
 NOBODY = {
     "zh": "请在周五之前提交申请表。;会议室已经预订，请准时参加。;系统升级后需要重新登录。;高级经理负责审批。;产品名称：办公椅\n数量：三把;项目,状态\n整理档案,完成\n核对账目,待定;参会人员：全体员工;负责人：待定;感谢大家的支持！;本公司成立多年，业务稳定。;黄金价格上涨，白银下跌。;方法简单，安全可靠。;关于调整工作时间的通知;任何问题请联系客服。",
@@ -221,7 +241,7 @@ def documents():
             for i, layout in enumerate(layouts * 3):
                 fake.seed_instance(zlib.crc32(f"{lang}{part}{i}".encode()))
                 yield (lang, "read" if part == 0 else "check", *_filled(layout, lang, fake, random.Random(f"{lang}{part}{i}")))
-        for part, texts in (("more", MORE), ("last", LAST), ("third", THIRD)):
+        for part, texts in (("more", MORE), ("last", LAST), ("third", THIRD), ("unseen", UNSEEN)):
             for i, layout in enumerate(texts[lang].split(";") * 4):
                 fake.seed_instance(zlib.crc32(f"{lang}{part}{i}".encode()))
                 yield (lang, part, *_filled(layout, lang, fake, random.Random(f"{lang}{part}{i}")))
@@ -233,6 +253,8 @@ def documents():
             yield lang, "nobody last", x, []
         for x in NOBODY_THIRD[lang].split(";"):
             yield lang, "nobody third", x, []
+        for x in NOBODY_UNSEEN[lang].split(";"):
+            yield lang, "nobody unseen", x, []
 
 
 def _filled(layout, lang, fake, dice):
@@ -289,9 +311,9 @@ def main():
     kinds = ("full", "first", "last", "address")
     print("         " + "".join(f"{k:>18s}" for k in kinds) + "      all   needless")
     for lang in LOCALES:
-        for part in ("read", "check", "more", "last", "third"):
+        for part in ("read", "check", "more", "last", "third", "unseen"):
             rows = [score[lang, part, k] for k in kinds]
-            print(f"{lang} {part:6s}" + "".join(f"{ok:10d}/{n:<4d}{ok / max(n, 1):4.0%}" for ok, n in rows) + f"   {sum(r[0] for r in rows) / sum(r[1] for r in rows):6.1%}" + ({"read": f"   {len(nobody[lang, 'nobody'])}", "more": f"   {len(nobody[lang, 'nobody more'])}", "last": f"   {len(nobody[lang, 'nobody last'])}", "third": f"   {len(nobody[lang, 'nobody third'])}"}.get(part, "")))
+            print(f"{lang} {part:6s}" + "".join(f"{ok:10d}/{n:<4d}{ok / max(n, 1):4.0%}" for ok, n in rows) + f"   {sum(r[0] for r in rows) / sum(r[1] for r in rows):6.1%}" + ({"read": f"   {len(nobody[lang, 'nobody'])}", "more": f"   {len(nobody[lang, 'nobody more'])}", "last": f"   {len(nobody[lang, 'nobody last'])}", "third": f"   {len(nobody[lang, 'nobody third'])}", "unseen": f"   {len(nobody[lang, 'nobody unseen'])}"}.get(part, "")))
     for lang in args.misses.split(",") if args.misses else ():
         print(f"## {lang}: {len(missed[lang])}")
         for x in random.Random(2).sample(missed[lang], min(args.count, len(missed[lang]))):
