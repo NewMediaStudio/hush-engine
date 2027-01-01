@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Names and home addresses in Chinese, Japanese, Korean, Cyrillic, Arabic, Thai, Greek, Hebrew and Hindi writing inside English documents: after a label, beside the same name in Latin letters, in the shape of a name, and at every later mention.
 - **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of
   all Latin alphabets, nicknames ("goes by", "call me", in quotes or brackets), and later mentions in small letters, in capitals or without accents.
 - **Names English does not know:** words with letters such as ț, ł, ğ, ø or ậ, two unknown names inside a sentence, and one name after "managed by" or before "said".
