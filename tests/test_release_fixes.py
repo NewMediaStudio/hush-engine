@@ -125,7 +125,7 @@ def test_wheel_contains_models(tmp_path):
                    check=True, capture_output=True)
     wheel = next(tmp_path.glob("*.whl"))
     names = set(zipfile.ZipFile(wheel).namelist())
-    models = {f"hush_engine/models/lgbm/{p.name}" for p in (ROOT / "hush_engine/models/lgbm").glob("*.txt")}
+    models = {f"hush_engine/models/words/{p.name}" for p in (ROOT / "hush_engine/models/words").glob("*.*")}
     assert models and models <= names
     assert wheel.name.startswith(f"hush_engine-{VERSION}-")
 

@@ -3,6 +3,20 @@
 ## 1.15.0: the last test (1 January 2027)
 1,633 outside documents that nobody had used, one run, with rules fixed before it: 833 by Gretel and 800 held back from Nemotron-PII. The engine at dd6937f leaves 3.1% of them showing something,
 Gemma 4 12B with the same list of what to hide 6.0%. The difference is 2.9 points, between 1.7 and 4.3. Details are in the [README](../README.md#beside-a-language-model).
+
+Later that day the five LightGBM models were removed (`hush_engine/models/lgbm`, trained in February 2026). A second run on the same documents, with nothing else changed:
+
+| | With the five | Without |
+|---|---|---|
+| 1,633 documents, still showing something | 3.07% | 3.26% |
+| Ordinary text covered | 1.55% | 1.44% |
+| False alarms per document | 0.76 | 0.70 |
+| Exact-span F1 | 0.898 | 0.904 |
+| 534 REDACT documents, still showing something | 12.3% | 12.7% |
+| 5,889 practice documents, still showing something | 3.5% | 3.7% |
+| 150 essays, false alarms per essay | 3.6 | 3.2 |
+| The same essays in lower case, false alarms per essay | 2.3 | 2.9 |
+
 These documents are used now. The next version needs new ones for its last test.
 
 Weakest: Arabic, Brazilian Portuguese and simplified Chinese. The word model reads only English so far.

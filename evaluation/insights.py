@@ -245,7 +245,7 @@ _tracer = None
 
 def _start(without):
     global _tracer
-    runner._start(False, without, None)
+    runner._start(False, without)
     _tracer = Tracer(runner._detector)
 
 

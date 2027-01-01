@@ -3,13 +3,11 @@ Person Name Recognition using Multi-NER Cascade
 
 Implements a "smart cascade" approach for high-accuracy person name detection:
 1. Pattern matching: Fast lookup using title patterns (Dr., Mr., etc.)
-2. LightGBM NER: Lightweight gradient boosting classifier (~10MB, 5-10x faster)
 3. Dictionary lookup: name-dataset for contextless names (spreadsheets)
 4. Standard NER (spaCy): Industrial-speed processing for bulk text
 5. Advanced NER (GLiNER/Flair): High-accuracy for ambiguous names (optional)
 
 Supports:
-- LightGBM: Lightweight, fast NER (~85% F1 estimated, ~10MB)
 - spaCy: Fast, industrial-grade NER (~89-91% F1)
 - GLiNER: Zero-shot flexibility for PII (~80-83% F1) [optional]
 - Flair: State-of-the-art accuracy (~93% F1 CoNLL-03) [optional]
@@ -20,7 +18,7 @@ License: Apache 2.0
 
 import re
 import sys
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from presidio_analyzer import AnalysisExplanation, EntityRecognizer, RecognizerResult
 
@@ -49,35 +47,6 @@ FLAIR_AVAILABLE = False
 # name-dataset (dictionary lookup)
 _name_dataset = None
 NAME_DATASET_AVAILABLE = False
-
-# LightGBM NER (lightweight, fast)
-_lgbm_ner = None
-LGBM_AVAILABLE = False
-
-
-def _load_lgbm_ner():
-    """Lazy-load the LightGBM NER classifier."""
-    global _lgbm_ner, LGBM_AVAILABLE
-
-    if _lgbm_ner is not None:
-        return
-
-    try:
-        from hush_engine.detectors.lgbm_ner import LightweightNER, is_lightweight_available
-
-        if is_lightweight_available():
-            _lgbm_ner = LightweightNER(entity_types={"PERSON"})
-            _lgbm_ner.load()
-            LGBM_AVAILABLE = True
-            print("Loaded LightGBM NER for PERSON detection", file=sys.stderr)
-        else:
-            LGBM_AVAILABLE = False
-    except ImportError:
-        LGBM_AVAILABLE = False
-    except Exception as e:
-        print(f"LightGBM NER initialization failed: {e}", file=sys.stderr)
-        LGBM_AVAILABLE = False
-
 
 def _load_nltagger_ner():
     """Lazy-load macOS NLTagger for NER (zero-install, v1.8.0).
@@ -678,12 +647,6 @@ USERNAME_UNDERSCORE_PATTERN = re.compile(
     r"\b([a-z]{2,15})_([a-z]{2,15})\b"
 )
 
-# Employee ID patterns (user identifiers that may link to persons)
-# Handles: "u123456", "U00012345", "emp123456"
-EMPLOYEE_ID_PATTERN = re.compile(
-    r"\b(?:u|U|emp|EMP)\d{5,8}\b"
-)
-
 # Username context words that boost confidence
 USERNAME_CONTEXT = frozenset({
     "user", "username", "userid", "login", "account", "created",
@@ -783,35 +746,6 @@ def validate_username_as_person(username: str) -> Tuple[bool, float, str]:
                         return True, 0.65, f"{first.title()} {last.title()}"
 
     return False, 0.0, ""
-
-
-def detect_with_lgbm(text: str) -> List[Tuple[str, int, int, float]]:
-    """
-    Detect PERSON entities using LightGBM classifier.
-
-    This is a lightweight alternative to transformer models, using
-    gradient boosting for token classification with ~5-10x faster inference.
-
-    Returns: List of (text, start, end, confidence) tuples
-    """
-    if not LGBM_AVAILABLE or _lgbm_ner is None:
-        return []
-
-    try:
-        entities = _lgbm_ner.detect(text)
-        results = []
-        for entity in entities:
-            if entity.entity_type == "PERSON":
-                results.append((
-                    entity.text,
-                    entity.start,
-                    entity.end,
-                    entity.confidence
-                ))
-        return results
-    except Exception as e:
-        print(f"LightGBM PERSON detection failed: {e}", file=sys.stderr)
-        return []
 
 
 def detect_with_patterns(text: str) -> List[Tuple[str, int, int, float]]:
@@ -970,19 +904,17 @@ class PersonRecognizer(EntityRecognizer):
 
     Cascade order:
     1. Pattern matching (titles, labels) - fastest, highest precision
-    2. LightGBM NER - lightweight, fast (~5-10x faster than transformers)
     3. Dictionary lookup (name-dataset) - for spreadsheet contexts
     4. Standard NER (spaCy) - fast, good accuracy
     5. Advanced NER (GLiNER/Flair/Transformers) - for low-confidence or ambiguous spans
 
     The cascade can be configured to balance speed vs accuracy.
-    By default, only lightweight models (LightGBM, patterns, dictionary) are enabled.
+    By default, only lightweight models (patterns, dictionary) are enabled.
     Heavy models (GLiNER, Flair, Transformers) require: pip install hush-engine[accurate]
 
     Voting Modes:
     - Default: Tiered scoring with ensemble bonuses (balanced precision/recall)
     - Strict (STRICT_PERSON_MODE=True): Higher precision via refined voting:
-        * Tier 1: Accept if LightGBM > 0.92 (high-precision model)
         * Tier 2: Accept if 2+ models agree with cumulative score > 1.5
         * Tier 3: Reject single-model detections below 0.70
       Expected tradeoff: +10-15% precision, -5-10% recall
@@ -999,7 +931,6 @@ class PersonRecognizer(EntityRecognizer):
         self,
         supported_language: str = "en",
         supported_entities: Optional[List[str]] = None,
-        use_lgbm_ner: bool = True,
         use_nltagger: bool = True,
         use_spacy: bool = False,
         use_gliner: bool = False,
@@ -1022,7 +953,6 @@ class PersonRecognizer(EntityRecognizer):
         Args:
             supported_language: Language code
             supported_entities: Entity types to detect
-            use_lgbm_ner: Enable LightGBM NER (lightweight, fast)
             use_nltagger: Enable macOS NLTagger NER (v1.8.0, zero-install)
             use_spacy: Enable spaCy NER (optional, install with pip install hush-engine[spacy])
             use_gliner: Enable GLiNER zero-shot NER
@@ -1067,7 +997,6 @@ class PersonRecognizer(EntityRecognizer):
         """
         # Set instance variables BEFORE super().__init__() because the parent
         # class calls load() which invokes _preload_models() that uses these
-        self.use_lgbm_ner = use_lgbm_ner
         self.use_nltagger = use_nltagger
         self.use_spacy = use_spacy
         self.use_gliner = use_gliner
@@ -1162,8 +1091,6 @@ class PersonRecognizer(EntityRecognizer):
 
     def _preload_models(self):
         """Preload configured NER models."""
-        if self.use_lgbm_ner:
-            _load_lgbm_ner()
         if self.use_nltagger:
             _load_nltagger_ner()
         if self.use_spacy:
@@ -1288,16 +1215,6 @@ class PersonRecognizer(EntityRecognizer):
         if self.use_patterns:
             for text_match, start, end, score in detect_with_patterns(processed_text):
                 all_detections.append((text_match, start, end, score, "pattern"))
-
-        # Step 2: LightGBM NER (lightweight, fast - ~5-10x faster than transformers)
-        if self.use_lgbm_ner:
-            for text_match, start, end, score in detect_with_lgbm(processed_text):
-                # For long-form text (essays, articles >2000 chars), LightGBM produces
-                # high-confidence false positives on capitalized common words ("Challenge",
-                # "Mind Mapping", "Insight"). Require higher confidence to reduce FPs.
-                if len(processed_text) > 2000 and score < 0.72:
-                    continue
-                all_detections.append((text_match, start, end, score, "lgbm"))
 
         # Step 3: Dictionary lookup (good for spreadsheets and moderate texts)
         # Raised from 500 to 2000 for better recall on longer text samples
@@ -1453,7 +1370,6 @@ class PersonRecognizer(EntityRecognizer):
         "patterns": 0.82,      # UP from 0.70 - high precision deserves higher weight
         "flair": 0.93,         # Flair NER - highest accuracy when available
         "spacy": 0.90,         # spaCy NER - industrial grade, good accuracy
-        "lgbm": 0.88,          # UP from 0.85 - trained on real data
         "transformers": 0.88,  # BERT NER - high precision
         "gliner": 0.82,        # Zero-shot NER
         "name_dataset": 0.78,  # UP from 0.68 - improved recall for single-word names
@@ -1472,33 +1388,6 @@ class PersonRecognizer(EntityRecognizer):
     # Alias for backward compatibility
     MODEL_WEIGHTS = DEFAULT_MODEL_WEIGHTS
 
-    @classmethod
-    def get_model_weights(cls) -> Dict[str, float]:
-        """
-        Get model weights, preferring IVW-calibrated weights if available.
-
-        Returns calibrated weights from detection_config if set,
-        otherwise falls back to DEFAULT_MODEL_WEIGHTS.
-        """
-        try:
-            from hush_engine.detection_config import get_config
-        except ImportError:
-            try:
-                from ..detection_config import get_config
-            except ImportError:
-                return cls.DEFAULT_MODEL_WEIGHTS.copy()
-
-        config = get_config()
-        calibrated = config.get_calibrated_weights()
-
-        if calibrated:
-            # Merge calibrated with defaults (calibrated takes precedence)
-            weights = cls.DEFAULT_MODEL_WEIGHTS.copy()
-            weights.update(calibrated)
-            return weights
-
-        return cls.DEFAULT_MODEL_WEIGHTS.copy()
-
     def _merge_overlapping_detections(
         self, detections: List[Tuple[str, int, int, float, str]],
         return_decision_process: bool = False
@@ -1515,7 +1404,6 @@ class PersonRecognizer(EntityRecognizer):
 
         Model Weights (calibrated for recall optimization):
         - spacy: 0.90 (industrial grade, good accuracy)
-        - lgbm: 0.85 (lightweight, fast)
         - patterns: 0.70 (high precision but narrow)
         - name_dataset: 0.60 (broad coverage, lower precision)
 
@@ -1571,7 +1459,7 @@ class PersonRecognizer(EntityRecognizer):
             num_engines = len(unique_sources)
 
             # Get model weights (IVW-calibrated if available, otherwise defaults)
-            model_weights = self.get_model_weights()
+            model_weights = self.DEFAULT_MODEL_WEIGHTS
 
             # ================================================================
             # SOFT WEIGHTED VOTING
@@ -1612,18 +1500,8 @@ class PersonRecognizer(EntityRecognizer):
             # STRICT_PERSON_MODE: Refined voting for higher precision
             # ================================================================
             if self.STRICT_PERSON_MODE:
-                # Get LightGBM-specific scores
-                lgbm_scores = [s for s, src in zip(scores, sources) if src == "lgbm"]
-                max_lgbm_score = max(lgbm_scores) if lgbm_scores else 0.0
-
-                # Strict Tier 1: LightGBM high confidence (> 0.92)
-                if max_lgbm_score > 0.92:
-                    final_score = max_lgbm_score
-                    tier_used = "strict_tier1_lgbm_high"
-                    accepted = True
-
                 # Strict Tier 2: Multi-model consensus with soft voting
-                elif num_engines >= 2:
+                if num_engines >= 2:
                     if combined_score >= self.SOFT_VOTING_THRESHOLD:
                         # Apply small agreement bonus for multi-model consensus
                         agreement_bonus = min(0.08, (num_engines - 1) * 0.03)
@@ -1716,11 +1594,6 @@ class PersonRecognizer(EntityRecognizer):
                     "soft_voting_threshold": self.SOFT_VOTING_THRESHOLD,
                     "single_model_threshold": self.SINGLE_MODEL_THRESHOLD,
                 }
-                # Add LightGBM-specific info in strict mode
-                if self.STRICT_PERSON_MODE:
-                    lgbm_scores = [s for s, src in zip(scores, sources) if src == "lgbm"]
-                    log_entry["lgbm_scores"] = lgbm_scores
-                    log_entry["max_lgbm_score"] = max(lgbm_scores) if lgbm_scores else 0.0
                 decision_log.append(log_entry)
 
             # Only add detection if it was accepted by the voting logic
@@ -1734,19 +1607,10 @@ class PersonRecognizer(EntityRecognizer):
             return merged, decision_log
         return merged
 
-    def _overlaps_existing(
-        self, start: int, end: int, detections: List[Tuple]
-    ) -> bool:
-        """Check if a span overlaps with existing detections."""
-        for _, det_start, det_end, _, _ in detections:
-            if not (end <= det_start or start >= det_end):
-                return True
-        return False
-
     def _is_false_positive(self, text: str) -> bool:
         """Filter out common false positives."""
         # Clean span-merge artifacts: truncate at first newline and strip
-        # trailing punctuation. LightGBM often bleeds spans past line breaks
+        # trailing punctuation. Models often bleed spans past line breaks
         # (e.g., "Allison Hill,\n\nYour" → "Allison Hill")
         if '\n' in text or '\r' in text:
             text = text.split('\n')[0].split('\r')[0].rstrip(' \t,:;')
@@ -1987,37 +1851,3 @@ def is_person_ner_available() -> bool:
     # Intentionally NOT probing Privacy Filter here — it's a ~3GB opt-in
     # model and availability is reported via is_privacy_filter_available().
     return NLTAGGER_NER_AVAILABLE or SPACY_AVAILABLE or GLINER_AVAILABLE or FLAIR_AVAILABLE or TRANSFORMERS_NER_AVAILABLE
-
-
-def get_available_engines() -> List[str]:
-    """Get list of available NER engines."""
-    _load_nltagger_ner()
-    _load_spacy()
-    _load_gliner()
-    _load_flair()
-    _load_transformers_ner()
-    _load_name_dataset()
-
-    engines = ["patterns"]  # Always available
-    if NLTAGGER_NER_AVAILABLE:
-        engines.append("nltagger")
-    if SPACY_AVAILABLE:
-        engines.append("spacy")
-    if GLINER_AVAILABLE:
-        engines.append("gliner")
-    if FLAIR_AVAILABLE:
-        engines.append("flair")
-    if TRANSFORMERS_NER_AVAILABLE:
-        engines.append("transformers")
-    if NAME_DATASET_AVAILABLE:
-        engines.append("name_dataset")
-    # Report Privacy Filter only if it has already been loaded by a caller;
-    # don't trigger an expensive load here.
-    try:
-        from hush_engine.detectors.privacy_filter_recognizer import is_privacy_filter_available
-        if is_privacy_filter_available():
-            engines.append("privacy_filter")
-    except ImportError:
-        pass
-
-    return engines
