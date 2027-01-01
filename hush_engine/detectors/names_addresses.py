@@ -152,6 +152,8 @@ def _names(text: str) -> Iterator[Match]:
         if not _NOT_NAMES.search(m["value"]) and not _TEAM.search(m["value"]):
             yield Match(*m.span("value"), "PERSON", 0.9, "name_before_email")
     for m in _OTHER_SCRIPT.finditer(text):
+        if re.search(r"\d", m["value"]):
+            continue  # a product or a file: "الاسم: طابعة X200"
         yield Match(m.start("value"), m.end("value"), "PERSON", 0.9, "labelled_name")
     for m in _COURT.finditer(text):
         a, b = tidy_person_spans(text, *m.span("value"))[0]

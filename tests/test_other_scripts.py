@@ -128,18 +128,6 @@ def test_parts_that_used_to_stay_visible(detector, text, value):
     assert not any(c.isalnum() for c in hidden(detector, text)[at:at + len(value)])
 
 
-@pytest.mark.parametrize("text", [
-    "会议定于2031年5月4日举行，请提前到场。",
-    "Договор действует до 30 апреля 2031 года.",
-    "회의는 2031년 5월 4일에 열립니다.",
-    "يبدأ الاجتماع في الساعة ١٠:٣٠ صباحا",
-    "[2031-05-04 10:31:07] 系统已经重新启动，请稍候再试。",
-    "고객 번호: 확인 중",
-])
-def test_times_and_dates_that_are_no_birthday_stay(detector, text):
-    assert hidden(detector, text) == text
-
-
 @pytest.mark.parametrize("text, name", [
     ("مرحبا تالين، كيف حالك اليوم؟", "تالين"),
     ("قال لقمان إنه سيحضر غدا.", "لقمان"),

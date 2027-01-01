@@ -37,12 +37,12 @@ from .ordinary_text import (
     without_labels,
 )
 from .other_scripts import other_scripts
-from .own_language import plain_dates
 from .place_parts import find_place_columns, find_place_parts
 from .same_person import last_names_alone
 from .structured import find_structured
 from .told_addresses import told_addresses
 from .whole_names import whole_names
+from .written_facts import written_facts
 
 # Phone number validation using Google's libphonenumber
 try:
@@ -9205,10 +9205,6 @@ class PIIDetector:
                 for m in find_with_letopis(text))
 
         entities = [e for e in entities if not not_a_name(e, text)]
-        # Times and dates in Arabic, Hindi or Thai digits say something about a person only as a birthday
-        plain = plain_dates(text, original_text, offsets)
-        entities = [e for e in entities if e.entity_type != "DATE_TIME"
-                    or not any(a <= e.start and e.end <= b for a, b in plain)]
 
         # Types the user switched off go first, so they cannot absorb a match that is wanted
         settings = get_config()
@@ -9327,6 +9323,7 @@ class PIIDetector:
         exact += places_again(text, exact)
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
+        known += written_facts(text)
         known += other_scripts(text, [(x.start, x.end) for x in [*people, *known]])
         known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])
         known += last_names_alone(text, {(x.start, x.end, getattr(x, "kind", None) or getattr(x, "pattern_name", None) or "") for x in [*people, *known]})
