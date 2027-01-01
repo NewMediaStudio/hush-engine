@@ -268,7 +268,7 @@ class PrivacyFilterRecognizer(EntityRecognizer):
 
     The `excluded_entities` parameter removes specific hush-mapped entity types
     from the output even when PF detects them. Default shipping exclude list
-    is ["PHONE_NUMBER"] because the 2026-04-23 Kaggle ablation showed PF's
+    is ["PHONE_NUMBER"] because the 2026-04-23 ablation showed PF's
     phone spans cost 5.71 pp of PHONE F1 versus Hush's libphonenumber-validated
     output. Set to an empty iterable to let PF contribute everywhere.
     """

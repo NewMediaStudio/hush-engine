@@ -8,7 +8,6 @@ calculate_metrics() logic as benchmark_accuracy.py, and computes bootstrap
 
 Usage:
     python tools/bootstrap_ci.py --dataset tests/data/synthetic_golden.json
-    python tools/bootstrap_ci.py --dataset tests/data/kaggle_pii.json
     python tools/bootstrap_ci.py --dataset tests/data/holdout_test_set.json
     python tools/bootstrap_ci.py --dataset tests/data/synthetic_golden.json --samples 200 --latex
 """

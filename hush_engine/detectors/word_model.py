@@ -155,9 +155,13 @@ FOLDER = Path(__file__).resolve().parent.parent / "models" / "words"
 TYPES = {"PERSON": "PERSON", "STREET": "LOCATION", "PLACE": "LOCATION", "NUMBER": "ID", "USERNAME": "USERNAME", "SECRET": "CREDENTIAL", "WHEN": "DATE_TIME"}
 # How much better a kind has to score than "nothing", on average over the words, in natural logarithms
 SCORE = 0.85
-SURE = {"PERSON": 1.0, "STREET": 1.0, "PLACE": 3.0, "NUMBER": 2.0, "USERNAME": 2.0, "SECRET": 2.0, "WHEN": 3.0}
+# Chosen on 6,500 practice documents, and on forms, manual pages and code without private details
+SURE = {"PERSON": -1.0, "STREET": -1.0, "PLACE": 1.0, "NUMBER": 0.0, "USERNAME": 0.0, "SECRET": 0.0, "WHEN": 1.0}
 # The rest of a name that is hidden in part, and a value that is sure elsewhere in the text, need less
 LEAN = 1.5
+# In a cell, a line from a picture or a note there is too little to go by, so it has to be surer
+A_LINE = 30         # words and marks
+SURE_IN_SHORT = {"PERSON": 1.0, "STREET": 1.0, "PLACE": 3.0, "NUMBER": 2.0, "USERNAME": 2.0, "SECRET": 2.0, "WHEN": 3.0}
 
 
 class WordModel:
@@ -327,12 +331,14 @@ def mere_guesses(text: str, guesses: Sequence[Tuple[int, int]], reading) -> List
     return out
 
 
-def find_unseen(text: str, covered: Sequence[Tuple], sure=SURE, reading=None) -> List[Match]:
+def find_unseen(text: str, covered: Sequence[Tuple], sure=None, reading=None) -> List[Match]:
     """What the model finds that `covered`, the (start, end, type) of everything found so far, leaves readable."""
     model = _model()
     # A number in a cell of its own could be anything
     if model is None or not any(c.isalpha() for c in text):
         return []
+    reading = reading or read(text)
+    sure = sure or (SURE_IN_SHORT if len(reading[0]) < A_LINE else SURE)
     hidden, out = bytearray(len(text)), []
     names = [(a, b) for a, b, kind in covered if kind == "PERSON"]
     for a, b, _ in covered:

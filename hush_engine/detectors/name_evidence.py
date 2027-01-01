@@ -67,7 +67,7 @@ _CERTAIN_USER = re.compile(
 
 @lru_cache(maxsize=1)
 def _ordinary_words() -> FrozenSet[str]:
-    """See tools/common_words.py. No known names among them."""
+    """Ordinary English words, counted in student essays. No known names among them."""
     path = Path(hush_engine.data.__file__).with_name("common_words.txt")
     return frozenset(path.read_text(encoding="utf-8").split())
 
@@ -81,7 +81,7 @@ def work_words() -> FrozenSet[str]:
 
 @lru_cache(maxsize=1)
 def _name_words() -> Dict[str, int]:
-    """Names that are also words, and how many of 5,807 essays use them so. See tools/common_words.py."""
+    """Names that are also words, and how many of 5,807 student essays use them so."""
     path = Path(hush_engine.data.__file__).with_name("name_words.txt")
     return {word: int(n) for word, n in (line.split() for line in path.read_text(encoding="utf-8").splitlines())}
 
