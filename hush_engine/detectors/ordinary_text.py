@@ -177,8 +177,7 @@ _FORM_LABEL = re.compile(
 
 
 # "Product Name: ...", "| Chemical name | ...": the label says that no person follows
-_NAME_OF_A_THING = re.compile(r"\b(?:product|chemical|drug|brand|equipment|event|project|protocol|cookie|hazard|item|file|domain|network|device|software|service|course|campaign|"
-                              r"medication|substance|test|system|server|database|table|field|column|function|variable|package|vaccine|material|carrier|trade)[ _]?names?\b[^\w\n]*(?:\w+ ){0,2}$", re.IGNORECASE)
+_NAME_OF_A_THING = re.compile(r"\b(?:product|chemical|drug|brand|equipment|protocol|cookie|hazard|medication|substance|vaccine|material)[ _]?names?\b[^\w\n]*(?:\w+ ){0,2}$", re.IGNORECASE)
 # "Customer Name:\n[[First]] Name: Ines", "[[Inspector]] Email: ...": the next label
 _REST_OF_LABEL = re.compile(r"(?:['’]s)?(?:[ ][A-Za-z]+){0,2}[ ](?:name|id|identifier|e-?mail|phone|address|number|date|of birth|signature|inspection|details|information|value|type)\b[^\w\n]{0,3}[:|]", re.IGNORECASE)
 _IN_HEADING = re.compile(r"[^\n]*\|[ \t]*\n[ \t]*\|?[ \t]*:?-{2,}[\s|:\-]*(?:\n|$)")
