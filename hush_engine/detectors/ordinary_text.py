@@ -176,9 +176,41 @@ _FORM_LABEL = re.compile(
     r"nationality|occupation|background|employee|patient|contact|password|username|pin|city|state|country|code)\W*", re.IGNORECASE)
 
 
+# "Product Name: ...", "| Chemical name | ...": the label says that no person follows
+_NAME_OF_A_THING = re.compile(r"\b(?:product|chemical|drug|brand|equipment|event|project|protocol|cookie|hazard|item|file|domain|network|device|software|service|course|campaign|"
+                              r"medication|substance|test|system|server|database|table|field|column|function|variable|package|vaccine|material|carrier|trade)[ _]?names?\b[^\w\n]*(?:\w+ ){0,2}$", re.IGNORECASE)
+# "Customer Name:\n[[First]] Name: Ines", "[[Inspector]] Email: ...": the next label
+_REST_OF_LABEL = re.compile(r"(?:['’]s)?(?:[ ][A-Za-z]+){0,2}[ ](?:name|id|identifier|e-?mail|phone|address|number|date|of birth|signature|inspection|details|information|value|type)\b[^\w\n]{0,3}[:|]", re.IGNORECASE)
+_AFTER_LABEL = {"labelled_name", "labeled_text_name", "completed_name"}
+_GREETED = re.compile(r"(?i:(?:valued|prospective|esteemed|future|new|fellow) ?\w*|(?:guest|customer|client|supplier|policy ?holder|share ?holder|stake ?holder|supporter|donor|subscriber|member|partner|"
+                      r"parent|student|employee|colleague|resident|tenant|applicant|candidate|reader|user|investor|vendor|patient|participant|passenger|traveler|traveller|volunteer|neighbou?r)s?)")
+
+
+def _label_for_a_name(entity, text: str) -> bool:
+    """A label was the only reason to take this for a person, and it was none."""
+    value = entity.text.strip()
+    if value == "N" and text[entity.end:entity.end + 2].upper() == "/A":
+        return True
+    if entity.pattern_name == "labeled_greeting":
+        return bool(_GREETED.fullmatch(value))
+    # "Hydroxide" follows from "Sodium Hydroxide"
+    if entity.pattern_name and entity.pattern_name not in _AFTER_LABEL | {"last_name_alone"}:
+        return False
+    from .name_evidence import _ordinary_words, get_names_database, work_words
+    words = [w.lower() for w in re.findall(r"[^\W\d_]{3,}", value)]
+    if _NAME_OF_A_THING.search(text[max(0, entity.start - 40):entity.start]):
+        return not any(get_names_database().is_first_name(w.capitalize()) for w in words)
+    if not words or entity.pattern_name == "last_name_alone" or any(get_names_database().is_name(w.capitalize()) or w not in _ordinary_words() and w not in work_words() for w in words):
+        return False
+    # "First name: Precious" is a name, "| Name | Biometric Identifier |" is none
+    return len(words) > 1 or bool(_REST_OF_LABEL.match(text, entity.end))
+
+
 def not_a_name(entity, text: str) -> bool:
     """Headings and table labels taken for people: "**Balance Sheet**", "Name | Relationship"."""
     if entity.entity_type == "PERSON" and entity.pattern_name == "field_person" and _FORM_LABEL.fullmatch(entity.text.strip()):
+        return True
+    if entity.entity_type == "PERSON" and _label_for_a_name(entity, text):
         return True
     if entity.entity_type != "PERSON" or entity.pattern_name in _PROVEN:
         return False

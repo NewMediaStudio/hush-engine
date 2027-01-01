@@ -233,3 +233,25 @@ def test_a_column_of_names_is_still_hidden(detector):
     people = [(e.start, e.end) for e in detector.analyze_text(text) if e.entity_type == "PERSON"]
     for name in ("Ines Okafor", "Tomasz Brandt", "Price Hollister"):
         assert any(a <= text.index(name) and text.index(name) + len(name) <= b for a, b in people), name
+
+
+@pytest.mark.parametrize("text,value", [
+    ("Name: N/A\nPhone: N/A\n", "N"),
+    ("Dear Valued Customer,\n\nthe shop is closed on Monday.", "Valued"),
+    ("Dear Guest,\n\nthe pool is closed on Monday.", "Guest"),
+    ("Customer Name:\nFirst Name: Ines\nLast Name: Okafor\n", "First"),
+    ("Product Name: Sodium Hydroxide\nProduct Code: none\n", "Sodium Hydroxide"),
+    ("| Employee | Name | Biometric Identifier | Scan |\n|---|---|---|---|\n| 1 | Ines Okafor | left | done |\n", "Biometric Identifier"),
+])
+def test_labels_that_announce_no_person(detector, text, value):
+    at = text.index(value)
+    assert not [e.text for e in detector.analyze_text(text) if e.entity_type == "PERSON" and e.start < at + len(value) and at < e.end]
+
+
+@pytest.mark.parametrize("text,value", [
+    ("Name: Nadia\nPhone: none\n", "Nadia"), ("Dear Hunter,\n\nthe shop is closed.", "Hunter"),
+    ("First name: Precious\nDepartment: Billing\n", "Precious"), ("Customer Name: Mark Price\nEmail: none\n", "Mark Price"), ("Inspector Name: Grace Long\nInspector Email: none", "Grace Long"),
+])
+def test_names_after_a_label_are_hidden(detector, text, value):
+    at = text.index(value)
+    assert any(e.start <= at and at + len(value) <= e.end for e in detector.analyze_text(text))
