@@ -958,7 +958,6 @@ class FileRouter:
         # Detect faces if enabled
         if detect_faces:
             try:
-                from PIL import Image
                 img = open_picture(input_path)
                 face_detections = self.face_detector.detect_faces(img)
                 for face in face_detections:
