@@ -9,13 +9,16 @@ document also says "launch", "start-up" as a username.
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import FrozenSet, Iterable, Iterator, List, Set
+from typing import Dict, FrozenSet, Iterable, Iterator, List, Set
 
 import hush_engine.data
+from hush_engine.data.cities_database import get_cities_db
+from hush_engine.data.companies_database import get_companies_db
 from hush_engine.data.countries_database import get_countries_database
 from hush_engine.data.names_database import get_names_database
+from hush_engine.data.negative_gazetteer import is_negative_match
 
-from .names_addresses import unwrapped
+from .names_addresses import _MONTH, _NOT_NAMES, _ROLES, _everyday_words, unwrapped
 from .structured import Match
 
 _WORD = r"[A-ZÀ-ÖØ-Þ][^\W\d_]*(?:['’\-][^\W\d_]+)*"
@@ -41,6 +44,10 @@ _AMBIGUOUS = {
     "dawn", "christian", "major", "king", "prince", "baby", "angel", "dean", "rich", "frank", "bill", "sue", "pat", "drew",
     "guy", "miles", "page", "ray", "rob", "van", "will", "june", "august", "april", "mary", "sunny", "royal", "precious", "london",
 }
+# Not people, most of the time
+_MORE_OFTEN_A_THING = {"asia", "paris", "milan", "mars", "genesis", "mercedes", "hunter", "rica", "busi", "rehab", "vita", "philippine",
+                       "santiago", "salvador", "orlando", "cairo", "lima", "sofia", "siena", "verona", "valencia", "adelaide", "java", "ruby",
+                       "alexa", "siri", "cortana", "trinity", "carmen", "monica", "santa", "saint"}
 _NEVER = {
     "after", "although", "another", "because", "before", "being", "besides", "both", "despite", "during", "each", "finally",
     "first", "firstly", "given", "having", "hence", "here", "however", "instead", "later", "many", "most", "moreover", "often",
@@ -63,6 +70,13 @@ def _ordinary_words() -> FrozenSet[str]:
     """See tools/common_words.py. No known names among them."""
     path = Path(hush_engine.data.__file__).with_name("common_words.txt")
     return frozenset(path.read_text(encoding="utf-8").split())
+
+
+@lru_cache(maxsize=1)
+def _name_words() -> Dict[str, int]:
+    """Names that are also words, and how many of 5,807 essays use them so. See tools/common_words.py."""
+    path = Path(hush_engine.data.__file__).with_name("name_words.txt")
+    return {word: int(n) for word, n in (line.split() for line in path.read_text(encoding="utf-8").splitlines())}
 
 
 def _is_country(word: str) -> bool:
@@ -89,7 +103,9 @@ def known_names(text: str, found: Iterable) -> Iterator[Match]:
     names, lower = get_names_database(), _words_in_lower_case(text)
 
     def name_like(word):
-        return names.is_name(_plain(word)) and not _common(word, lower)
+        # "Al-Masri" need not be listed
+        arabic = re.fullmatch(r"(?:Al|El|AL|EL)-(\w{3,})", word)
+        return (names.is_name(_plain(word)) or bool(arabic and arabic[1].lower() not in _ordinary_words())) and not _common(word, lower)
 
     seen: List[str] = [text[f.start:f.end] for f in found]
     line, at = unwrapped(text), 0
@@ -116,7 +132,7 @@ def known_names(text: str, found: Iterable) -> Iterator[Match]:
             at = end
 
     for m in _LAST_FIRST.finditer(text):
-        if (names.is_last_name(_plain(m[1])) and names.is_first_name(_plain(m[2])) and m[2].lower() not in _AMBIGUOUS
+        if ((names.is_last_name(_plain(m[1])) or name_like(m[1])) and names.is_first_name(_plain(m[2])) and m[2].lower() not in _AMBIGUOUS
                 and not _common(m[1], lower) and not _common(m[2], lower)):
             yield Match(m.start(), m.end(), "PERSON", 0.85, "last_name_first")
             seen.append(m[2] + " " + m[1])
@@ -137,15 +153,98 @@ def known_names(text: str, found: Iterable) -> Iterator[Match]:
     for m in singles:
         word = re.sub(r"['’]s$", "", m.group())
         inside = m.start() > 0 and text[max(0, m.start() - 2):m.start()].strip(" \u00a0(\"“") not in (".", "!", "?", "")
-        # At the start of a sentence every word has a capital, but "John's" still belongs to someone
-        owner = word != m.group()
+        # At the start of a sentence any word has a capital, so there the name must not be a word as well
         if word in parts or (names.is_first_name(word) and word.lower() not in _AMBIGUOUS and len(word) > 3
-                             and (inside or owner and word.lower() not in _ordinary_words()) and not _common(word, lower) and not _is_country(word)):
+                             and (inside or word.lower() not in _name_words() and word.lower() not in _MORE_OFTEN_A_THING) and not _common(word, lower) and not _is_country(word)):
             parts.add(word)
     for m in singles:
         word = re.sub(r"['’]s$", "", m.group())
         if word in parts:
             yield Match(m.start(), m.start() + len(word), "PERSON", 0.8, "repeated_name")
+
+
+_SUFFIX_AFTER = re.compile(r",?[ \u00a0](?:Jr|Sr|II|III|IV|M\.?D|D\.?D\.?S|D\.?M\.?D|D\.?V\.?M|Ph\.?D|D\.?O|R\.?N|Esq|C\.?P\.?A|LL\.?[BM]|J\.?D)\b\.?")
+_NEXT = re.compile(rf"[ \u00a0](?:[A-Z]\.[ \u00a0])?({_WORD})(?![\w@]|[-./]\w)")
+_PREVIOUS = re.compile(rf"(?<![\w@./\-])({_WORD})[ \u00a0](?:[A-Z]\.[ \u00a0])?$")
+
+
+def complete_names(text: str, found: Iterable) -> Iterator[Match]:
+    """The rest of a name found in part: "Lance ____", "Diamond ____", "____ Mills, DDS"."""
+    names, lower = get_names_database(), _words_in_lower_case(text)
+
+    def first_name(word):
+        return names.is_first_name(_plain(word)) and word.lower() not in lower and not _is_country(word)
+
+    for f in list(found):
+        start, end = f.start, f.end
+        words = re.findall(_WORD, text[start:end])
+        if len(words) == 1 and words[0] == text[start:end]:
+            after = _NEXT.match(text, end)
+            before = _PREVIOUS.search(text, max(0, start - 30), start)
+            if before and before[1].lower() not in _NEVER and (first_name(before[1]) or _unusual(before[1], lower) and _unusual(words[0], lower)):
+                start = before.start(1)
+            elif (after and first_name(words[0]) and (words[0].lower() not in _AMBIGUOUS or names.is_last_name(_plain(after[1]))) and after[1].lower() not in _NEVER
+                  and after[1].lower() not in _ROLES and not _NOT_NAMES.fullmatch(after[1])
+                  # "Mark Mills paid", unlike the heading "Mark Mills Success"
+                  and (names.is_name(_plain(after[1])) or after[1].lower() not in _ordinary_words()
+                       or not re.match(r"[ \u00a0][A-Z]", text[after.end(1):]))):
+                end = after.end(1)
+            elif after and _unusual(words[0], lower) and _unusual(after[1], lower) and after[1].lower() not in _ROLES:
+                end = after.end(1)
+        if " " in text[start:end].strip():
+            while suffix := _SUFFIX_AFTER.match(text, end):
+                end = suffix.end()
+        if (start, end) != (f.start, f.end):
+            yield Match(start, end, "PERSON", 0.8, "completed_name")
+
+
+def _unusual(word: str, lower: Set[str]) -> bool:
+    """Not a word, place or firm that the engine knows, so in the right spot it can be a name."""
+    plain = _plain(re.sub(r"['’]s$", "", word))
+    low = plain.lower()
+    return (len(low) > 2 and not (word.isupper() and len(word) < 5) and low not in lower and low not in _everyday_words() and low not in _NEVER
+            and low not in _ROLES and low not in _MORE_OFTEN_A_THING and not _NOT_NAMES.fullmatch(low) and not _MONTH.match(low) and not _is_country(low)
+            and not get_cities_db().is_city(plain) and not get_companies_db().is_company(plain) and not is_negative_match(plain, "PERSON"))
+
+
+# Spots where a capitalised word is a person, whatever the word is
+_PERSON_SPOTS = [re.compile(p) for p in (
+    rf"\b(?i:ask|tell|remind|thank|thanks to|hi|hello|dear|cousin|brother|sister|son|daughter|wife|husband|friend|colleague|neighbou?r|boss|uncle|aunt|nephew|niece|"
+    rf"nurse|coach|roommate|mr\.?|mrs\.?|ms\.?|miss|dr\.?|signed|regards,|best,|sincerely,|truly,|cheers,)[ \n]+(?P<name>{_WORD}(?:[ ]{_WORD})?)(?![\w@]|[-./]\w)",
+    rf"\b[Tt]he[ ](?P<name>{_WORD})[ ](?:family|household|children|twins|brothers|sisters|siblings|kids)\b",
+    rf"(?<![\w@./\-])(?P<name>{_WORD}(?:[ ]{_WORD})?)['’]s[ ](?:mother|father|mom|mum|dad|parents?|wife|husband|widow|son|daughter|sister|brother|children|kids|teacher|doctor|lawyer|"
+    rf"boss|lease|birthday|funeral|passport|diagnosis|illness|condolences|apartment|flat|bedroom)\b",
+    rf"(?<![\w@./\-])(?P<name>{_WORD}(?:[ ]{_WORD})?)(?=,? (?:when|if|until|because|and|but|after|before|while|as|who said)?,? ?(?:he|she)\b)",
+    rf"(?<![\w@./\-])(?P<name>{_WORD}(?:[ ]{_WORD})?) (?:is allergic|was born|passed away|is pregnant|got married|was diagnosed|has trouble|was hospitali[sz]ed|is sick|was fired|was hired|resigned|"
+    rf"called in|sprained|retired|married|gave birth|complained|apologi[sz]ed)\b",
+)]
+_LISTED = re.compile(rf"^[ \t]*(?P<name>{_WORD}(?:-{_WORD})?, {_WORD}(?: [A-Z]\.?)?)[ \t]*$", re.MULTILINE)
+_LINE_OF_TWO = re.compile(rf"^[ \t]*(?P<name>{_WORD}(?: [A-Z]\.)? {_WORD})[ \t]*$", re.MULTILINE)
+
+
+def names_by_position(text: str) -> Iterator[Match]:
+    """Names no list knows, where the words around them allow nothing but a person."""
+    lower = _words_in_lower_case(text)
+
+    def words_of(name):
+        return [w for w in re.findall(_WORD, name) if len(w) > 1]
+
+    for pattern in _PERSON_SPOTS:
+        for m in pattern.finditer(text):
+            words = words_of(m["name"])
+            # "Ask Dorla. Then": the second word may start something else
+            if len(words) == 2 and _unusual(words[0], lower) and not _unusual(words[1], lower):
+                yield Match(m.start("name"), m.start("name") + len(words[0]), "PERSON", 0.75, "name_by_position")
+            elif words and all(_unusual(w, lower) for w in words):
+                yield Match(m.start("name"), m.end("name"), "PERSON", 0.75, "name_by_position")
+    listed = [m for m in _LISTED.finditer(text) if any(_unusual(w, lower) for w in words_of(m["name"])) and not any(
+        w.lower() in _everyday_words() for w in words_of(m["name"]))]
+    if len(listed) > 1:
+        for m in listed:
+            yield Match(m.start("name"), m.end("name"), "PERSON", 0.75, "name_in_a_list")
+    for m in _LINE_OF_TWO.finditer(text):
+        if all(_unusual(w, lower) for w in words_of(m["name"])):
+            yield Match(m.start("name"), m.end("name"), "PERSON", 0.75, "name_alone")
 
 
 def numbers_and_usernames(text: str) -> Iterator[Match]:

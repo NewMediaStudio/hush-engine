@@ -39,17 +39,22 @@ def _run(doc):
     return score_document(doc, [(e.start, e.end, e.entity_type) for e in found]), took
 
 
-def evaluate(docs, workers=6, verbose=False, without=(), models=None):
+def in_workers(docs, run, start, workers, settings):
+    """Run every document in worker processes that have a clean HOME."""
     real_home = os.environ.get("HOME")
     with tempfile.TemporaryDirectory(prefix="hush-eval-") as home:
         os.environ["HOME"] = home
         try:
             # Unlike multiprocessing.Pool, this raises if a worker cannot start
-            with ProcessPoolExecutor(workers, mp.get_context("spawn"), _start, (verbose, tuple(without), models)) as pool:
-                results = list(pool.map(_run, docs, chunksize=4))
+            with ProcessPoolExecutor(workers, mp.get_context("spawn"), start, settings) as pool:
+                return list(pool.map(run, docs, chunksize=4))
         finally:
             if real_home is not None:
                 os.environ["HOME"] = real_home
+
+
+def evaluate(docs, workers=6, verbose=False, without=(), models=None):
+    results = in_workers(docs, _run, _start, workers, (verbose, tuple(without), models))
     times = sorted(t for _, t in results)
     return [s for s, _ in results], {"median_ms": 1000 * times[len(times) // 2],
                                      "p95_ms": 1000 * times[int(len(times) * 0.95)]}

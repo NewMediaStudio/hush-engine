@@ -7,16 +7,36 @@ Supports locale-aware detection for international documents.
 import re
 import threading
 from dataclasses import dataclass, replace
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Sequence, Set
 
 import pandas as pd
 from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
-from presidio_analyzer.context_aware_enhancers import LemmaContextAwareEnhancer
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
-from .name_evidence import implausible, known_names, lower_case_words, numbers_and_usernames
-from .names_addresses import find_names_and_addresses, tidy_person_spans
+from .addresses import whole_addresses
+from .context_evidence import find_by_context, places_again, rest_of_addresses
+from .labelled_ids import find_columns, find_labelled_ids, whole_code
+from .lower_case import lower_case_names, lower_case_places
+from .name_evidence import (
+    complete_names,
+    implausible,
+    known_names,
+    lower_case_words,
+    names_by_position,
+    numbers_and_usernames,
+)
+from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
+from .ordinary_text import (
+    QuickContextEnhancer,
+    not_a_name,
+    only_ordinary_words,
+    password_hashes,
+    respect_capitals,
+    without_labels,
+)
+from .place_parts import find_place_columns, find_place_parts
+from .same_person import last_names_alone
 from .structured import find_structured
 
 # Phone number validation using Google's libphonenumber
@@ -393,7 +413,7 @@ class PIIDetector:
 
         # Context enhancer: boost score by 0.35 when context words found
         # within a 5-token window (e.g., "Patient John Smith" boosts PERSON)
-        context_enhancer = LemmaContextAwareEnhancer(
+        context_enhancer = QuickContextEnhancer(
             context_similarity_factor=0.35,
             min_score_with_context_similarity=0.4,
             context_prefix_count=10,  # Wider window for structured/HTML text
@@ -541,7 +561,8 @@ class PIIDetector:
                     name="canadian_address_full",
                     # More permissive: matches anything that looks like an address leading up to PROV POSTAL
                     # Handles optional comma and multiple spaces
-                    regex=rf"[\w\s\-.'']+,?\s+{provinces}\s+{postal}",
+                    # Starts only where such a run starts, or long pages take seconds
+                    regex=rf"(?<![\w\s\-.''])[\w\s\-.'']+,?\s+{provinces}\s+{postal}",
                     score=0.9,
                 )
             ],
@@ -565,7 +586,7 @@ class PIIDetector:
             patterns=[
                 Pattern(
                     name="canadian_city_prov",
-                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+)*,?\s+{provinces}\b",
+                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+){{0,8}},?\s+{provinces}\b",
                     score=0.6,
                 )
             ],
@@ -596,7 +617,7 @@ class PIIDetector:
             patterns=[
                 Pattern(
                     name="us_city_state_zip",
-                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+)*,?\s+{us_states}\s+{us_zip}\b",
+                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+){{0,8}},?\s+{us_states}\s+{us_zip}\b",
                     score=0.9,
                 )
             ],
@@ -608,7 +629,7 @@ class PIIDetector:
             patterns=[
                 Pattern(
                     name="us_city_state",
-                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+)*,?\s+{us_states}\b",
+                    regex=rf"\b[A-Z][a-z]+(?:[\s-][A-Z][a-z]+){{0,8}},?\s+{us_states}\b",
                     score=0.6,
                 )
             ],
@@ -844,7 +865,7 @@ class PIIDetector:
                 Pattern(
                     name="indian_locality_state",
                     # Matches: locality name + comma + state (e.g., "SUNDARPARA PT IV, ASSAM")
-                    regex=rf"\b[A-Z][A-Za-z\s]+(?:PT|PART|PHASE)?\s*[IVX0-9]*,?\s+{indian_states}\b",
+                    regex=rf"\b[A-Z][A-Za-z\s]{{1,80}}(?:PT|PART|PHASE)?\s*[IVX0-9]*,?\s+{indian_states}\b",
                     score=0.80,
                 ),
             ],
@@ -1243,7 +1264,7 @@ class PIIDetector:
                 Pattern(
                     name="city_state_country",
                     # City, State, Country or City, State Zip Country
-                    regex=r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*,\s*[A-Z]{2,3},?\s*(?:USA|Canada|UK|Australia|United\s+States|United\s+Kingdom)\b",
+                    regex=r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,8},\s*[A-Z]{2,3},?\s*(?:USA|Canada|UK|Australia|United\s+States|United\s+Kingdom)\b",
                     score=0.90,
                 ),
             ],
@@ -2428,10 +2449,10 @@ class PIIDetector:
 
         # Company name regex: Capitalized words followed by a legal designation
         # Matches "Alleles Company Ltd.", "Apple Inc.", "Siemens AG", etc.
-        company_legal_regex = rf"\b[A-Z][a-zA-Z0-9&',.-]+(?:\s+[A-Z][a-zA-Z0-9&',.-]+)*\s+(?:{designations_pattern})\b"
+        company_legal_regex = rf"\b[A-Z][a-zA-Z0-9&',.-]+(?:\s+[A-Z][a-zA-Z0-9&',.-]+){{0,8}}\s+(?:{designations_pattern})\b"
 
         # Company name with business suffix: "Johnson & Partners", "Davis Creative Agency"
-        company_suffix_regex = rf"\b[A-Z][a-zA-Z0-9&',.-]+(?:\s+[A-Z&][a-zA-Z0-9&',.-]+)*\s+(?:{business_suffix_pattern})\b"
+        company_suffix_regex = rf"\b[A-Z][a-zA-Z0-9&',.-]+(?:\s+[A-Z&][a-zA-Z0-9&',.-]+){{0,8}}\s+(?:{business_suffix_pattern})\b"
 
         # Hyphenated company names (e.g., "Jackson-Guzman", "Hewlett-Packard")
         # Two capitalized words connected by hyphen - reduced score to avoid false positives
@@ -2466,10 +2487,10 @@ class PIIDetector:
         numeric_prefix_company_regex = r"\b\d+(?:\s*[-&]\s*\d+)?(?:\s+[A-Z][a-zA-Z]+)+(?:\s+(?:Company|Inc|LLC|Ltd|Corp|Group|Market|Store|Shop|Center|Centre))?\b"
 
         # "The X Company" pattern - "The ABC Company", "The Acme Corporation"
-        the_company_regex = rf"\b[Tt]he\s+[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*\s+(?:{designations_pattern}|Company|Corporation|Group|Foundation)\b"
+        the_company_regex = rf"\b[Tt]he\s+[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){{0,8}}\s+(?:{designations_pattern}|Company|Corporation|Group|Foundation)\b"
 
         # ALL CAPS company names with suffixes: "ALLELES DESIGN", "ACME CORP"
-        all_caps_company_regex = rf"\b[A-Z]{{2,}}(?:\s+[A-Z]{{2,}})*\s+(?:{designations_pattern.upper()}|COMPANY|CORPORATION|GROUP|SOLUTIONS|SERVICES|INTERNATIONAL|ENTERTAINMENT|MEDIA|TECHNOLOGIES|INDUSTRIES|SYSTEMS|PARTNERS|ASSOCIATES|CONSULTING|LOGISTICS|VENTURES|CAPITAL|HOLDINGS)\b"
+        all_caps_company_regex = rf"\b[A-Z]{{2,}}(?:\s+[A-Z]{{2,}}){{0,8}}\s+(?:{designations_pattern.upper()}|COMPANY|CORPORATION|GROUP|SOLUTIONS|SERVICES|INTERNATIONAL|ENTERTAINMENT|MEDIA|TECHNOLOGIES|INDUSTRIES|SYSTEMS|PARTNERS|ASSOCIATES|CONSULTING|LOGISTICS|VENTURES|CAPITAL|HOLDINGS)\b"
 
         # CamelCase company names (common in tech): "VeriTrust", "SwiftFlow", "TechCorp"
         # Must have at least 2 capital letters to avoid matching regular words
@@ -4087,7 +4108,7 @@ class PIIDetector:
                 # Mixed case + digits + special chars (8-20 chars): z9P@m3Kt#7nY5
                 Pattern(
                     name="complex_password",
-                    regex=r"\b(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*!])[A-Za-z\d@#$%^&*!]{8,20}\b",
+                    regex=r"\b(?=[A-Za-z\d@#$%^&*!]{0,19}[a-z])(?=[A-Za-z\d@#$%^&*!]{0,19}[A-Z])(?=[A-Za-z\d@#$%^&*!]{0,19}\d)(?=[A-Za-z\d]{0,19}[@#$%^&*!])[A-Za-z\d@#$%^&*!]{8,20}\b",
                     score=0.75,
                 ),
                 # CamelCase with special chars: PurpleElephant!SkyDolphin
@@ -4541,7 +4562,7 @@ class PIIDetector:
 
         # Short password with special characters
         # Matches: "]8Szx", "}ICd2", "{AR93;FE{l", "X1p83<A", "rz@8Bim"
-        credential_special_chars_short = r'[a-zA-Z0-9]{2,}[!@#$%^&*()_+=\[\]{};:\'",<.>/?\\|-][a-zA-Z0-9]{1,}'
+        credential_special_chars_short = r'(?<![a-zA-Z0-9])[a-zA-Z0-9]{2,}[!@#$%^&*()_+=\[\]{};:\'",<.>/?\\|-][a-zA-Z0-9]{1,}'
 
         # Password with mixed symbols
         # Matches: "{R12L-w#VIg", "cuHUga^8dE", "Zn_3@8B"
@@ -5374,7 +5395,7 @@ class PIIDetector:
                 # Very generic - requires context to avoid FPs
                 Pattern(
                     name="generic_alphanum_id",
-                    regex=r"\b(?=.*[A-Z])(?=.*\d)[A-Z\d]{8,16}\b",
+                    regex=r"\b(?=\d*[A-Z])(?=[A-Z]*\d)[A-Z\d]{8,16}\b",
                     score=0.40,  # Low - requires context boost
                 ),
                 # Accented name + digits: GÜLLE5612269725, YÂSIN-307067-9-595
@@ -6506,7 +6527,7 @@ class PIIDetector:
 
         return False
 
-    def _filter_false_positives(self, entities: List[PIIEntity], text: str) -> List[PIIEntity]:
+    def _filter_false_positives(self, entities: List[PIIEntity], text: str, around: Sequence[PIIEntity] = ()) -> List[PIIEntity]:
         """
         Filter out common false positive patterns.
 
@@ -6525,9 +6546,9 @@ class PIIDetector:
         filtered = []
 
         # Pre-compute ADDRESS, COMPANY, and LOCATION spans for cross-entity PERSON filtering
-        address_spans = [(e.start, e.end) for e in entities if e.entity_type == "ADDRESS"]
-        company_spans = [(e.start, e.end) for e in entities if e.entity_type == "COMPANY"]
-        location_spans = [(e.start, e.end, e.confidence) for e in entities if e.entity_type == "LOCATION"]
+        address_spans = [(e.start, e.end) for e in around if e.entity_type == "ADDRESS"]
+        company_spans = [(e.start, e.end) for e in around if e.entity_type == "COMPANY"]
+        location_spans = [(e.start, e.end, e.confidence) for e in around if e.entity_type == "LOCATION"]
 
         for entity in entities:
             entity_text = entity.text.strip()
@@ -9081,7 +9102,7 @@ class PIIDetector:
         )
 
         entities = []
-        for r in results:
+        for r in respect_capitals(results, text):
             entity_type = r.entity_type
             if entity_type.startswith("US_"):
                 entity_type = entity_type[3:]
@@ -9138,6 +9159,10 @@ class PIIDetector:
         # Pass 3.5: Cut name detections down to the name before judging them
         tidied = []
         for e in entities:
+            if e.entity_type in ("COMPANY", "LOCATION") and (e.recognition_metadata or {}).get("recognizer_name") != "LabeledPIIDetector":
+                if span := tidy_place_or_firm(text, e.start, e.end, e.entity_type):
+                    tidied.append(replace(e, text=text[slice(*span)], start=span[0], end=span[1]))
+                continue
             if e.entity_type != "PERSON":
                 tidied.append(e)
                 continue
@@ -9146,7 +9171,9 @@ class PIIDetector:
         entities = tidied
 
         # Pass 4: Filter out common false positives
-        entities = self._filter_false_positives(entities, text)
+        # A name inside a company or address is dropped, but only if that company or address is itself believed
+        others = self._filter_false_positives([e for e in entities if e.entity_type != "PERSON"], text)
+        entities = others + self._filter_false_positives([e for e in entities if e.entity_type == "PERSON"], text, around=others)
 
         # "checked row", "their way": a street needs a number or a capital letter
         entities = [e for e in entities if e.entity_type != "LOCATION" or not e.text.isascii()
@@ -9154,14 +9181,15 @@ class PIIDetector:
 
         # Drop guesses that the rest of the document speaks against
         lower = lower_case_words(text)
-        entities = [e for e in entities if not implausible(e, text, lower)]
+        entities = [e for e in entities if not implausible(e, text, lower) and not only_ordinary_words(e, text)
+                    and not not_a_name(e, text)]
 
         # Pass 4.5: Exact formats and labelled values, which need no such filter
         entities.extend(
             PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end,
                       confidence=m.score, pattern_name=m.kind,
                       recognition_metadata={"recognizer_name": "StructuredDetector"})
-            for m in self._certain_matches(text, entities)
+            for m in self._certain_matches(text, entities) + self._column_matches(original_text, offsets)
         )
 
         if get_config().get_enabled_integrations().get("letopis"):
@@ -9170,6 +9198,8 @@ class PIIDetector:
                 PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end,
                           confidence=m.score, pattern_name=m.kind, recognition_metadata={"recognizer_name": "Letopis"})
                 for m in find_with_letopis(text))
+
+        entities = [e for e in entities if not not_a_name(e, text)]
 
         # Types the user switched off go first, so they cannot absorb a match that is wanted
         settings = get_config()
@@ -9250,6 +9280,13 @@ class PIIDetector:
                 settings.user_threshold(e.entity_type) or ENTITY_THRESHOLDS.get(e.entity_type, DEFAULT_THRESHOLD))
         ]
 
+        entities = self._deduplicate_entities(without_labels(entities, text))
+        # A match on one segment of a hyphenated code hides the whole code
+        for e in entities:
+            if not (e.pattern_name or "").startswith("encoded_"):
+                e.start, e.end = whole_code(text, e.start, e.end, e.entity_type)
+                e.text = text[e.start:e.end]
+
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width
         # character lands on the wrong characters.
@@ -9262,10 +9299,25 @@ class PIIDetector:
         return entities
 
     @staticmethod
+    def _column_matches(original_text: str, offsets) -> List:
+        # Tabs and rows of spaces are gone from the normalized text, and they hold a table together
+        found = find_columns(original_text) + find_place_columns(original_text)
+        if offsets is None:
+            return found
+        spans = [(m, *offsets.to_normalized(m.start, m.end)) for m in found]
+        return [m._replace(start=a, end=b) for m, a, b in spans if b > a]
+
+    @staticmethod
     def _certain_matches(text: str, entities: List[PIIEntity]) -> List:
-        exact = find_structured(text) + find_names_and_addresses(text) + list(numbers_and_usernames(text))
+        exact = find_structured(text) + list(password_hashes(text)) + find_labelled_ids(text) + find_names_and_addresses(text) + whole_addresses(text, unwrapped(text)) + find_place_parts(text) + list(numbers_and_usernames(text))
+        exact += find_by_context(text, [(x.start, x.end) for x in [*entities, *exact] if x.entity_type == "DATE_TIME"])
+        exact += rest_of_addresses(text, exact)
+        exact += places_again(text, exact)
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
-        return exact + list(known_names(text, people))
+        known = [*known_names(text, people), *names_by_position(text)]
+        known += last_names_alone(text, {(x.start, x.end, getattr(x, "kind", None) or getattr(x, "pattern_name", None) or "") for x in [*people, *known]})
+        return exact + known + list(complete_names(text, people + known)) + [
+            *lower_case_names(text), *lower_case_places(text)]
 
     def _deduplicate_entities(self, entities: List[PIIEntity]) -> List[PIIEntity]:
         """Drop entities that lie inside another of the same type.

@@ -1,10 +1,13 @@
-"""Builds hush_engine/data/common_words.txt: ordinary English words, to tell them from names.
+"""Builds two lists in hush_engine/data that tell ordinary English words from names.
+
+common_words.txt: ordinary words. name_words.txt: known names that are also
+ordinary words, such as "park", with the number of essays that use them so.
 
     python tools/common_words.py
 
 A word counts if at least 8 essays use it in lower case. The essays are those in
 the Kaggle PII 2024 set (CC BY 4.0) that have no private details and are not in
-the benchmark's 1,000. Known names are left out.
+the benchmark's 1,000. For a known name, 2 essays are enough.
 """
 
 import collections
@@ -26,11 +29,13 @@ def main():
     counts = collections.Counter()
     for row in json.loads((DATA / "pii-detection-removal-from-educational-data/train.json").read_text()):
         if str(row["document"]) not in used and all(label == "O" for label in row["labels"]):
-            counts.update(set(re.findall(r"(?<![\w@./\-])[a-z]{3,}(?![\w@])", row["full_text"])))
+            counts.update(set(re.findall(r"(?<![\w@./\-])[a-z]{2,}(?![\w@])", row["full_text"])))
     names = get_names_database()
-    words = sorted(w for w, n in counts.items() if n >= 8 and not names.is_name(w.title()))
+    words = sorted(w for w, n in counts.items() if n >= 8 and len(w) > 2 and not names.is_name(w.title()))
     (ROOT / "hush_engine/data/common_words.txt").write_text("\n".join(words) + "\n")
-    print(len(words), "words")
+    both = sorted(w for w, n in counts.items() if n >= 2 and names.is_name(w.title()))
+    (ROOT / "hush_engine/data/name_words.txt").write_text("".join(f"{w} {counts[w]}\n" for w in both))
+    print(len(words), "words,", len(both), "names that are also words")
 
 
 if __name__ == "__main__":

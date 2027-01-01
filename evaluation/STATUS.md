@@ -82,6 +82,130 @@ The 0.99 it reports on its own generated sentences says little: they come from t
 A new name model (`--entity-type PERSON --samples 6000`) was tried and **not adopted**: false alarms fell from 6.9 to 5.5 per essay, but leaks on golden-synthetic rose from 0.5% to 1.4%.
 Open question: nobody recorded what the current name model (28 March 2026) was trained on. A Kaggle training file from two days earlier exists, so its kaggle scores may flatter it. Without any LightGBM model kaggle was 5.3%, against 4.7% at the time.
 
+## Second round, for the version after 1.13.0
+Not in 1.13.0. Planned as 1.15.0, on branch `claude/engine-1.14`. 1.14.0 is the MCP server.
+
+| Documents with a leak | 1.13.0 | Now |
+|---|---|---|
+| test | 10.7% | 6.2% |
+| test in lower case | 81.5% | 26.2% |
+| 100 real essays in lower case | 95.0% | 11.0% |
+| 1,000 benchmark essays, as written | not measured | 2.9% |
+
+- `detectors/lower_case.py`: a known name that is not also an everyday word (`data/name_words.txt`: 180 names such as "park", from essays). Skipped when the text does not look English.
+- `name_evidence.complete_names`: "Lance ____" and "____, DDS". Written after looking at misses in golden-synthetic, so that set is practice now.
+- False alarms on essays in lower case rose from 2.38 to 3.03 each. As written they did not change (5.09, 5.10) at that point. `benchmark_accuracy.py`: essays 95.7 (97.1 / 94.3), golden 99.8.
+- **Name model, tried and not adopted.** Trained on Faker names plus 10,000 to 30,000 real sentences without personal details (`--plain-text`). The best one (`--samples 6000 --plain-sentences 30000`) had 6% fewer false alarms on the 1,000 essays, but 3.4% of them leaked instead of 2.9%, and `benchmark_accuracy.py` found 1,262 of 1,365 names instead of 1,323. A lower threshold (0.4) did not help. The current model may have seen these essays, see the open question above. A next attempt needs positive examples with names the list does not know.
+
+## False alarms, needless covering and speed (1.15)
+Causes come from `python -m evaluation.insights`. Practice documents: `evaluation/practice_docs/ordinary.jsonl`, 30 to tune on and 30 as a check.
+
+| | False alarms per document | Ordinary text covered |
+|---|---|---|
+| dev | 0.44 to 0.41 | 10.9% to 6.3% |
+| test | 0.15 to 0.15 | 6.7% to 4.1% |
+| golden-synthetic | 0.00 to 0.00 | 6.2% to 3.2% |
+| practice | 1.33 to 1.03 | 4.6% to 3.3% |
+| kaggle essays | 5.03 to 3.90 | 2.1% to 1.1% |
+| essays without private details | 2.45 to 1.63 | 1.2% to 0.5% |
+
+- Median processor time: 333 to 149 ms for 3,000 characters, 1.9 to 0.6 s for 10,000.
+- Largest cause: Presidio matches patterns without regard to case, so patterns that ask for capitals took ordinary words.
+- Tried and dropped: distrust single words that only the statistical model takes for a name. It uncovered a rare first name.
+- Labels are cut off a value only at a space or a colon. The first version also cut at a hyphen and uncovered "ID-" and "ACCT-" in front of numbers. `practice_docs/accounts.jsonl` guards against that.
+- What is left is mostly by design: times, dates and amounts in logs and reports. A single time of day is still hidden.
+- Field names that contain a first name (`grace_period:`) or only abbreviations (`acct_nbr:`, no quotes) are still hidden.
+
+## Labelled numbers, codes and secrets (1.15.0)
+`detectors/labelled_ids.py`: a label in any spelling, then the whole value beside it, in a table column, in an SQL insert, or as the nearest clear code in the same paragraph. `whole_code` widens a match on one segment to the whole code. Practice documents: `evaluation/practice_ids.py`.
+
+| Fully hidden on `ids-check` | 1.15.0 before | Now |
+|---|---|---|
+| Customer IDs | 24% | 98% |
+| Licence plates | 22% | 97% |
+| Licences and certificates | 13% | 98% |
+| Devices | 31% | 98% |
+| Reference and other unique IDs | 15% | 92% |
+| API keys and passwords | 38% | 97% |
+| Employee IDs | 24% | 99% |
+| Health plan numbers | 34% | 99% |
+| Cards | 82% | 100% |
+| National numbers | 39% | 98% |
+
+- Both halves were written by the person who wrote the rules, so real documents will score lower. The first, easier version of the check half scored 99-100% and was replaced with a harder one.
+- Ordinary letters covered needlessly: +0.6 points on `ids-check` and `ids-clean-check`, +0.3 on `test`, under 0.05 on essays (one more false alarm in 150). False alarms per document did not change on the clean halves.
+- Left visible on purpose: order, invoice, product, part and build numbers, commit hashes, standards ("RFC 2822") and software licences. An unlabelled code without a known shape is still visible.
+- Tried and changed: labels without "ID" or "number" ("employee E10442") only count with a clear code right beside them. Tables are read from the text as it was given, because the cleaned text has no tabs.
+
+Second set, `ids-2-check`, written before the rules: plates 53% to 94%, customer numbers 94% to 99%, passwords 75% to 93%, no more false alarms on its clean half. A plate without a label counts only in a line that mentions a vehicle.
+
+Third round, on outside documents: 4,000 from Nemotron-PII (NVIDIA, CC BY 4.0). Misses were read in the first 2,000 only. Fully hidden in the other 2,000, of which only scores were read:
+
+| | Before | Now |
+|---|---|---|
+| Web cookies | 5% | 96% |
+| Card security codes | 44% | 94% |
+| PINs | 66% | 92% |
+| SWIFT codes | 68% | 96% |
+| Coordinates | 85% | 98% |
+| User names | 76% | 86% |
+| National numbers | 92% | 95% |
+| Passwords | 92% | 95% |
+| Reference and unique IDs | 92% | 96% |
+
+False alarms per document there: 2.063 before, 2.069 now; in the first 2,000: 2.026 before, 2.019 now. Public web addresses, times of day and general facts such as occupation stay visible and still count as misses in that set.
+Practice set `ids-4-check` (28 ways a value can sit in a document): 62% before, 91% now.
+
+## Addresses, and the 1.15.0 round as a whole
+Documents with a leak, and false alarms per document. `test` was run once, at the end.
+
+| | 1.13.1 | 1.15.0 at the start of the round | Now |
+|---|---|---|---|
+| test (never tuned on) | 9.2%, 0.15 | 6.0%, 0.15 | 2.1%, 0.15 |
+| dev | 0.6%, 0.44 | 0.0%, 0.44 | 0.0%, 0.43 |
+| kaggle (150 real essays) | 2.7%, 5.01 | 2.7%, 5.03 | 2.0%, 3.98 |
+| kaggle in lower case | 94.0%, 2.21 | 8.7%, 2.90 | 8.7%, 2.14 |
+
+Fully hidden on `places-check`, whose templates, streets and towns are other ones than in the half that was tuned on:
+
+| | 1.13.1 | Before `place_parts.py` | Now |
+|---|---|---|---|
+| Whole address | 58% | 81% | 98% |
+| Street | 60% | 80% | 99% |
+| Town | 38% | 51% | 96% |
+| Region | 40% | 49% | 96% |
+| Postcode | 41% | 45% | 96% |
+
+- `detectors/addresses.py`: whole addresses. A usual street word is enough; a rare one, or none, needs a second sign (a flat, a town with a postcode, a label).
+- `detectors/place_parts.py`: parts alone in a field. The label says what the value is, the shape must fit, and neighbouring fields support each other: "state" counts only near another address field.
+- The author of the rules also wrote both halves, so these numbers are kinder than strangers' documents. `places-2-check`, written after the first set was solved, had 93% of its values hidden before tuning on its other half and 99% after.
+- A labelled value keeps label words inside it: "customer ID: ACCT#20417" is hidden whole.
+- Processor time per essay: 0.25 s, from 0.34 to 0.37 s in 1.13.1.
+
+### Names alone, passwords, customer numbers and more countries
+Fully hidden on the check halves (`test` was not run again after this step; its 2.1% is from the step before):
+
+| | 1.13.1 | Before this step | Now |
+|---|---|---|---|
+| Last names alone (`surnames-check`) | 74% | 77% | 95% |
+| Passwords (`ids-3-check`) | 35% | 68% | 92% |
+| Customer numbers (`ids-3-check`) | 34% | 81% | 92% |
+| Addresses of many countries (`world-check`) | 25% | 74% | 89% |
+
+- 1.13.1 covered some last names only by accident: its place pattern ignored capitals, so "by Berg, old" was a place. Trimming those matches uncovered the names. Now the words around them say that they are names.
+- A chain of joined capitals ("Aaa-Bbb-...") made the new address pattern take minutes. It is bounded, and `tests/test_place_parts.py` checks long runs.
+- Slow patterns: `whole_code` tried every split of a run of letters (3,000 hex characters: 16 s, now 0.6 s). Old company and town patterns repeated words without limit from every word, across line breaks; the limit is now eight more words. The scores did not move. What is left in a CSV with phone numbers is mostly the phone number library, which reads the text once per country.
+- Not solved: a name that is also a word where nothing else marks it ("Stone noted damage").
+
+Left: names no list knows (13% of `rare-names-check` documents leak), a town after a sentence that does not speak of living or travelling ("your order leaves ..."),
+a postcode in a sentence without its label, and towns and streets without a house number typed in small letters.
+
+### Second round, on outside documents
+1,400 documents to study and 1,000 as a check, from Nemotron-PII (NVIDIA, CC BY 4.0). On the check half: false alarms 2.00 to 1.07 per document, ordinary text covered 3.4% to about 1.6%.
+- Largest cause by far: any bold term counted as a name. Now a heading, a label or a phrase of ordinary words without a known name does not.
+- Names kept their coverage. Occupations (3.2 points), languages (3.1) and employment status (1.8) fell: they had been covered by accident, as names, and are not a goal.
+- About half of what is left are amounts of money, which stay hidden on purpose.
+
 ## Outside models
 Letopis (`smkrv/letopis-pii-mmbert-small-int8-coreml`, revision 6ea31de6, 156 MB, Apache 2.0) is an option, off by default: integration switch `letopis`, code in `detectors/letopis.py`, extra `[letopis]`, download with `python -m hush_engine.offline letopis`. The person asked for it as an option on 2026-12-30. It was run with the network blocked. `python -m evaluation.letopis --split test` repeats the table; the model is not in git.
 
@@ -117,3 +241,14 @@ Not run: Cisco PII Scanner (finds no names) and Protegrity-PII (needs an account
 
 ## Not in git on purpose
 Kaggle data (get it from Kaggle), saved score files (regenerate with `--save`).
+
+## Outside documents, round one (31 December 2026)
+Rules for places, streets, names and times were written after reading misses in three quarters of an outside set (see README) and checked on the other quarter, whose misses were not read.
+- New: `detectors/context_evidence.py`, streets with the number last in `addresses.py`, tables of two columns in `place_parts.py`.
+- Largest gains on the checked quarter: states, streets, towns and postcodes. No type fell. All practice checks and clean sets are unchanged; 300 unlabelled essays give 2 more matches, both names of places.
+- Still open: towns with nothing around them but "in", regions named alone, a first name that is not on a list and stands alone, and "v. Doe".
+- Dates and times: only the rest of a date or time found in part. A time on its own stays readable in many places on purpose.
+
+Round two: every part of an address (`rest_of_addresses`) and last names alone (`detectors/same_person.py`). On our own invented layouts, addresses hidden to the last part went from 47% to 96%, and lone last names from 54% to 86%. A last name that is also a word needs a known first name beside it in the full name; after a first name that is a word too ("Grace Stone") it can stay readable.
+
+Merged with the third round on IDs and secrets and the second on false alarms. The filter that keeps headings and table labels readable leaves names alone that the document itself proves (`_PROVEN` in `ordinary_text.py`); without that, "Fields" after "Peter Fields" and last names in a column were readable again.

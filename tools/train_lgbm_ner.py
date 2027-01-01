@@ -37,6 +37,7 @@ import hashlib
 import json
 import logging
 import random
+import re
 import subprocess
 import sys
 from datetime import datetime
@@ -790,6 +791,28 @@ class SyntheticDataGenerator:
         return samples
 
 
+def load_plain_sentences(path: str, count: int, rng: random.Random) -> List[Tuple[str, List, str]]:
+    """Real sentences without personal details, from the Kaggle PII 2024 train.json (CC BY 4.0).
+
+    Only essays with no label at all are used, and none that the evaluation or
+    the benchmark score. The essay is the group, so it stays on one side of a split.
+    """
+    from evaluation.documents import kaggle_clean
+    scored = {d.text for d in kaggle_clean(Path(path), 100)}
+    golden = Path(__file__).parent.parent / "tests/data/kaggle_golden_1000.json"
+    scored |= {s["text"] for s in json.loads(golden.read_text())["samples"]}
+    sentences = []
+    for row in json.loads(Path(path).read_text()):
+        if any(label != "O" for label in row["labels"]) or row["full_text"] in scored:
+            continue
+        for part in re.split(r"(?<=[.!?])\s+|\n+", row["full_text"]):
+            if 20 <= len(part) <= 400 and re.search(r"[A-Z]", part[1:]):        # a capital inside is what misleads
+                sentences.append((part, [], f"essay {row['document']}"))
+    rng.shuffle(sentences)
+    logger.info(f"{len(sentences)} real sentences without personal details, using {min(count, len(sentences))}")
+    return sentences[:count]
+
+
 def group_of(sentence: str, entities: List) -> str:
     """The same name in ten sentences is one example, not ten."""
     values = " ".join(sentence[e[0]:e[1]] for e in entities) or sentence
@@ -822,6 +845,7 @@ def create_training_data(
     use_ai4privacy: bool = False,
     apply_augmentation: bool = True,
     custom_dataset_path: str = None,
+    plain_text: Tuple[str, int] = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Create training data for a specific entity type.
@@ -921,6 +945,9 @@ def create_training_data(
         address_fp_samples = generator.generate_address_false_positives(n_negative // 4)
         negative_samples.extend(address_fp_samples)
         logger.info(f"Added {len(address_fp_samples)} address-specific hard negatives")
+
+    if plain_text:
+        negative_samples.extend(load_plain_sentences(*plain_text, random.Random(0)))
 
     # Convert to features with negative undersampling
     # To fix class imbalance, we keep all positive tokens but only sample
@@ -1176,12 +1203,14 @@ def save_model(model, entity_type: str, output_dir: Path, classifier_type: str =
 def describe(args) -> Dict:
     """Enough to say later what a model learned from."""
     files = [Path(args.custom_dataset)] if args.custom_dataset else []
+    files += [Path(args.plain_text)] if args.plain_text else []
     files += sorted(AI4PRIVACY_DIR.glob("*.json")) if args.ai4privacy else []
     root = Path(__file__).parent.parent
     commit = subprocess.run(["git", "describe", "--always", "--dirty"], cwd=root, capture_output=True, text=True).stdout.strip()
     return {
         "options": {k: v for k, v in vars(args).items() if v and k not in ("output_dir", "custom_dataset", "all")}, "commit": commit,
-        "sources": ["synthetic (Faker)", *(["ai4privacy"] if args.ai4privacy else []), *(["custom"] if args.custom_dataset else [])],
+        "sources": ["synthetic (Faker)", *(["ai4privacy"] if args.ai4privacy else []), *(["custom"] if args.custom_dataset else []),
+                    *(["Kaggle PII 2024, essays without personal details"] if args.plain_text else [])],
         "files": {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in files},
     }
 
@@ -1243,6 +1272,8 @@ def main():
         default=None,
         help="Path to custom JSON dataset (Kaggle/benchmark format with ground_truth)"
     )
+    parser.add_argument("--plain-text", help="Kaggle PII 2024 train.json: adds real sentences without personal details as negatives")
+    parser.add_argument("--plain-sentences", type=int, default=10000, help="How many of them")
 
     args = parser.parse_args()
 
@@ -1288,6 +1319,7 @@ def main():
             use_ai4privacy=args.ai4privacy,
             apply_augmentation=args.augment,
             custom_dataset_path=args.custom_dataset,
+            plain_text=(args.plain_text, args.plain_sentences) if args.plain_text else None,
         )
 
         # Apply SMOTE if requested (after feature extraction, before training)

@@ -5,10 +5,50 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.15.0] - Unreleased
+
+Generated, held-back documents that still show something private: 2.1%, from 9.2% in 1.13.1. Real essays: 2.0%, from 2.7%, with 3.5
+false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%.
+
+### Added
+
+- **Whole addresses:** hidden from the house number to the postcode or country. New: rare street words, flat numbers on either side, houses with a name instead of a number, numbered highways, spelled-out house numbers, PO boxes, military addresses, plot, block and stair numbers, and the usual forms of about thirty countries. Also in capitals, without capitals, and broken over lines anywhere.
+- **Addresses in parts:** a street, town, region or postcode that stands alone in a form, JSON, XML, HTML, YAML, a log, a table column, SQL, vCard, X12 or HL7 is hidden because of its label. A town is found after words such as "born in" and "lives in".
+- **Places by context:** "located in", "the city of", a town before its state, region, country or postcode, tables of two columns, and address blocks with one part per line.
+- **Streets with the number last:** "Street 45", "Road, Bldg 7", "Ulitsa", "cesta", Finnish and Korean streets, villas and plots.
+- **Names by context:** a name is hidden everywhere if the document has the matching email address, and after "my last name is", in "I, ..., born", greetings and signatures.
+- **Every part of an address:** flats in brackets, on their own line or with rarer words ("Space 22", "3rd Floor", "PMB 212"), and the country at the end, also in its own language.
+- **Last names alone:** hidden in logs, records, chats and file names when the full name is elsewhere in any form ("STONE, PETER", "P. Stone", pstone@, a file name). Both sides of "Stone v. Garcia".
+- **Whole dates and times:** the weekday, seconds and time zone around a date or time, "the 15th day of", and 20240915 where a date is expected.
+- **Names standing alone:** a first or last name in JSON, XML, a form, a table column or SQL, after "assigned to" or "changed by", as the speaker in a chat, after a title in capitals, and logins such as `user=dstone`.
+- **Passwords and customer numbers:** labels such as "pass", "pw", "Passwort" and "Kundennummer", logins in `curl` and `sshpass` commands, numbers in paths such as `/customers/4471-20/orders`, and every number in "customers X and Y".
+- **Session cookies, card codes, PINs, bank codes (SWIFT and routing numbers), coordinates and random keys** are hidden by their label or shape. User names, phone numbers and birth dates are also found by their label, with labels in German, French, Spanish, Italian, Portuguese and Dutch.
+- **Repeats:** a number, password or user name that has a label once is hidden everywhere else in the document.
+- Names are found by their place in the text ("Prepared by", a signature, a list of people), also if no list knows them.
+- **Labelled numbers and codes:** customer, employee, member, licence, certificate, device, reference and national numbers, licence plates, cards, API keys and passwords are hidden because of the label beside them, in sentences, forms, JSON, XML, logs, code, SQL and the columns of a table. Labels count in any spelling: "Customer ID", `customer_id`, `customerId`.
+- Licence plates in a sentence about a vehicle (US, Canadian, UK, EU, Indian and Australian formats), and passwords made of several words.
+- Cards named as such or written in groups are hidden even if the card check fails. UK temporary national insurance numbers, MAC addresses, UUIDs, all IPv6 forms and profile pages on social networks are found without a label.
+- Names, addresses, firms and government IDs typed without capitals, in English text. No extra model needed.
+- Names found in part are completed, titles after them included ("Peggy Stone, DDS"). Names in email headers.
+- `python -m evaluation.insights` explains a test run in about 40 lines: which step lost each value, which detector raised each false alarm, and trends in the benchmark archive. Values appear only as shapes.
+- `python -m evaluation --docs` runs your own practice documents.
+- `tools/train_lgbm_ner.py --plain-text` trains on real sentences without personal details.
+
+### Changed
+
+- **Speed on awkward text:** 10,000 characters of capitalised words took about 30 seconds and now take under one; a table of 500 rows with names and towns took 18 and takes one. `tests/test_speed.py` guards this.
+- **Speed:** about half the processor time on 3,000-character pages, and less than a third on 10,000 characters.
+- Labels such as "Account number:" and "-year-old" stay readable beside a hidden value.
 
 ### Fixed
 
+- **Names beside firms and places:** a company or place match no longer swallows the name next to it.
+- **False alarms:** company patterns ignored their own capitals, so "went to the group" was hidden as a company. The same for places ("moved to Leeds" now hides only "Leeds"). Company names inside a sentence, which got lost in such a match, are now found.
+- Password hashes after a label ("NT hash:") are hidden, and ordinary words behind a password label stay hidden.
+- **False alarms:** headings, table labels and bold terms ("**Balance Sheet**", "| Unit Price |") are no longer hidden as names. On outside documents this halves the false alarms.
+- **False alarms:** field names in JSON, logs and settings (`"contact_phone":`, `order_total=`) are no longer hidden as usernames.
+- **False alarms:** opening hours ("9:00 to 17:30"), snake_case names of settings, hyphenated words, and "Analysis & Design" stay readable.
+- **Hyphenated codes** are hidden to their last segment. Before, "CUST-48213-AB" could keep "CUST" or "AB".
 - **Contact address:** the security, licensing and conduct pages and the package named addresses at a domain that is not ours. The right one is studio@wearenewmedia.com.
 - **Documents:** `docs/PII_REFERENCE.md` is rewritten from what the engine finds today, and a test checks each of its examples.
 - **Letopis (optional):** it works with tokenizers 1.0, released on 15 December 2026, which new installs on Python 3.11 and later get. Before, the model did not load and scans ran without it. Version 1.0 no longer says where in the text a token is, so the engine works that out itself, with the same results as before.

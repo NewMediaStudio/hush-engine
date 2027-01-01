@@ -1,8 +1,11 @@
 """Tidies name detections, and finds names and addresses by their layout."""
 
 import re
-from typing import Iterator, List, Tuple
+from functools import lru_cache
+from pathlib import Path
+from typing import FrozenSet, Iterator, List, Optional, Tuple
 
+import hush_engine.data
 from hush_engine.data.names_database import get_names_database
 
 from .structured import Match
@@ -27,7 +30,8 @@ def tidy_person_spans(text: str, start: int, end: int) -> List[Tuple[int, int]]:
     """
     spans = []
     at = start
-    for line in text[start:end].split("\n"):
+    # A tab ends a table cell, and a name with it
+    for line in re.split(r"[\n\t]", text[start:end]):
         line_start, line_end = at, at + len(line)
         at = line_end + 1
         colon = line.rfind(":")
@@ -48,8 +52,62 @@ def tidy_person_spans(text: str, start: int, end: int) -> List[Tuple[int, int]]:
         # A final full stop belongs to an initial or a suffix, not to a sentence
         if text[b - 1] == "." and not re.search(r"(?:\b[A-Za-z]|\b[JS]r|\bM\.?D|\bPh\.?D|\bEsq)\.$", text[a:b]):
             b -= 1
+        # "Karissa's teacher": the name without its ending, which later filters take for a sign of a thing
+        if owner := _OWNER.search(text[a:b]):
+            b -= len(owner.group())
         spans.append((a, b))
     return spans or [(start, end)]
+
+
+_OWNER = re.compile(r"(?<=\w\w)['’][sS]?$")
+_LEGAL_FORM = re.compile(r"\b(?:inc|llc|llp|pllc|ltd|limited|corp|corporation|gmbh|plc|pty|co|sarl|srl|bv|nv|ag|sa|ab|oy|as)\.?$", re.IGNORECASE)
+_FIRM_WORD = re.compile(r"\b(?:group|bank|partners|associates|holdings|insurance|logistics|industries|consulting|clinic|hospital)$")
+_MONTH = re.compile(r"(?:January|February|March|April|May|June|July|August|September|October|November|December|"
+                    r"Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$", re.IGNORECASE)
+
+
+def tidy_place_or_firm(text: str, start: int, end: int, kind: str) -> Optional[Tuple[int, int]]:
+    """Cut a company or place down to its own words, or None when nothing is left.
+
+    The patterns ignore capitals, because some documents have only those. In
+    running text they also took "matter of concern because investments" for a
+    company and "station in Peru" for a place (IN is Indiana).
+    """
+    words = [(m.start(), m.end()) for m in re.finditer(r"\S+", text[start:end])]
+    words = [(start + a, start + b) for a, b in words]
+    if kind == "COMPANY" and _LEGAL_FORM.search(text[start:end].strip()):
+        return start, end
+
+    def filler(at):
+        word = text[slice(*words[at])].strip(".,;:()\"'“”")
+        return word.isalpha() and word.islower() and word in _everyday_words() and word != "via" and not re.fullmatch(_SUFFIX, word)
+
+    size = len(words)
+    if size and _MONTH.fullmatch(text[slice(*words[-1])].strip(".,;: ")) and text[words[0][0]].islower():
+        return None         # "discharged on March" is not Ontario
+    while words and filler(0):
+        words.pop(0)
+    # "meridian health group", typed without capitals, is still a firm
+    typed_small = kind == "COMPANY" and 1 < len(words) < 5 and not any(c.isupper() for c in text[max(0, start - 200):end + 200]) and _FIRM_WORD.search(text[words[0][0]:words[-1][1]])
+    while words and not typed_small and filler(-1):
+        words.pop()
+    if not words:
+        return None
+    left = text[words[0][0]:words[-1][1]]
+    # "Find innovative solutions" is no firm when "Find" is all that is left
+    if len(words) < size and not any(c.isdigit() for c in left) and all(
+            w.lower() in _everyday_words() for w in re.findall(r"[^\W\d_]+", left)):
+        return None
+    return words[0][0], words[-1][1]
+
+
+@lru_cache(maxsize=1)
+def _everyday_words() -> FrozenSet[str]:
+    folder = Path(hush_engine.data.__file__).parent
+    return frozenset((folder / "common_words.txt").read_text(encoding="utf-8").split()) | {
+        "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "from", "has", "have", "he", "his", "her", "i", "if", "in", "into",
+        "is", "it", "its", "my", "no", "not", "of", "off", "on", "or", "our", "out", "she", "so", "than", "that", "the", "their", "them",
+        "they", "this", "to", "up", "us", "was", "we", "were", "who", "will", "with", "you", "your"}
 
 
 # --- Names next to a label, or in a court heading --------------------------------
@@ -71,6 +129,10 @@ _BARE_LABEL = re.compile(
 _OTHER_SCRIPT = re.compile(r"(?:姓名|氏名|名前|이름|성명|الاسم|الإسم|Имя|ФИО|Фамилия|नाम|שם|Όνομα)\s*[:：]\s*(?P<value>[^\n:：,;|]{2,40})")
 _COURT = re.compile(
     r"(?P<value>" + _NAME + r")(?=,?\s+(?:et al\.?,?\s+)?(?:Plaintiff|Defendant|Petitioner|Respondent|Appellant|Appellee|Applicant|Claimant)s?\b)")
+# "From: Linda Garcia <linda@example.com>"
+_BEFORE_EMAIL = re.compile(r"(?:^|[:,;>][ \t]*)[\"']?(?P<value>" + _NAME + r"(?:,[ ]" + _NAME + r")?)[\"']?[ ]*<[\w.+\-]+@[\w.\-]+>", re.MULTILINE)
+_TEAM = re.compile(r"\b(?:team|support|sales|info|office|service|services|billing|news|newsletter|admin|desk|help|store|shop|group|staff|alerts?|"
+                   r"notifications?|orders?|careers|jobs|hr|marketing|noreply|accounts?)\b", re.IGNORECASE)
 _NOT_NAMES = re.compile(
     r"\b(?:the|and|of|for|inc|llc|ltd|corp|company|bank|university|hospital|department|date|number|address|phone|email|"
     r"street|avenue|road|n/a|none|unknown|court|county|state|title|type|file|code|ssn|dob|required|please|print)\b", re.IGNORECASE)
@@ -86,6 +148,9 @@ def _names(text: str) -> Iterator[Match]:
     for m in _BARE_LABEL.finditer(text):
         if not _NOT_NAMES.search(m["value"]):
             yield Match(*m.span("value"), "PERSON", 0.85, "labelled_name")
+    for m in _BEFORE_EMAIL.finditer(text):
+        if not _NOT_NAMES.search(m["value"]) and not _TEAM.search(m["value"]):
+            yield Match(*m.span("value"), "PERSON", 0.9, "name_before_email")
     for m in _OTHER_SCRIPT.finditer(text):
         yield Match(m.start("value"), m.end("value"), "PERSON", 0.9, "labelled_name")
     for m in _COURT.finditer(text):
