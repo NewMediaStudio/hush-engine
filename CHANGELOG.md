@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.15.0] - 2027-01-01
 
+Not released yet: this version is ready and waits for its release.
+
 Documents that still show something private, from 1.13.1 to this version: generated documents of our own, held back, 9.2% to 0.0%; real essays 2.7% to 0.7%,
 with 3.6 false alarms per essay instead of 5.0; real essays in lower case 94% to 2.0%. On documents made by others that nobody had used before: 2.9 and 3.3%,
 see the README.
