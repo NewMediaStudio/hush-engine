@@ -20,9 +20,7 @@ The next version, after 1.15.0.
 - Apple's text recognition gets a second try when it fails, and the error keeps Apple's reason (#5)
 
 ### Removed
-- The five LightGBM models from February 2026, and the tools that trained them. The address and company checks keep their written rules, and our own word model does the rest:
-  without the five the engine misses as much as before and covers less ordinary text. The setting `lgbm_ner` no longer does anything
-- `hush_engine.calibration`, which nothing started, and about forty helpers that nothing called
+- About forty helpers that nothing called
 
 ## [1.15.0] - 2027-01-01
 
