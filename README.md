@@ -280,41 +280,69 @@ Each engine process keeps its temporary files in its own folder in `~/.hush/tmp`
 ## Performance
 
 The number that matters for redaction is how many documents still show something private after everything found is hidden.
-Version 1.15, on a Mac with default settings, scored letter by letter:
+Version 1.15, on a Mac with default settings, scored letter by letter. 1.15.0 is not released yet; `pip install hush-engine` still gives you 1.13.1:
 
 | Documents | With a leak | False alarms per document |
 |---|---|---|
-| 833 generated documents by Gretel, in many fields, that nobody had used before this test | 2.9% | 0.67 |
-| 800 generated documents by NVIDIA (Nemotron-PII), held back from the people and the model that learned from this source | 3.3% | 0.85 |
+| 833 generated documents by Gretel, in many fields, that nobody had used before this test | 3.2% | 0.63 |
+| 800 generated documents by NVIDIA (Nemotron-PII), held back from the people and the model that learned from this source | 3.3% | 0.77 |
 | 340 generated forms, letters and records of our own that no rule was tuned on | 0.0% | 0.15 |
-| 150 real student essays (Kaggle), used while improving the rules | 0.7% | 3.6 |
-| The same essays in lower case | 2.0% | 2.3 |
+| 150 real student essays (Kaggle), used while improving the rules | 0.7% | 3.2 |
+| The same essays in lower case | 2.0% | 2.9 |
 
 In the NVIDIA documents, general words such as job titles, company names, plain dates and religion count neither way.
 All but the essays were made by a computer, so expect more misses on yours, and check the result before you share it.
 Reproduce the last three rows with `python -m evaluation`; see [evaluation](evaluation/README.md).
 
-### Beside a language model
+### Beside language models
 
-Gemma 4 12B, run locally with Ollama, got the same documents, the same list of what to hide, and the same scoring on the same Mac (M2 Max):
-the 833 documents by Gretel and the 800 by NVIDIA from the table above. The rules for winning were fixed before the engine ran, and it ran once.
+Three language models got the same 1,633 documents, the same list of what to hide and the same scoring. We wrote down what would count as winning against Gemma
+before the engine ran, and ran it once. Qwen and GPT came later. The engine's numbers here are from a second run: after the first we took out five old models,
+and changed nothing else. The first run left 3.1% showing something, with an exact-span F1 of 0.898.
 
-| 1,633 documents | Hush Engine 1.15.0 | Gemma 4 12B |
-|---|---|---|
-| Documents still showing something | 3.1% (2.3 to 3.9) | 6.0% (4.9 to 7.1) |
-| Private values fully covered | 99.1% (98.8 to 99.4) | 98.2% (97.7 to 98.6) |
-| Ordinary text covered by mistake | 1.55% (1.4 to 1.8) | 1.60% (1.4 to 1.9) |
-| False alarms per document | 0.76 | 0.87 |
-| Median time per document | 0.03 s | 1.9 s |
+| 1,633 documents | Hush Engine 1.15.0 | Gemma 4 12B | Qwen 3.5 9B | GPT-6.2 Sol |
+|---|---|---|---|---|
+| Documents still showing something | 3.3% (2.5 to 4.2) | 6.0% (4.9 to 7.3) | 15.1% (13.5 to 16.6) | **1.5%** (0.9 to 2.2) |
+| Private values fully covered | 99.1% (98.7 to 99.3) | 98.2% (97.6 to 98.6) | 94.5% (93.3 to 95.4) | **99.6%** (99.4 to 99.8) |
+| Ordinary text covered by mistake | 1.44% (1.2 to 1.7) | 1.60% (1.4 to 1.9) | **1.15%** (1.0 to 1.3) | 2.20% (1.9 to 2.5) |
+| False alarms per document | 0.70 | 0.87 | **0.52** | 1.14 |
+| Exact-span precision | 0.854 | 0.821 | **0.859** | 0.788 |
+| Exact-span recall | 0.959 | 0.970 | 0.916 | **0.984** |
+| Exact-span F1 | **0.904** (0.894 to 0.915) | 0.890 (0.877 to 0.903) | 0.887 (0.875 to 0.900) | 0.875 (0.861 to 0.889) |
+| Exact-span F1, pieces not joined | **0.804** | 0.793 | 0.784 | 0.777 |
+| Character F1 | **0.952** | 0.940 | 0.930 | 0.932 |
+| Median time per document | **0.02 s** | 1.9 s | 0.9 s | 1.2 s |
+| Cost per 1,000 documents | **none** | **none** | **none** | $2.24 |
+| Where it reads the text | on the Mac | on the Mac | on the Mac | OpenAI's servers |
 
-In brackets: 95% intervals. What to know about it:
+Bold is the best in each row. In brackets: 95% intervals. What to know about it:
 
-- Ordinary text is a tie. Without amounts of money, which we hide on purpose, it is 1.20% against Gemma's 1.15%.
-- Our word model was trained on other documents of the NVIDIA set, which helps it there. On Gretel's documents alone the engine leaves 2.9% showing something
-  and Gemma 4.4%, a gap that may be chance, and Gemma covers less ordinary text (4.3% against 4.8%).
-- On 534 harder documents from REDACT (Vats et al., EMNLP 2026), 12.3% still show something with the engine and 18.2% with Gemma, with 20.6 and 17.1 false
-  alarms per document. We checked our scores on that set while improving the engine.
-- All of it is made-up English text, without pictures. Other instructions could change Gemma's results.
+- GPT misses the least, and covers more ordinary text than the others.
+- The engine's exact-span F1 is higher than GPT's by 0.028 (0.019 to 0.037), Qwen's by 0.016 (0.006 to 0.028) and Gemma's by 0.014 (0.005 to 0.023). Exact spans punish
+  a find that is one word too long, even though nothing private shows, so read them beside the first two rows.
+- The engine covers a little less ordinary text than Gemma, by 0.16 points (0.01 to 0.34). Without amounts of money, which we hide on purpose, it is 1.09% against Gemma's 1.15%.
+- Our word model was trained on other documents of the NVIDIA set, which helps it there. On Gretel's documents alone the engine leaves 3.2% showing something,
+  Gemma 4.4%, Qwen 11.6% and GPT 0.6%. The gap with Gemma there can be chance, and Gemma covers less ordinary text (4.3% against 4.6%).
+- On 534 harder documents from REDACT (Vats et al., EMNLP 2026), 12.7% still show something with the engine, 18.2% with Gemma and 7.2% with GPT, with 19.8, 17.1
+  and 25.8 false alarms per document. We checked our scores on that set while improving the engine.
+- All of it is made-up English text, without pictures. Other instructions could change the models' results.
+
+### How we score
+
+| Test set | Version | Documents | Licence | Seen by the engine before? |
+|---|---|---|---|---|
+| [gretel-pii-masking-en-v1](https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1) | `e06eb14` | 833 | Apache 2.0 | No |
+| [Nemotron-PII](https://huggingface.co/datasets/nvidia/Nemotron-PII) | `b70ffaf` | 800 | CC BY 4.0 | Not these documents. The word model learned from others in the set |
+| [REDACT](https://github.com/guneeshvats/REDACT-PII-Benchmark) | EMNLP 2026 | 534 | REDACT Dataset Terms | Scores checked while improving, texts not read |
+
+- **Exact span.** A find counts when its first and last characters are both right. Spaces and punctuation at the ends are trimmed on both sides.
+- **Joined pieces.** "Jane" and "Doe" are one span when only spaces, commas or hyphens stand between them. We do that to the labels and to every system's finds.
+  The choice moves F1 by about 0.10, so the table has both.
+- **Type.** We do not compare types: a city hidden as a name is still hidden.
+- **Character F1** gives credit for a find that is partly right. It compares with token-level F1, not with span-level F1.
+- **Fully covered** means every letter and digit of the value is hidden. One value that is not makes the document one that still shows something.
+- **Neutral text** counts neither way: amounts, job titles, company names, plain dates and religion in the NVIDIA set.
+- **Intervals** come from drawing the documents again 1,000 times (300 for F1).
 
 ### Other languages
 

@@ -355,8 +355,8 @@ class AddressVerifier:
             adjusted = min(1.0, original_confidence + 0.20) * component_multiplier
             return True, min(1.0, adjusted)
 
-        # If component validation passed with good confidence, accept without LightGBM
-        # This improves recall for valid addresses that LightGBM might reject
+        # If component validation passed with good confidence, accept it
+        # Keeps addresses that the checks below might turn away
         if component_multiplier >= 0.65:
             # Good component validation - accept with multiplier-adjusted confidence
             adjusted = original_confidence * component_multiplier
