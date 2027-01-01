@@ -8,6 +8,7 @@ Results go to qa/<version>.md. The exit code is 1 if anything blocks the release
 """
 
 import argparse
+import json
 import os
 import platform
 import re
