@@ -9323,8 +9323,9 @@ class PIIDetector:
 
         switches = settings.get_enabled_integrations()
         # The model learned English only. In Spanish or German text it takes ordinary words for private ones
-        letters = [c for c in text if c.isalpha()]
-        english = not language_of(text) and sum(ord(c) < 0x250 for c in letters) * 2 >= len(letters)
+        # One Chinese or Korean letter says as much as three Latin ones
+        letters = [1 if ord(c) < 0x250 else -3 if ord(c) > 0x3000 else -1 for c in text if c.isalpha()]
+        english = not language_of(text) and -sum(x for x in letters if x < 0) * 3 <= sum(x for x in letters if x > 0)
         reading = read(text) if english and (switches.get("word_model") or switches.get("word_model_cuts")) else None
         # The learned model drops guesses that only one weak source made, if it is certain they are ordinary English
         if english and switches.get("word_model_cuts"):

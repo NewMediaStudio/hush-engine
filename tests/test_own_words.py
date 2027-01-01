@@ -149,3 +149,9 @@ def test_package_versions_are_no_emails(detector, text):
 
 def test_a_clock_in_brackets_is_no_network_address(detector):
     assert all(e.entity_type != "IP_ADDRESS" for e in detector.analyze_text("[14:22:10] Agent: hello\n[14:23:18] Client: hi"))
+
+
+@pytest.mark.parametrize("code", DOCUMENTS)
+def test_the_english_word_model_stays_out(detector, code):
+    found = detector.analyze_text(DOCUMENTS[code][0]) + detector.analyze_text("Заказ 613821 отправлен Раисе, 사건번호 2023가합61382. ")
+    assert all((e.recognition_metadata or {}).get("recognizer_name") != "WordModel" for e in found)
