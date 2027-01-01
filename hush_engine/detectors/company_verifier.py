@@ -1,39 +1,12 @@
-#!/usr/bin/env python3
-"""
-LightGBM-based COMPANY Verification
-
-Uses trained LightGBM classifier to filter false positive COMPANY detections.
-The classifier evaluates whether a detected span is likely a real company name
-based on token-level features and context.
-
-Similar approach to PERSON verification, but optimized for company patterns.
-"""
+"""Is a piece of text really a company name? Rules that turn away what only looks like one."""
 
 import logging
 import re
-from pathlib import Path
 from typing import Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
-# The reader of the trained models. `python -m evaluation --without lightgbm` blocks it
-try:
-    from .tree_model import load_model
-    _LGBM_AVAILABLE = True
-except ImportError:
-    _LGBM_AVAILABLE = False
 
-# Try to import numpy
-try:
-    import numpy as np
-    _NUMPY_AVAILABLE = True
-except ImportError:
-    np = None
-    _NUMPY_AVAILABLE = False
-
-
-# Model directory
-MODEL_DIR = Path(__file__).parent.parent / "models" / "lgbm"
 
 # Common false positive patterns for COMPANY
 COMPANY_FALSE_POSITIVE_PATTERNS = frozenset({
@@ -188,55 +161,7 @@ def validate_company_suffix(company_text: str, full_text: str) -> tuple[bool, fl
 
 
 class CompanyVerifier:
-    """
-    Verifies COMPANY detections using LightGBM classifier.
-
-    Uses the ORGANIZATION model to score company name candidates
-    and filter out false positives.
-    """
-
-    def __init__(
-        self,
-        model_path: Optional[Path] = None,
-        threshold: float = 0.4,  # Conservative - we want to filter FPs
-        min_confidence_boost: float = 0.1,
-    ):
-        """
-        Initialize the company verifier.
-
-        Args:
-            model_path: Path to the ORGANIZATION classifier model
-            threshold: Minimum LightGBM score to keep a detection
-            min_confidence_boost: Minimum boost for high-confidence predictions
-        """
-        self.model_path = model_path or MODEL_DIR / "organization_classifier.txt"
-        self.threshold = threshold
-        self.min_confidence_boost = min_confidence_boost
-        self._model = None
-        self._loaded = False
-
-    @property
-    def is_available(self) -> bool:
-        """Check if verifier is available."""
-        return _LGBM_AVAILABLE and _NUMPY_AVAILABLE and self.model_path.exists()
-
-    def load(self) -> bool:
-        """Load the classifier model."""
-        if self._loaded:
-            return True
-
-        if not self.is_available:
-            logger.debug("Company verifier not available")
-            return False
-
-        try:
-            self._model = load_model(self.model_path)
-            self._loaded = True
-            logger.info("Loaded ORGANIZATION classifier for company verification")
-            return True
-        except Exception as e:
-            logger.error(f"Failed to load company verifier: {e}")
-            return False
+    """Rules that turn away what only looks like a company name."""
 
     def verify_company(
         self,
@@ -285,85 +210,7 @@ class CompanyVerifier:
         if not is_valid_suffix:
             return False, 0.0
 
-        # Use LightGBM for more nuanced verification
-        if not self._loaded and not self.load():
-            # Fallback to heuristics only
-            return self._heuristic_verify(company_text, original_confidence)
-
-        try:
-            lgbm_score = self._get_lgbm_score(text, company_text, start, end)
-
-            # Combine original confidence with LightGBM score
-            # LightGBM is used as a filter - low scores reject
-            if lgbm_score < self.threshold:
-                # Below threshold - likely false positive
-                # But allow if has strong company indicators
-                if self._has_strong_company_indicators(company_text):
-                    return True, original_confidence * 0.8
-                return False, 0.0
-
-            # Above threshold - likely valid
-            # Boost confidence for high LightGBM scores
-            if lgbm_score > 0.7:
-                adjusted = min(1.0, original_confidence + self.min_confidence_boost)
-            else:
-                adjusted = original_confidence
-
-            return True, adjusted
-
-        except Exception as e:
-            logger.debug(f"LightGBM verification failed: {e}")
-            return self._heuristic_verify(company_text, original_confidence)
-
-    def _get_lgbm_score(
-        self,
-        text: str,
-        company_text: str,
-        start: int,
-        end: int
-    ) -> float:
-        """
-        Get LightGBM score for a company name span.
-
-        Extracts features for tokens in the span and returns
-        the average prediction probability.
-        """
-        from .feature_extractor import (
-            FEATURE_NAMES,
-            extract_features_with_context,
-            features_to_matrix,
-            tokenize,
-        )
-
-        # Tokenize and extract features
-        tokens = tokenize(text)
-        if not tokens:
-            return 0.5
-
-        features_list = extract_features_with_context(text)
-        feature_dicts = features_to_matrix(features_list)
-
-        # Find tokens that overlap with the company span
-        span_indices = []
-        for i, (token, tok_start, tok_end) in enumerate(tokens):
-            if tok_start < end and tok_end > start:
-                span_indices.append(i)
-
-        if not span_indices:
-            return 0.5
-
-        # Build feature matrix for span tokens
-        X = np.zeros((len(span_indices), len(FEATURE_NAMES)))
-        for idx, span_idx in enumerate(span_indices):
-            feat_dict = feature_dicts[span_idx]
-            for j, name in enumerate(FEATURE_NAMES):
-                X[idx, j] = feat_dict.get(name, 0)
-
-        # Predict
-        probs = self._model.predict(X)
-
-        # Return average score across tokens
-        return float(np.mean(probs))
+        return self._heuristic_verify(company_text, original_confidence)
 
     def _heuristic_verify(
         self,
@@ -371,7 +218,7 @@ class CompanyVerifier:
         original_confidence: float
     ) -> Tuple[bool, float]:
         """
-        Fallback heuristic verification when LightGBM not available.
+        Judge by the words alone.
         """
         company_lower = company_text.lower()
 
@@ -443,9 +290,3 @@ def verify_company_detection(
     return verifier.verify_company(
         text, company_text, start, end, original_confidence
     )
-
-
-def is_company_verifier_available() -> bool:
-    """Check if company verifier is available."""
-    verifier = get_company_verifier()
-    return verifier.is_available

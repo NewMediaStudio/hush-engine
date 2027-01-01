@@ -63,7 +63,7 @@ A goals file maps types or metrics to targets, such as `{"ADDRESS": 0.85, "false
 ```bash
 python -m evaluation.gate                      # fails when leaks or false alarms pass the limits in gate.py
 python -m evaluation --split dev --stress capitals   # also: lower-case, wrapped-lines, hard-spaces, curly-marks
-python -m evaluation --split dev --without lightgbm  # what a component is worth
+python -m evaluation --split dev --without nltagger  # what a component is worth
 ```
 
 ## Outside documents

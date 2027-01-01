@@ -13,10 +13,10 @@ _detector = None
 
 
 # Making the import fail is what a computer without the component looks like
-COMPONENTS = {"nltagger": "NaturalLanguage", "lightgbm": "hush_engine.detectors.tree_model"}
+COMPONENTS = {"nltagger": "NaturalLanguage"}
 
 
-def _start(verbose, without, models):
+def _start(verbose, without):
     global _detector
     for component in without:
         sys.modules[COMPONENTS[component]] = None
@@ -24,9 +24,6 @@ def _start(verbose, without, models):
     if not verbose:
         sys.stderr = open(os.devnull, "w")
         sys.stdout = open(os.devnull, "w")
-    if models:
-        from hush_engine.detectors import lgbm_ner
-        lgbm_ner.DEFAULT_MODEL_DIR = models
     from hush_engine.detectors import PIIDetector
     _detector = PIIDetector()
     _detector.analyze_text("warm up")
@@ -53,8 +50,8 @@ def in_workers(docs, run, start, workers, settings):
                 os.environ["HOME"] = real_home
 
 
-def evaluate(docs, workers=6, verbose=False, without=(), models=None):
-    results = in_workers(docs, _run, _start, workers, (verbose, tuple(without), models))
+def evaluate(docs, workers=6, verbose=False, without=()):
+    results = in_workers(docs, _run, _start, workers, (verbose, tuple(without)))
     times = sorted(t for _, t in results)
     return [s for s, _ in results], {"median_ms": 1000 * times[len(times) // 2],
                                      "p95_ms": 1000 * times[int(len(times) * 0.95)]}

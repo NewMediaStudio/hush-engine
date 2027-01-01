@@ -159,7 +159,7 @@ def cuts(monkeypatch):
 def guess(text, value, **about):
     from hush_engine.detectors.pii_detector import PIIEntity
     a = text.index(value)
-    return PIIEntity("PERSON", value, a, a + len(value), 0.8, recognition_metadata={"recognizer_name": "PersonRecognizer", "detection_source": "lgbm", **about})
+    return PIIEntity("PERSON", value, a, a + len(value), 0.8, recognition_metadata={"recognizer_name": "PersonRecognizer", "detection_source": "names_db", **about})
 
 
 def doubted(text, value):
@@ -225,7 +225,7 @@ def test_only_guesses_by_one_source_are_doubted(detector):
     assert not detector._only_a_guess(label, [])
     assert not detector._only_a_guess(weak, [label])                                        # a label speaks for it
     assert not detector._only_a_guess(weak, [replace(label, start=0, end=7)])               # so does the same name, proven elsewhere
-    assert not detector._only_a_guess(guess(text, "Shelves", detection_source="lgbm+privacy_filter"), [])
+    assert not detector._only_a_guess(guess(text, "Shelves", detection_source="names_db+privacy_filter"), [])
     for kind in ("ID", "USERNAME", "CREDENTIAL", "DATE_TIME", "FINANCIAL", "MEDICAL"):
         assert not detector._only_a_guess(replace(weak, entity_type=kind), [])
     for kind in ("COMPANY", "LOCATION"):        # a recognizer that a user added

@@ -78,7 +78,6 @@ see the README.
 - Names found in part are completed, titles after them included ("Peggy Stone, DDS"). Names in email headers.
 - `python -m evaluation.insights` explains a test run in about 40 lines: which step lost each value, which detector raised each false alarm, and trends in the benchmark archive. Values appear only as shapes.
 - `python -m evaluation --docs` runs your own practice documents.
-- `tools/train_lgbm_ner.py --plain-text` trains on real sentences without personal details.
 
 ### Changed
 
@@ -101,6 +100,11 @@ see the README.
 - **Contact address:** the security, licensing and conduct pages and the package named addresses at a domain that is not ours. The right one is studio@wearenewmedia.com.
 - **Documents:** `docs/PII_REFERENCE.md` is rewritten from what the engine finds today, and a test checks each of its examples.
 - **Letopis (optional):** it works with tokenizers 1.0, released on 15 December 2026, which new installs on Python 3.11 and later get. Before, the model did not load and scans ran without it. Version 1.0 no longer says where in the text a token is, so the engine works that out itself, with the same results as before.
+
+### Removed
+- The five small LightGBM models from February 2026 (names, places, firms, addresses, dates) and the tools that trained them. The address and company checks keep their written rules, and the engine's own word model does the rest.
+  The setting `lgbm_ner` no longer does anything, and the `lightgbm` package is not needed for the tests or to work on the engine
+- `hush_engine.calibration`, which nothing started
 
 ## [1.13.1] - 2026-12-30
 

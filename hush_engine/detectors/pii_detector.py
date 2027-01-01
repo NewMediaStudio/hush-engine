@@ -190,30 +190,6 @@ except ImportError:
         filter_ocr_artifacts = lambda text, entity_type: (True, "ok")
         is_ocr_garbage = lambda text: False
 
-# LightGBM-based COMPANY verification for false positive filtering
-try:
-    from hush_engine.detectors.company_verifier import is_company_verifier_available, verify_company_detection
-    COMPANY_VERIFIER_AVAILABLE = is_company_verifier_available()
-except ImportError:
-    try:
-        from .company_verifier import is_company_verifier_available, verify_company_detection
-        COMPANY_VERIFIER_AVAILABLE = is_company_verifier_available()
-    except ImportError:
-        COMPANY_VERIFIER_AVAILABLE = False
-        verify_company_detection = lambda text, company_text, start, end, confidence: (True, confidence)
-
-# LightGBM-based ADDRESS verification for false positive filtering
-try:
-    from hush_engine.detectors.address_verifier import is_address_verifier_available, verify_address_detection
-    ADDRESS_VERIFIER_AVAILABLE = is_address_verifier_available()
-except ImportError:
-    try:
-        from .address_verifier import is_address_verifier_available, verify_address_detection
-        ADDRESS_VERIFIER_AVAILABLE = is_address_verifier_available()
-    except ImportError:
-        ADDRESS_VERIFIER_AVAILABLE = False
-        verify_address_detection = lambda text, addr_text, start, end, confidence: (True, confidence)
-
 # Shannon entropy-based CREDENTIAL verification for secret detection
 try:
     from hush_engine.detectors.credential_entropy import (
@@ -235,13 +211,12 @@ except ImportError:
         analyze_credential_entropy = None
         filter_credential_by_entropy = None
         ENTROPY_THRESHOLDS = None
-    except ImportError:
-        ADDRESS_VERIFIER_AVAILABLE = False
-        verify_address_detection = lambda text, addr_text, start, end, confidence: (True, confidence)
 
 __version__ = VERSION
 
 # Import locale support
+from .address_verifier import verify_address_detection
+from .company_verifier import verify_company_detection
 from .locale import PATTERN_LOCALE_MAP, calculate_locale_boost, detect_document_locale
 
 # Import text normalization for evasion defense
@@ -375,12 +350,7 @@ def shannon_entropy(text: str) -> float:
                 for count in freq.values())
 
 
-# Entropy thresholds for credential detection
-CREDENTIAL_ENTROPY_MIN = 3.0  # Minimum entropy for secrets
-CREDENTIAL_ENTROPY_MAX = 6.5  # Maximum entropy (theoretical max ~6.0 for base64)
-
-
-_NAME_FINDERS = {"nltagger", "lgbm", "names_db", "spacy"}      # sources of PersonRecognizer that guess from a list or from the look of a word
+_NAME_FINDERS = {"nltagger", "names_db", "spacy"}      # sources of PersonRecognizer that guess from a list or from the look of a word
 
 
 class PIIDetector:
@@ -6944,7 +6914,7 @@ class PIIDetector:
                     if entity.confidence < 0.90:
                         continue
 
-                # UK postcode bypass: distinctive format, skip LightGBM verifier
+                # UK postcode bypass: distinctive format, skip the check
                 _is_uk_postcode = bool(re.match(
                     r'^[A-Za-z]{1,2}\d[A-Za-z\d]?\s?\d[A-Za-z]{2}$', entity_text.strip()))
                 # Unit/dwelling bypass: Suite/Flat/Office/Block/Basement + number
@@ -6954,8 +6924,8 @@ class PIIDetector:
                 # Known city/geo bypass: these fail libpostal validation (weight 0.3 < 0.7)
                 _is_city_bypass = _is_known_city or _is_city_recognizer or _has_geo_prefix
 
-                # LightGBM-based address verification (uses pre-loaded model)
-                if ADDRESS_VERIFIER_AVAILABLE and not _is_uk_postcode and not _is_unit_pattern and not _is_city_bypass:
+                # Does it read like an address?
+                if not _is_uk_postcode and not _is_unit_pattern and not _is_city_bypass:
                     is_valid, adjusted_confidence = verify_address_detection(
                         text, entity_text, entity.start, entity.end, entity.confidence
                     )
@@ -8961,26 +8931,24 @@ class PIIDetector:
                 if text_lower in ui_navigation_patterns:
                     continue
 
-                # LightGBM-based company verification (if available)
-                # This uses the trained ORGANIZATION classifier to filter false positives
-                if COMPANY_VERIFIER_AVAILABLE:
-                    is_valid, adjusted_confidence = verify_company_detection(
-                        text, entity_text, entity.start, entity.end, entity.confidence
+                # Does it read like a company?
+                is_valid, adjusted_confidence = verify_company_detection(
+                    text, entity_text, entity.start, entity.end, entity.confidence
+                )
+                if not is_valid:
+                    continue
+                # Update confidence if adjusted
+                if adjusted_confidence != entity.confidence:
+                    entity = PIIEntity(
+                        entity_type=entity.entity_type,
+                        text=entity.text,
+                        start=entity.start,
+                        end=entity.end,
+                        confidence=adjusted_confidence,
+                        pattern_name=entity.pattern_name,
+                        locale=entity.locale,
+                        recognition_metadata=entity.recognition_metadata,
                     )
-                    if not is_valid:
-                        continue
-                    # Update confidence if adjusted
-                    if adjusted_confidence != entity.confidence:
-                        entity = PIIEntity(
-                            entity_type=entity.entity_type,
-                            text=entity.text,
-                            start=entity.start,
-                            end=entity.end,
-                            confidence=adjusted_confidence,
-                            pattern_name=entity.pattern_name,
-                            locale=entity.locale,
-                            recognition_metadata=entity.recognition_metadata,
-                        )
 
             # Filter DATE_TIME false positives (dates are not PII in most contexts)
             if entity.entity_type == "DATE_TIME":
