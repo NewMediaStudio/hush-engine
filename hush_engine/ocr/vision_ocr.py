@@ -54,6 +54,12 @@ def _covered(inner, outer) -> bool:
     return w > 0 and h > 0 and w * h >= 0.5 * area
 
 
+def _hidden_by(line, other) -> bool:
+    """True if another line covers this one from end to end. One that shows only a part of it does not."""
+    slack = (line[3] - line[1]) / 2
+    return _covered(line, other) and other[0] <= line[0] + slack and other[2] >= line[2] - slack
+
+
 def _parts(width, height) -> list:
     """Overlapping parts of a very large picture: left, top, right, bottom."""
     return [(left, top, min(width, left + PART), min(height, top + PART))
@@ -298,11 +304,13 @@ class VisionOCR:
         if self.vision_level == fast:
             return detections
         seen = self._read(ci_image, width, height, fast)
-        if max(width, height) > LARGE_PICTURE:
+        large = max(width, height) > LARGE_PICTURE
+        if large:
             seen += [line for area in _parts(width, height) for line in self._read_area(ci_image, area, height, fast)]
+        seen_already = _hidden_by if large else _covered
         for line in seen:
             doubtful = line.confidence < 0.3
-            if (doubtful and max(width, height) <= LARGE_PICTURE) or any(_covered(line.bbox, d.bbox) for d in detections):
+            if (doubtful and not large) or any(seen_already(line.bbox, d.bbox) for d in detections):
                 continue
             again = self._read_again(ci_image, line.bbox, width, height)
             # Text read poorly still beats text not read at all
@@ -323,21 +331,21 @@ class VisionOCR:
                     right < width and x2 > right - near) or (bottom < height and y2 > bottom - near / 2)
                 (cut if at_edge else found).append(line)
         kept = []
-        for line in found:
-            if _sure(line) and not any(_covered(line.bbox, d.bbox) for d in kept):
+        for line in sorted(found, key=lambda d: d.bbox[0] - d.bbox[2]):    # the longest first
+            if _sure(line) and not any(_hidden_by(line.bbox, d.bbox) for d in kept):
                 kept.append(line)
         # Everything else is read again by itself at full size, which works best: lines Vision was not sure about, cut lines
         # once joined, and lines that only the whole picture shows
         unsure = [(d.bbox, [d]) for d in sorted(found, key=lambda d: -d.confidence) if not _sure(d)]
         for box, lines in unsure + _joined(cut) + [(d.bbox, [d]) for d in whole]:
-            if any(_covered(box, d.bbox) for d in kept):
+            if any(_hidden_by(box, d.bbox) for d in kept):
                 continue
             again = self._read_again(ci_image, box, width, height)
             slack = box[3] - box[1]
             all_of_it = again and min(d.bbox[0] for d in again) <= box[0] + slack and max(d.bbox[2] for d in again) >= box[2] - slack
             if not all_of_it:
                 again += [line for line in lines if line.confidence >= 0.3]
-            kept += [line for line in again if not any(_covered(line.bbox, d.bbox) for d in kept)]
+            kept += [line for line in again if not any(_hidden_by(line.bbox, d.bbox) for d in kept)]
         return kept
 
     def _read_area(self, ci_image, area, height, level=None) -> List[TextDetection]:

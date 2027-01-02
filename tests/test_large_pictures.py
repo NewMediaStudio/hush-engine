@@ -84,3 +84,10 @@ def test_a_box_too_low_for_its_text_is_not_trusted():
     text = "Delta station 1201. a line of ordinary length on a large plan"
     assert not _sure(TextDetection(text, 1.0, (4046, 1991, 5230, 2018), []))
     assert _sure(TextDetection(text, 1.0, (4046, 1984, 5230, 2035), []))
+
+
+def test_the_end_of_a_line_does_not_stand_for_all_of_it():
+    from hush_engine.ocr.vision_ocr import _hidden_by
+    line, end = (4529, 8239, 5690, 8290), (4944, 8240, 5697, 8284)
+    assert _hidden_by(end, line)
+    assert not _hidden_by(line, end)
