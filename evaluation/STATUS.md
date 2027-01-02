@@ -17,6 +17,8 @@ Tried without gain: still lower limits, and training the word model for four rou
 A user name, code, number or last name that was hidden once is hidden again where it stands without its label. New shapes: nicknames, extensions, "LAST NAME ... FIRST NAME ...". Years of reports and budgets, and "3-5 business days", stay readable.
 On the 534 harder documents, 57 show something instead of 59 (GPT: 38). In 12 of the 57 only words of a label are left. Qwen has fewer false alarms (0.52). Without amounts of money, which we hide on purpose, we have 0.51 and Qwen 0.31; many of ours are dates, sample names and numbers that the test set does not mark.
 
+While listing the columns of REDACT, the list of its general patterns came up (such as "no separator"). No document was read, but the set is a slightly less clean check for work after 1 January 2027.
+
 ### The second reader (`detectors/second_reader.py`)
 The same documents before and after, each row with the real engine. None of them was used to train it. Its limits were chosen on 8,000 other Nemotron documents and on the 2,500 by Gretel; the last three rows were not used for that.
 
