@@ -48,3 +48,37 @@ def test_fact_is_hidden_whole(detector, language, fact):
 ])
 def test_opening_hours_and_years_stay_as_in_english(detector, text):
     assert hidden(detector, text) == text
+
+
+# English hides "Dr. Karen Whitfield" whole. A title or a rank before a hidden name goes with it elsewhere too
+TITLES = {
+    "English": ("The report was signed by {} yesterday.", ["Dr. Karen Whitfield", "Mrs. Whitfield", "Sergeant Karen Whitfield"]),
+    "Spanish": ("El informe de la reunión fue firmado ayer por {} en la oficina.", ["Dr. Ramón Ortiz", "señora Lucía Peña", "capitán Ramón Ortiz"]),
+    "Portuguese": ("O relatório da reunião foi assinado ontem por {} no escritório.", ["Dr. João Pereira", "Sra. Ana Pereira", "capitão João Pereira"]),
+    "French": ("Le rapport de la réunion a été signé hier par {} dans le bureau.", ["Mme Claire Moreau", "docteur Luc Moreau", "capitaine Luc Moreau"]),
+    "Italian": ("Il verbale della riunione è stato firmato ieri da {} in ufficio.", ["Dott. Marco Rinaldi", "signora Anna Rinaldi", "capitano Marco Rinaldi"]),
+    "German": ("Der Bericht über die Sitzung wurde gestern von {} im Büro unterschrieben.", ["Dr. Klaus Brandt", "Frau Anja Brandt", "Kommissar Klaus Brandt"]),
+    "Dutch": ("Het verslag van de vergadering is gisteren door {} op kantoor getekend.", ["Dr. Pieter Bakker", "mevrouw Anna Bakker", "inspecteur Pieter Bakker"]),
+    "Russian": ("Вчера отчёт подписал {} в офисе.", ["доктор Иван Петров", "г-н Иван Петров", "капитан Иван Петров", "старший сержант Иван Петров"]),
+    "Arabic": ("وقع التقرير أمس {} في المكتب.", ["د. سعاد البدوي", "المحقق طارق الحسيني", "النقيب طارق الحسيني", "الضابط سعاد البدوي"]),
+    "Hindi": ("कल रिपोर्ट पर {} ने हस्ताक्षर किए।", ["डॉ. राजेश कुमार", "श्रीमती सुनीता शर्मा", "इंस्पेक्टर राजेश कुमार"]),
+    "Korean": ("보고서는 어제 {} 확인했습니다.", ["Dr. 박지현", "Prof. 김민수", "Det. 이수진"]),
+}
+
+
+@pytest.mark.parametrize("language, name", [(language, name) for language, (_, names) in TITLES.items() for name in names])
+def test_title_goes_with_the_name(detector, language, name):
+    text = TITLES[language][0].format(name)
+    at = text.index(name)
+    assert not any(c.isalnum() for c in hidden(detector, text)[at:at + len(name)]), hidden(detector, text)
+
+
+@pytest.mark.parametrize("text, words", [
+    ("طلب الضابط من السائق التوقف.", ["الضابط", "السائق"]), ("اتصل العميل نواف الشمري أمس.", ["العميل"]), ("حضر المحقق أمس إلى المكتب.", ["المحقق"]),
+    ("Капитан корабля подписал отчёт.", ["Капитан"]), ("Клиент Иван Петров подписал договор.", ["Клиент"]), ("Доктор принимает по вторникам.", ["Доктор"]),
+    ("डॉक्टर आज छुट्टी पर हैं।", ["डॉक्टर"]), ("ग्राहक राजेश कुमार ने फ़ोन किया।", ["ग्राहक"]), ("इंस्पेक्टर ने गाड़ी रोकी।", ["इंस्पेक्टर"]),
+    ("El capitán del equipo habló con la prensa después del partido.", ["capitán"]), ("Le capitaine est parti hier avec les joueurs et il revient demain.", ["capitaine"]), ("Der Richter hat die Sitzung auf den nächsten Tag verschoben.", ["Richter"]),
+])
+def test_title_without_a_name_and_a_part_that_a_person_plays_stay(detector, text, words):
+    out = hidden(detector, text)
+    assert all(word in out for word in words), out

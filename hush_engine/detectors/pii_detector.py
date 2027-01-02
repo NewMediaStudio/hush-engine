@@ -53,6 +53,7 @@ from .second_reader import CERTAIN_KIND, read_again, still_readable, takes_back
 from .spoken_values import find_spoken_values
 from .structured import find_structured
 from .tidy_finds import clear_mistake, tidy
+from .titles_beside_names import with_titles
 from .told_addresses import told_addresses
 from .whole_names import whole_names
 from .word_model import find_unseen, mere_guesses, read
@@ -9307,6 +9308,7 @@ class PIIDetector:
                 e.text = text[e.start:e.end]
 
         entities = self._second_look(text, entities, spoken_for, left_alone, lower)
+        with_titles(text, entities, language_of(text))
 
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width
