@@ -13,6 +13,43 @@ Aim: leave less showing than GPT-6.2 Sol, which runs online. New: `detectors/kno
 The gap to GPT on the 1,633 is 0.2 points (27 documents against 24), between -0.5 and 0.9, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
 Tried without gain: still lower limits, and training the word model for four rounds on all documents. More than half of what is left on the Nemotron practice documents is labelled wrongly.
 
+### Wrong labels in the practice sets (`evaluation/label_check.py`), 1 January 2027
+A second count beside the plain one, never instead of it. One rule reads the label, the value and the text, not what an engine found, and lets go of labels that cannot be right: empty places to fill in,
+names of fields, ordinary words marked as a town, a PIN or a mail address, bare names of cookies. Documents keep their place in the total.
+
+| Still showing something | All labels | Without doubtful labels | Values missed |
+|---|---|---|---|
+| 3,071 Nemotron-PII, practice | 47 = 1.53% | 21 = 0.68% | 100 and 30 |
+| 4,000 Nemotron-PII, practice | 50 = 1.25% | 25 = 0.62% | 89 and 30 |
+| 2,500 by Gretel, practice | 10 = 0.40% | 10 = 0.40% | 10 and 10 |
+
+By this rule 129 of the 189 values missed on Nemotron-PII (68%) have a wrong label, and 0.3% to 0.5% of all its labels. It is careful: some labels that a reader would call wrong still count.
+How it was made: our misses on these sets had been read before the rule was written, so it knows their kinds. It was committed before its first count. Then the labels it let go were read, and real values among them
+(web addresses in brackets, a county, a phone number, a speaker) made it stricter; the counts above did not change. Of 159 labels it lets go in 20,000 other Nemotron documents, read after that, none was a real value.
+It does not look for the opposite: private values without a label, which count as false alarms.
+
+### Two trials without a gain, 1 January 2027
+What counts as a gain was committed first. Code and plan are in commit 4316a86.
+- **A doubt for the whole document** ("something may still be readable here"), added up from what the nets think of the words that stay readable. Asked for: half of the documents still showing a real value, with 5% flagged.
+  Two tries, three ways of adding up. The best finds 6 of 35 on the 6,500 practice documents, and 4 of 21 on the 3,071 (the longest 5% alone find 3). What the nets overlook, they do not doubt either.
+  A check like this needs another source than the same nets.
+- **Limits by conformal risk control**: all limits of the nets moved together, by the smallest step that keeps a promised share of documents. No move hides more without more false alarms. Two lower fixes 2 of 47 documents (3,071 set)
+  for 0.64 to 0.72 false alarms per document, four lower 7 for 0.93. Today's limits are a fair choice. A promise does not carry over either: 1.00% chosen on the 6,500 documents gave 1.53% on the 3,071.
+  So no share of clean documents can be promised for documents of another kind.
+
+What was read for it. Numbers are the authors' own; most are preprints.
+- [Conformal Risk Control](https://arxiv.org/abs/2208.02814) (2022, revised June 2025): the method; it holds only for documents like those it was chosen on.
+- [CARE](https://arxiv.org/abs/2606.08969) (June 2026): flags sentences of medical summaries for review, 8 to 24% of them for 83 to 95% of the errors. It judges by comparing with the source, which a redacted page does not have.
+- [Is Conformal Factuality Robust?](https://arxiv.org/abs/2603.16817) (March 2026): such promises fall short when the documents differ from the calibration set.
+- [Conformal prediction for named entities](https://arxiv.org/abs/2601.16999) (January 2026): long sentences fall 1.7 points short of the promise unless calibrated apart.
+- [Label noise in conformal prediction](https://arxiv.org/abs/2209.14295) (2022): wrong labels mostly make the promise too careful.
+- [Broad and Efficient PII Detection](https://arxiv.org/abs/2610.22597) (October 2026): in five number categories of AI4Privacy, 59 to 86% of the labels lack the context to support them; recall moves by up to 69 points with the labels alone.
+- [Annotation errors in OntoNotes](https://arxiv.org/abs/2406.19172) (June 2024): about 8% of its names corrected.
+- [LeakageBench](https://arxiv.org/abs/2609.02207) (September 2026): on pictures of documents the best system leaves something important on 96.8% of pages, often because the box does not cover the value.
+- [Re-identification with infilling](https://arxiv.org/abs/2505.12859) (May 2025) recovers up to 80% of hidden spans if the attacker holds the original among other texts, about 10% if not (Wikipedia).
+  [Ochs and Habernal](https://aclanthology.org/2026.cl-2.8/) (2026) argue that such attacks are overestimated, because the texts were known to the models.
+- [On-device substitution](https://arxiv.org/abs/2605.13538) (May 2026): for training a name finder, varied random values beat more natural ones from a small language model (F1 0.51 and 0.35).
+
 ### Repeated values (`detectors/same_again.py`) and years
 A user name, code, number or last name that was hidden once is hidden again where it stands without its label. New shapes: nicknames, extensions, "LAST NAME ... FIRST NAME ...". Years of reports and budgets, and "3-5 business days", stay readable.
 On the 534 harder documents, 57 show something instead of 59 (GPT: 38). In 12 of the 57 only words of a label are left. Qwen has fewer false alarms (0.52). Without amounts of money, which we hide on purpose, we have 0.51 and Qwen 0.31; many of ours are dates, sample names and numbers that the test set does not mark.
@@ -66,6 +103,28 @@ Tried and dropped:
 - Taking back user names and codes: fine on Nemotron-PII, but on Gretel's documents it showed 17 user names for 10 false alarms.
 - Taking back people at a lower limit: it uncovered 146 of 1,600 invented people called Glen, Price or Will Black, which the document scores did not show.
 - Dates and times: what it added were opening hours and years.
+
+### The second reader and other writing systems, 1 January 2027
+The second reader learned English only, but it also judged Korean, Chinese and Arabic names inside an English log or record, and took some of them back after the rules had found them.
+It now leaves everything alone that holds letters of another script. On the outside study in fourteen languages, part "check" (only counts were looked at):
+
+| | Documents still showing something | Full names missed, all languages |
+|---|---|---|
+| Korean, 103 documents | 27.2% to 22.3% | 62 to 43 of 2,104 |
+
+No other language changed on "check", nor did the ordinary text covered. On "read", where the cause was found, Korean went from 11.5% to 9.6% and Japanese from 11.1% to 5.6%.
+### Nicknames, badges and staff numbers in other languages (`detectors/labels_abroad.py`), 1 January 2027
+A table of labels in twelve languages besides English showed the gap: nearly every label for a nickname in Spanish, French, Italian and Chinese, and every label for an access card in Spanish, Portuguese, Dutch and German left a value readable.
+The labels were written by hand, without the study. A nickname may be any word after its label; a number needs three digits.
+
+| Outside study, documents still showing something | read | check, only counts seen |
+|---|---|---|
+| Spanish | 10.0% to 10.0% | 22.4% to 18.4% |
+| French | 10.3% to 7.7% | 7.9% to 5.3% |
+| Preferred names missed, all languages | 2 to 1 of 52 | 13 to 9 of 32 |
+
+Ordinary text covered did not change in any language. Headings of columns and sentences such as "alle nennen mich Fritzi" are covered too, but changed nothing on the study.
+Left out on purpose: labels that ask how to address somebody (稱呼, 호칭, "Anrede"), because "Mr" or a job title stands there most of the time, and 通称, Italian "detto" and Spanish "alias", which things have as well.
 
 ## 1.15.0: the release test (1 January 2027)
 1,000 more of the held-back Nemotron-PII documents that nobody had used, one run each of 1.13.1 and of the code to be released, with the rules fixed before it: 58.1% (54.9 to 61.0) still showing something before,
