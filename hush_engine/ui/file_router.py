@@ -94,9 +94,7 @@ from dataclasses import dataclass
 
 from PIL import Image
 
-from ..heic import register as _register_heic
-
-_register_heic()
+from ..pictures import open_picture
 
 # Maximum number of parallel workers for PDF page processing
 # Limit to avoid memory pressure (each page is ~10-20MB at 400 DPI)
@@ -945,8 +943,7 @@ class FileRouter:
         # Detect faces if enabled
         if detect_faces:
             try:
-                from PIL import Image
-                img = Image.open(input_path)
+                img = open_picture(input_path)
                 face_detections = self.face_detector.detect_faces(img)
                 for face in face_detections:
                     # Convert bbox tuple to array format [x1, y1, x2, y2] expected by frontend
@@ -965,8 +962,7 @@ class FileRouter:
 
         # Detect QR codes
         try:
-            from PIL import Image
-            img = Image.open(input_path)
+            img = open_picture(input_path)
             qr_detections = self.qr_detector.detect_qr_codes(img)
             for qr in qr_detections:
                 # Convert bbox tuple to array format [x1, y1, x2, y2] expected by frontend
@@ -986,8 +982,7 @@ class FileRouter:
 
         # Detect barcodes
         try:
-            from PIL import Image
-            img = Image.open(input_path)
+            img = open_picture(input_path)
             barcode_detections = self.barcode_detector.detect_barcodes(img)
             for barcode in barcode_detections:
                 # Convert bbox tuple to array format [x1, y1, x2, y2] expected by frontend
@@ -1009,8 +1004,7 @@ class FileRouter:
         if SPATIAL_FILTER_AVAILABLE and pii_detections and all_text_blocks:
             try:
                 # Get image dimensions for spatial context
-                from PIL import Image
-                img = Image.open(input_path)
+                img = open_picture(input_path)
                 page_width, page_height = img.size
 
                 # Create spatial context with all text detections
@@ -1437,7 +1431,7 @@ class FileRouter:
         labels = [detections[i].get('replacement') for i in selected_indices]
 
         # Load and redact
-        img = Image.open(input_path)
+        img = open_picture(input_path)
         if selected_bboxes:
             scrubbed = self.image_anonymizer.redact_regions(img, selected_bboxes, color=redaction_color, labels=labels)
         else:
@@ -1597,13 +1591,13 @@ class FileRouter:
         output_path = self.get_output_path(input_path)
 
         if pii_regions:
-            img = Image.open(input_path)
+            img = open_picture(input_path)
             scrubbed = self.image_anonymizer.redact_regions(img, pii_regions)
             without_metadata(upright(scrubbed, img)).save(output_path)
             print(f"  → Saved to: {output_path}")
         else:
             # No PII found, just copy
-            img = Image.open(input_path)
+            img = open_picture(input_path)
             without_metadata(upright(img, img)).save(output_path)
             print(f"  → No PII detected, copied to: {output_path}")
 

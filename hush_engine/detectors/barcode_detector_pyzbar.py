@@ -145,7 +145,8 @@ class BarcodeDetector:
         Returns:
             List of BarcodeDetection objects
         """
-        image = Image.open(image_path)
+        from ..pictures import open_picture
+        image = open_picture(image_path)
         return self.detect_barcodes(image)
 
 

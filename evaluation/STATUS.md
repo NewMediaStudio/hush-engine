@@ -5,12 +5,12 @@ Aim: leave less showing than GPT-6.2 Sol, which runs online. New: `detectors/kno
 
 | | 1.15.0 | Now | GPT-6.2 Sol |
 |---|---|---|---|
-| 1,633 documents: still showing something | 2.83% | 1.84% | 1.48% |
-| Ordinary text covered | 1.48% | 1.51% | 2.20% |
-| False alarms per document | 0.72 | 0.74 | 1.14 |
-| 534 harder documents: still showing something | 11.95% | 11.95% | 7.21% |
+| 1,633 documents: still showing something | 2.83% | 1.66% | 1.48% |
+| Ordinary text covered | 1.48% | 1.46% | 2.20% |
+| False alarms per document | 0.72 | 0.71 | 1.14 |
+| 534 harder documents: still showing something | 11.95% | 11.20% | 7.21% |
 
-The gap to GPT on the 1,633 is 0.4 points, between -0.4 and 1.1, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
+The gap to GPT on the 1,633 is 0.2 points (27 documents against 24), between -0.5 and 0.9, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
 Tried without gain: still lower limits, and training the word model for four rounds on all documents. More than half of what is left on the Nemotron practice documents is labelled wrongly.
 
 ### The second reader (`detectors/second_reader.py`)
@@ -26,16 +26,26 @@ The same documents before and after, each row with the real engine. None of them
 Together 21 fixed and none newly showing (p < 0.001).
 Far fewer false alarms are possible only for more showing: taking back more brings them down by about 15% at the showing of before, and not to half.
 
+### The page reader (`detectors/page_reader.py`), 1 January 2027
+A small net that sees the whole page counts half, beside the two nets that see single words. It reads only texts of 30 words or more, and a name is uncovered only if the other nets agree. What it is very sure of (1.0) no longer has to pass the checks for ordinary words.
+
+| | Still showing something | Ordinary text covered | False alarms per document |
+|---|---|---|---|
+| 3,071 Nemotron-PII, practice | 1.66% to 1.53% | 0.92% to 0.89% | 0.68 to 0.66 |
+
+Four documents fixed, none newly showing on these. The limit of 1.0 was chosen on them after reading what was missed, so they flatter it.
+A second net from another start, and the mean of both, gave 47 to 49 documents instead of 47: no gain, so there is one. Many of the documents left are empty form labels ("STATE OF", "[STATE]") that count as private in the set.
+
 ### Rare shapes (`detectors/rare_misses.py`) and plain mistakes (`detectors/tidy_finds.py`)
 Rules for web addresses with a space, coordinates without a comma, short numbers to call, user names after a role, half-hidden codes and a few more. Metres taken for an age, CAS numbers, "TBD" and the like are no longer hidden.
-The rules were written after reading the misses in the first three rows and in 9,071 more Nemotron training documents, so those rows flatter them. Only the last two rows are a fair check.
+The rules were written after reading the misses in the first three rows and in 9,071 more Nemotron training documents, so those rows flatter them. The 1,586 documents of the fourth row were among them too: we first wrote that their texts had not been read, which was wrong. Only the last row is a fair check.
 
 | | Still showing something | Fixed / newly showing | False alarms per document |
 |---|---|---|---|
 | 2,500 practice documents by Gretel | 0.60% to 0.36% | 6 / 0 | 0.63 to 0.62 |
 | 4,000 Nemotron-PII, practice | 1.57% to 1.40% | 7 / 0 | 0.77 to 0.75 |
 | 1,485 Nemotron-PII | 1.82% to 1.55% | 4 / 0 | 0.67 to 0.64 |
-| 1,586 Nemotron-PII, texts never read | 2.02% to 1.77% | 4 / 0 | 0.72 to 0.70 |
+| 1,586 Nemotron-PII | 2.02% to 1.77% | 4 / 0 | 0.72 to 0.70 |
 | 1,633 outside documents | 1.91% to 1.84% | 1 / 0 | 0.74 to 0.74 |
 
 On the outside documents they fix one in 31. What is left is rare and different each time, so more rules of this sort will not close the gap to GPT.
@@ -44,6 +54,10 @@ Tried and dropped:
 - Taking back user names and codes: fine on Nemotron-PII, but on Gretel's documents it showed 17 user names for 10 false alarms.
 - Taking back people at a lower limit: it uncovered 146 of 1,600 invented people called Glen, Price or Will Black, which the document scores did not show.
 - Dates and times: what it added were opening hours and years.
+
+## 1.15.0: the release test (1 January 2027)
+1,000 more of the held-back Nemotron-PII documents that nobody had used, one run each of 1.13.1 and of the code to be released, with the rules fixed before it: 58.1% (54.9 to 61.0) still showing something before,
+3.0% (2.0 to 4.2) now. 551 documents fixed, one newly showing. Values missed: 44 of 5,183. Counts per document: `results/1.15.0.csv.gz`, read by `python -m evaluation.published`. 1,900 documents of that half stay unused.
 
 ## 1.15.0: the last test (1 January 2027)
 1,633 outside documents that nobody had used, one run, with rules fixed before it: 833 by Gretel and 800 held back from Nemotron-PII. The engine at dd6937f leaves 3.1% of them showing something,

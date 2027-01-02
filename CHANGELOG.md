@@ -28,10 +28,7 @@ The next version, after 1.15.0.
 
 ## [1.15.0] - 2027-01-01
 
-Not released yet: this version is ready and waits for its release.
-
-Documents that still show something private, from 1.13.1 to this version: generated documents of our own, held back, 9.2% to 0.0%. On documents made by others that nobody had used before: 2.6 and 3.0%,
-see the README.
+Documents that still show something private, from 1.13.1 to this version: on 1,000 documents made by others that nobody had used before, 58.1% to 3.0%. See the README.
 
 ### Added
 
@@ -106,6 +103,7 @@ see the README.
 - Labels such as "Account number:" and "-year-old" stay readable beside a hidden value.
 
 ### Fixed
+- Pictures: PNG, JPEG and HEIC only, whatever the file is called, and text under transparent parts is no longer kept in the saved copy
 
 - **Web addresses at the end of a sentence** are hidden. A full stop, a closing bracket or a "/" after the address used to leave all of it readable.
 - **Names inside file names, logins and codes:** a name found once is hidden in "Vossk_1040.pdf", "scan-vossk-2.png" and "LunaraVossk7" too. In pictures, PDFs and

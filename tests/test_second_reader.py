@@ -105,3 +105,8 @@ def test_a_long_text_in_parts_reads_the_same():
 ])
 def test_hours_years_and_continents_stay_readable(detector, text):
     assert not detector.analyze_text(text) and not detector.analyze_text(text.join(AROUND))
+
+
+def test_what_the_reader_is_sure_of_stays_hidden_although_it_looks_ordinary(detector):
+    line = "The primary contact for any urgent matters is Ocean, who can be reached at the email below."
+    assert hidden(detector, line.join(AROUND), "Ocean")

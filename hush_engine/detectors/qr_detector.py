@@ -149,7 +149,8 @@ class VisionQRDetector:
 
     def detect_from_file(self, image_path: str) -> List[QRDetection]:
         """Detect QR codes in an image file."""
-        image = Image.open(image_path)
+        from ..pictures import open_picture
+        image = open_picture(image_path)
         return self.detect_qr_codes(image)
 
 

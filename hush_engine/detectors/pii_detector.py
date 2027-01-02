@@ -47,7 +47,7 @@ from .own_words import find_in_own_language, language_of, ordinary_here
 from .place_parts import find_place_columns, find_place_parts
 from .rare_misses import rare
 from .same_person import last_names_alone
-from .second_reader import read_again, still_readable, takes_back
+from .second_reader import CERTAIN_KIND, read_again, still_readable, takes_back
 from .spoken_values import find_spoken_values
 from .structured import find_structured
 from .tidy_finds import clear_mistake, tidy
@@ -9344,7 +9344,7 @@ class PIIDetector:
                     for m in [*find_unseen(text, seen, reading=reading), *(still_readable(text, seen, again) if again else [])]]
             entities.extend(e for e in tidy(text, more, self._is_ours) if settings.is_enabled(e.entity_type) and e.confidence >= (settings.user_threshold(e.entity_type) or 0)
                             and not any(a < e.end and e.start < b for a, b in left_alone)
-                            and not implausible(e, text, lower) and not only_ordinary_words(e, text) and not not_a_name(e, text))
+                            and (e.pattern_name == CERTAIN_KIND or not implausible(e, text, lower) and not only_ordinary_words(e, text) and not not_a_name(e, text)))
 
         seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
         found = [*gaps(text, seen), *known(text, seen, english)]

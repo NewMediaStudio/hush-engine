@@ -281,17 +281,33 @@ Each engine process keeps its temporary files in its own folder in `~/.hush/tmp`
 ## Performance
 
 The number that matters for redaction is how many documents still show something private after everything found is hidden.
-Version 1.15, on a Mac with default settings, scored letter by letter. 1.15.0 is not released yet; `pip install hush-engine` still gives you 1.13.1:
+On a Mac with default settings, scored letter by letter, with 95% intervals in brackets. 1.13.1 was the release before this one:
 
-| Documents | With a leak | False alarms per document |
+| | 1.13.1 | 1.15.0 |
 |---|---|---|
-| 833 generated documents by Gretel, in many fields, that nobody had used before this test | 2.6% | 0.66 |
-| 800 generated documents by NVIDIA (Nemotron-PII), held back from the people and the model that learned from this source | 3.0% | 0.78 |
-| 340 generated forms, letters and records of our own that no rule was tuned on | 0.0% | 0.16 |
+| **1,000 documents that nobody had used before**, one run of the release | | |
+| Documents still showing something | 58.1% (54.9 to 61.0) | 3.0% (2.0 to 4.2) |
+| Private values fully hidden | 79.7% | 99.2% (98.8 to 99.5) |
+| Ordinary text covered by mistake | 3.9% | 0.8% |
+| False alarms per document | 2.05 | 0.71 |
+| **1,633 documents from two sources**, the third run of 1.15.0 on them | | |
+| Documents still showing something | 58.7% (56.3 to 61.1) | 2.8% (2.0 to 3.6) |
+| On the 833 by Gretel | 53.1% (49.7 to 56.4) | 2.6% (1.7 to 3.8) |
+| On the 800 by NVIDIA | 64.6% (61.7 to 67.8) | 3.0% (1.9 to 4.3) |
 
-In the NVIDIA documents, general words such as job titles, company names, plain dates and religion count neither way.
-All of these documents were made by a computer, so expect more misses on yours, and check the result before you share it.
-Reproduce the last row with `python -m evaluation`; see [evaluation](evaluation/README.md).
+What 1.15.0 missed in the 1,000: 44 of 5,183 values, in 30 documents. 17 were states or provinces and 8 were cities. The others were three cookies, three user names, two phone numbers, two PINs, and one each
+of nine other kinds, a national ID, an account number and a street address among them. One document shows something that 1.13.1 had hidden.
+
+What these numbers do not say:
+
+- All of these documents were made by a computer and are in English. Expect more misses on real ones, on pictures and in other languages, and check the result before you share it.
+- The 1,000 come from NVIDIA's Nemotron-PII. Our word model learned from other documents of that set, which helps it there. The Gretel documents are of a kind it did not learn from.
+- In the NVIDIA documents, general words such as job titles, company names, plain dates and religion count neither way.
+
+On 340 forms, letters and records of our own, which no rule was tuned on, 1.15.0 leaves nothing showing (1.13.1: 9.2%). They resemble what we write rules for, so the outside documents say more.
+
+**Check it yourself.** `python -m evaluation.published` works the tables out again from [the counts of every document](evaluation/results), with the ids of the documents in the public data sets.
+`python -m evaluation` runs our own documents; see [evaluation](evaluation/README.md).
 
 ### Beside language models
 
@@ -349,18 +365,18 @@ Bold is the best in each row. In brackets: 95% intervals. What to know about it:
 
 | | Documents still showing something | Values fully covered |
 |---|---|---|
-| Italian | 8% | 99.2% |
-| French / French (Canada) | 11% / 11% | 98.7% / 99.0% |
-| German | 13% | 97.8% |
+| Italian | 9% | 99.1% |
+| French / French (Canada) | 12% / 11% | 98.9% / 98.9% |
+| German | 14% | 97.7% |
+| Chinese, traditional / simplified | 16% / 30% | 98.1% / 95.9% |
 | Dutch | 17% | 97.2% |
 | Spanish | 17% | 98.4% |
-| Chinese, traditional / simplified | 16% / 30% | 98.1% / 95.9% |
-| Korean | 21% | 96.9% |
-| Hindi | 21% | 95.9% |
-| Portuguese, Portugal / Brazil | 21% / 31% | 95.6% / 96.6% |
+| Hindi | 19% | 96.1% |
+| Korean | 21% | 96.7% |
+| Portuguese, Portugal / Brazil | 23% / 35% | 95.3% / 96.1% |
 | Japanese | 24% | 96.6% |
-| Russian | 25% | 96.2% |
-| Arabic | 33% | 96.3% |
+| Russian | 26% | 96.1% |
+| Arabic | 31% | 96.5% |
 
 ## Development
 

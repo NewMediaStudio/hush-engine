@@ -154,16 +154,31 @@ def _readers():
         return []
 
 
+@functools.lru_cache(maxsize=1)
+def _page_reader():
+    """The net that sees the whole page, or None."""
+    from .page_reader import PageReader
+    try:
+        return PageReader(FOLDER / "page.npz")
+    except (OSError, ValueError, KeyError) as e:
+        sys.stderr.write(f"[PageReader] Not used: {e}\n")
+        return None
+
+
+PAGE = 0.5      # how much the page reader's word counts, beside the two nets that see single words
+
 # How much better a kind has to score than "nothing" before a word is hidden that nothing else found. No dates and times:
 # those it added were opening hours and years
-SURE = {"PERSON": 0.0, "STREET": -1.0, "PLACE": -1.0, "NUMBER": -1.0, "USERNAME": -2.0, "SECRET": 0.0}
+SURE = {"PERSON": -0.5, "STREET": -1.5, "PLACE": -1.5, "NUMBER": -1.5, "USERNAME": -2.0, "SECRET": -0.5}
 # The same for the words of it that are not hidden yet: in "Timestamp 2031-04-02" the date says nothing about "Timestamp"
-SURE_OF_THE_REST = -1.5
+SURE_OF_THE_REST = -2.0
 SURE_IN_SHORT = 0.0     # in a text of fewer than 30 words, where there is less to go by
 # How much better "nothing" has to score, in every word of a find, before the find is taken back: without a digit in it, and with one.
 # Only names, firms and places. Codes and user names stay: in documents of a kind it had not learned from it took too many of
 # those back. So do money, dates, ages, health, contact details and cards
 BACK = {"PERSON": (5.0, None), "COMPANY": (3.0, None), "LOCATION": (5.0, 3.0)}
+CERTAIN_KIND = "second_reader_certain"
+CERTAIN = 1.0           # so sure of a name or a user name that the checks for ordinary words no longer count
 A_SENTENCE = 12         # words. A cell or a line from a picture gives too little to go by
 _CONTINENT = re.compile(r"(?:North |South |Latin )?America|Africa|Asia|Europe|Oceania|Antarctica")
 # What somebody believes, speaks or is by birth is often found as a name, and stays hidden
@@ -172,16 +187,17 @@ _ABOUT_SOMEBODY = re.compile(r"relig|belie[fv]|faith|worship|ethnic|\brac(?:e|ia
 
 def still_readable(text: str, covered: Sequence[Tuple], reading) -> List[Match]:
     """What the second reading finds and nothing hides yet."""
-    places, score = reading
+    places, score, _ = reading
     starts, ends = np.array(places).T
     private = (score[:, 1:].max(1) - score[:, 0]) / _model().scale
     hidden, out = np.zeros(len(text) + 1, bool), []
     for a, b, *_ in covered:
         hidden[a:b] = True
-    for m in find_unseen(text, covered, SURE, reading):
+    for m in find_unseen(text, covered, SURE, reading[:2]):
         words = [k for k in range(np.searchsorted(ends, m.start, "right"), np.searchsorted(starts, m.end, "left")) if text[starts[k]].isalnum() and not hidden[starts[k]:ends[k]].all()]
-        if words and not _CONTINENT.fullmatch(text, m.start, m.end) and private[words].mean() >= (SURE_IN_SHORT if len(places) < A_LINE else SURE_OF_THE_REST):
-            out.append(m)
+        if words and not _CONTINENT.fullmatch(text, m.start, m.end) and (sure := private[words].mean()) >= (SURE_IN_SHORT if len(places) < A_LINE else SURE_OF_THE_REST):
+            certain = sure >= CERTAIN and len(places) >= A_LINE and m.entity_type in ("PERSON", "USERNAME")
+            out.append(m._replace(kind=CERTAIN_KIND) if certain else m)
     return out
 
 
@@ -201,24 +217,32 @@ def limit(text: str, a: int, b: int, kind: str):
 
 def takes_back(text: str, finds: Sequence[Tuple[int, int, str]], reading) -> List[bool]:
     """For each (start, end, type): is every word of it ordinary text?"""
-    places, score = reading
+    places, score, before = reading if len(reading) == 3 else (*reading, reading[1])
     if len(places) < ENOUGH:
         return [False] * len(finds)
     starts, ends = np.array(places).T
-    private = (score[:, 1:].max(1) - score[:, 0]) / _model().scale
+    private, earlier = ((s[:, 1:].max(1) - s[:, 0]) / _model().scale for s in (score, before))
     out = []
     for a, b, kind in finds:
         words = [k for k in range(np.searchsorted(ends, a, "right"), np.searchsorted(starts, b, "left")) if text[places[k][0]].isalnum()]
         least = limit(text, a, b, kind) if words else None
-        out.append(bool(least and max(private[k] for k in words) < -least))
+        # A name that is also a word (Glen, Price) goes only if the nets that see single words agree
+        sure = np.maximum(private, earlier) if kind == "PERSON" else private
+        out.append(bool(least and max(sure[k] for k in words) < -least))
     return out
 
 
 def read_again(text: str, found: Sequence[Tuple[int, int, str, bool]]):
-    """(places, scores) of every word as `word_model.read` gives them, or None for a short text or without the files. `found` as in `facts`."""
+    """(places, scores, scores without the page reader) of every word as `word_model.read` gives them, or None for a short text or without the files. `found` as in `facts`."""
     page = describe(text)
     if len(page.places) < A_SENTENCE or not _readers():
         return None
     seen = facts(text, page.places, found)
-    total = sum(_log_odds(net(features(seen, *opinion(model, page)))) for model, net in _readers())
-    return page.places, (total / len(_readers()) * _model().scale).astype(np.int64)
+    odds = sum(_log_odds(net(features(seen, *opinion(model, page)))) for model, net in _readers()) / len(_readers())
+    before = (odds * _model().scale).astype(np.int64)
+    # It learned from whole pages: in a line or two it takes "Runway 31" for a place
+    whole = _page_reader() if len(page.places) >= A_LINE else None
+    if whole:
+        from .page_reader import describe_page
+        odds = (1 - PAGE) * odds + PAGE * _log_odds(whole.scores(describe_page(text, page.places), seen.flags))
+    return page.places, (odds * _model().scale).astype(np.int64), before
