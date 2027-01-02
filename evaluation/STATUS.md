@@ -480,3 +480,4 @@ Did not work: the word "password" followed directly by an ordinary word ("Passwo
 Still open: a password that is not announced ("use guest_east and raincoat"), two words as a user name.
 
 All three together (loose values, passwords and user names, names by place), texts of the unread half of `evaluation.harder` that still show something: lines 32 to 16 of 187, documents 11 to 9 of 30. Ordinary lines with a find go from 10 to 13 of 81; all three come from the names.
+The names alone fixed no practice document (gate verdict: no gain). The PASS of the three together comes from the other two, so the names wait for a decision and have no pull request.
