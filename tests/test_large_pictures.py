@@ -76,3 +76,11 @@ def test_qr_code_is_found_where_it_stands():
     (found,) = QRDetector().detect_qr_codes(page)
     left, top = found.bbox[:2]
     assert abs(left - 7000) < 120 and abs(top - 11000) < 120, found.bbox
+
+
+def test_a_box_too_low_for_its_text_is_not_trusted():
+    """macOS 15 gave this box for a line whose letters are about 45 pixels high."""
+    from hush_engine.ocr.vision_ocr import TextDetection, _sure
+    text = "Delta station 1201. a line of ordinary length on a large plan"
+    assert not _sure(TextDetection(text, 1.0, (4046, 1991, 5230, 2018), []))
+    assert _sure(TextDetection(text, 1.0, (4046, 1984, 5230, 2035), []))

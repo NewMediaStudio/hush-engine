@@ -44,7 +44,6 @@ SMALL_PICTURE = 2500
 # garble small text in parts of 5,000, and find next to nothing in the whole picture
 PART, SHARED = 4000, 1500
 LARGE_PICTURE = 6000
-SURE = 0.9
 
 
 def _covered(inner, outer) -> bool:
@@ -60,6 +59,13 @@ def _parts(width, height) -> list:
     return [(left, top, min(width, left + PART), min(height, top + PART))
             for top in range(0, max(1, height - SHARED), PART - SHARED)
             for left in range(0, max(1, width - SHARED), PART - SHARED)]
+
+
+def _sure(line) -> bool:
+    """Whether one reading of a part is enough. On macOS 15 Vision can be certain and still give a box that cuts the
+    letters off: too low for the width of its text. Letters such as Chinese are wider, so they can't be told this way."""
+    x1, y1, x2, y2 = line.bbox
+    return line.confidence >= 0.9 and not (line.text.isascii() and y2 - y1 < 1.6 * (x2 - x1) / max(1, len(line.text)))
 
 
 def _roomier(line, width, height) -> "TextDetection":
@@ -318,11 +324,11 @@ class VisionOCR:
                     (cut if at_edge else found).append(line)
         kept = []
         for line in found:
-            if line.confidence >= SURE and not any(_covered(line.bbox, d.bbox) for d in kept):
+            if _sure(line) and not any(_covered(line.bbox, d.bbox) for d in kept):
                 kept.append(line)
         # Everything else is read again by itself at full size, which works best: lines Vision was not sure about, cut lines
         # once joined, and lines that only the whole picture shows
-        unsure = [(d.bbox, [d]) for d in sorted(found, key=lambda d: -d.confidence) if d.confidence < SURE]
+        unsure = [(d.bbox, [d]) for d in sorted(found, key=lambda d: -d.confidence) if not _sure(d)]
         for box, lines in unsure + _joined(cut) + [(d.bbox, [d]) for d in whole]:
             if any(_covered(box, d.bbox) for d in kept):
                 continue
