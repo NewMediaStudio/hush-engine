@@ -9,6 +9,7 @@ from typing import Sequence, Tuple
 
 import numpy as np
 
+from .packed_table import read_table
 from .word_model import _hash, _labels, _word
 
 _GROUP = {"PERSON": 0, "LOCATION": 1, "ADDRESS": 1, "COORDINATES": 1, "USERNAME": 2, "CREDENTIAL": 3, "DATE_TIME": 4, "AGE": 4, "COMPANY": 5,
@@ -68,7 +69,7 @@ class PageReader:
     def __init__(self, path):
         with np.load(path) as f:
             p = {k: f[k] for k in f.files}
-        self.table = p.pop("rows.weight")                       # int8, or floats straight from training
+        self.table = read_table(p, "rows.weight")                 # int8, or floats straight from training
         self.scale = p.pop("rows.scale", None)
         p = self.p = {k: v.astype(np.float32) for k, v in p.items()}
         self.blocks = 1 + max(int(k.split(".")[1]) for k in p if k.startswith("blocks."))

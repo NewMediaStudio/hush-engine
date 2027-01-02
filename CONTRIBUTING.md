@@ -69,7 +69,7 @@ Work on `dev`. `test` shows no misses on purpose, so its score stays honest. See
 Checked by machine (`tests/test_guardrails.py`, `tests/test_no_network.py`, `evaluation.gate`, lint). A red check is never merged, and a limit is only raised with the reason in the commit:
 
 - No connection to the network.
-- Model files: at most 40 MB while 1.16 is in the making, 20 MB when it is released. No single file above 15 MB.
+- Model files: at most 20 MB together. No single file above 15 MB.
 - No paths, logs or data from somebody's computer in the repository.
 - No more leaks and no more false alarms than the limits in `evaluation/gate.py`.
 

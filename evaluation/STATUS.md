@@ -84,6 +84,12 @@ A small net that sees the whole page counts half, beside the two nets that see s
 Four documents fixed, none newly showing on these. The limit of 1.0 was chosen on them after reading what was missed, so they flatter it.
 A second net from another start, and the mean of both, gave 47 to 49 documents instead of 47: no gain, so there is one. Many of the documents left are empty form labels ("STATE OF", "[STATE]") that count as private in the set.
 
+### Needless work, 1 January 2027
+What counted as a gain: at least a tenth less processor time, and the same finds. On 9,571 practice documents every find is the same. On 325 of them, measured twice in turn with all other work of this round in both, processor time per document went from 48 to 41 ms on average, from 32 to 30 ms for the middle one and from 118 to 112 ms for the slowest twentieth.
+- dateparser was asked about every "9:05 PM" and "October 2041". It has to find day, month and year, so it tried two hundred languages for nothing. About 7,000 such texts were given to it, every month with two thirds of the years from 1900 to 2099 and most times of a day: it took none for a date.
+- Presidio's own phone recognizer ran beside ours. Ours knows all its regions.
+What is left is spread out: about 160 patterns for each text (a tenth), the phone numbers of thirty regions (a tenth), the page reader (7%), Apple's name finder (6%).
+
 ### One net in place of three, 1 January 2027
 The page reader now does the second reading alone. The two nets that see single words, with a word model each (18 MB), are gone. Nothing was trained for this; the page reader is the same file.
 Counted as a gain before the first run: at least 10 MB less, in no row more documents newly showing than fixed, ordinary text at most +0.05 points, false alarms at most +0.02.
@@ -105,6 +111,35 @@ Tried without gain on the page reader (scripts on the branch `reader-harder`):
 - Cleaner labels by rule: only 139 of 95,482 labels in 12,000 training documents are on empty fields or ordinary words. Too few to train again for. They matter in the count of what is left, not in the teaching.
 - Harder texts (one case, no line breaks, no labels, misread letters, parts of a page), 80,804 of them, three rounds from two starts. On practice documents made harder the same way the net told private words apart much better
   (at 500 ordinary words taken it missed 1,133 private ones instead of 1,669), but the engine hardly gained: 181 of 3,071 documents showed something instead of 183, and on the documents as they are 49 instead of 46. The aim was 10% fewer. What is left there is probably not for this net to solve.
+
+### Smaller model files (`detectors/packed_table.py`), 1 January 2027
+21.8 MB to 10.9 MB. Counted as a gain before the first run: under 20 MB, no document newly showing something, no slower. Where the room was:
+- 13 of the 32 mixtures of the word model stopped answering early in training and still hold their starting noise. They answer to fewer than 1 word in 2,000, so they are left out. This alone changes nothing measurable.
+- A third of the rows of the page reader's table were never met in the training texts and hold starting noise as well. They read as zeros now.
+- Rows met less often get coarser steps: 1.23 times for every four times rarer. How often was counted on the training texts.
+
+On the real engine with all other work of this round, whole files against packed ones. The steps were chosen on these documents, out of three settings, so they flatter it a little.
+
+| | Whole files | Packed | Fixed / newly showing |
+|---|---|---|---|
+| 3,071 Nemotron-PII: documents showing something | 43 | 43 | 0 / 0 |
+| 4,000 Nemotron-PII | 48 | 47 | 1 / 0 |
+| 2,500 by Gretel | 5 | 5 | 0 / 0 |
+| False alarms per document, the same rows | 0.637, 0.721, 0.606 | 0.639, 0.722, 0.607 | |
+| Languages, parts "read" and "check" | 55 and 122 | 55 and 122 | |
+
+One document that showed two values shows a third. `evaluation.names_that_are_words`: still none uncovered.
+
+What did not work, measured while the two other nets were still there (9,571 documents, before: 47, 50 and 10 show something):
+- Every value in 4 bits: 46, 52, 12. In 3 bits: 48, 50, 14.
+- Coarser steps for both files (`--words 3 --page 0.04`): one more document shows something.
+
+Judged by the second reading alone on 1,960 documents, and not tried on the whole engine:
+- Half as many rows, folded: the loss nearly doubles.
+- The page reader's starting noise taken out of every row: its loss goes from 48.6 to 70.6. The net uses the noise to tell words apart.
+- A book of 256 entries for every 2 or 4 columns (product quantization): 36 and 88 words on the other side of the limit, against 11 to 17 for these files, and no smaller.
+
+To train again or to pack with other steps, take the whole files from the commit before the packed ones. Starting the word model's mixtures with less noise in the next training may save this room from the start.
 
 ### Rare shapes (`detectors/rare_misses.py`) and plain mistakes (`detectors/tidy_finds.py`)
 Rules for web addresses with a space, coordinates without a comma, short numbers to call, user names after a role, half-hidden codes and a few more. Metres taken for an age, CAS numbers, "TBD" and the like are no longer hidden.

@@ -90,7 +90,7 @@ def test_answers_are_whole_numbers():
     model = word_model._model()
     scores = model.scores(word_model.describe("Ask Ines Okafor about order QX-5581-B."))
     assert scores.dtype == np.int64 and scores.shape[1] == len(word_model.KINDS) + 1
-    assert model.rows.shape == (1 << word_model.BITS, scores.shape[1] + model.mix.shape[0])
+    assert model.rows.shape == (1 << word_model.BITS, scores.shape[1] + len(model.live))
     # Far from the limits of the number types, even if every description had the largest weight
     assert len(word_model.describe("a").rows[0]) * 127 < 2 ** 31
 

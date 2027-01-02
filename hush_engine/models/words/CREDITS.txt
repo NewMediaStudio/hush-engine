@@ -5,3 +5,5 @@ texts were changed, and texts of our own were added. NVIDIA does not endorse thi
 
 page.npz was trained by tools/train_page_reader.py on the same texts, and on copies of them with ordinary words as names.
 No other texts were used.
+
+The tables in weights.npz and page.npz were made smaller after training by tools/pack_models.py.
