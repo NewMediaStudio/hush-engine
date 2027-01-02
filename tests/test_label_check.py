@@ -13,7 +13,7 @@ def why(label, value, before="The Form says: ", after=" End."):
     ("state", "STATE OF", "field"), ("county", "County of ________", "field"), ("name", "____________", "empty"), ("state", "N/A", "empty"),
     ("email", "[Email Address]", "empty"), ("ssn", "XXX-XX-XXXX", "empty"), ("first_name", "[Your Name]", "empty"),
     ("email", "via email", "field"), ("password", "Temporary Password", "field"), ("first_name", "Guest First Name", "field"),
-    ("pin", "four digits", "impossible"), ("state", "local", "impossible"), ("state", "in", "impossible"), ("http_cookie", "_visits", "impossible"),
+    ("pin", "the same", "impossible"), ("state", "local", "impossible"), ("state", "in", "impossible"), ("http_cookie", "_visits", "impossible"),
 ])
 def test_labels_in_doubt(label, value, reason):
     assert why(label, value) == reason
@@ -24,6 +24,7 @@ def test_labels_in_doubt(label, value, reason):
     ("password", "welcome"), ("password", "password1"), ("pin", "4821"), ("email", "ana.ruiz (at) example.org"), ("email", "ana.example.org"),
     ("http_cookie", "sid=ab"), ("http_cookie", "a81f"), ("user_name", "admin"), ("customer_id", "QWERTZ"), ("license_plate", "MYCAR"),
     ("street_address", "Farm Road"), ("unique_id", "[A-1029]"), ("company_name", "State Street"), ("name", "May Banks"), ("street_address", "State Street"),
+    ("county", "Garden County"), ("state", "ID"), ("email", "415-555-0147"), ("ssn", "Inuit"), ("first_name", "[Marisol]"), ("last_name", "Blank"), ("url", "[https://example.org/help]"),
 ])
 def test_labels_that_count(label, value):
     assert why(label, value) is None
