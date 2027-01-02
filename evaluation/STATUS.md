@@ -439,17 +439,17 @@ Tried and dropped: any Arabic word before one that starts with ال and ends in 
 answer to "Preferred name". In notes of 60 words or fewer without headings or labels an unknown capitalized word is enough. `data/rare_words.txt` (made by `tools/rare_words.py`) holds 3,755 more ordinary words, so that "Charcoal" stays readable.
 A gain meant: fewer texts of the half of `evaluation.harder` that nobody read show something, and no more ordinary text covered on the practice documents.
 
-| `evaluation.harder`, texts that still show something | Before | Now |
+| `evaluation.harder`, texts that still show something | With the two changes below | With the names too |
 |---|---|---|
-| lines, read while writing the rules (237) | 64 | 32 |
-| lines, counts only (187) | 32 | 22 |
-| documents, read (30) | 11 | 8 |
-| documents, counts only (30) | 11 | 10 |
+| lines, read while writing the rules (276) | 48 | 15 |
+| lines, counts only (187) | 24 | 16 |
+| documents, read (30) | 8 | 3 |
+| documents, counts only (30) | 10 | 9 |
 | ordinary lines with a find, read (79) | 15 | 15 |
 | ordinary lines with a find, counts only (81) | 10 | 13 |
 
 The same hand wrote the texts and the rules, so the unread half flatters too. The large practice documents hardly hold such texts and stay the same.
-Tried and dropped: an unknown capitalized word as a name in every short text. In forms it hid makes of cars, materials and drugs (ordinary text covered 4.86% to 5.00%).
+Tried and dropped: an unknown capitalized word as a name in every short text. It also took "Apodo: sí" and other short texts that are not English (a note now needs known English words around it; that costs two lines of the unread half). In forms it hid makes of cars, materials and drugs (ordinary text covered 4.86% to 5.00%).
 Still open: "the Delacroix file", first names beside an unknown last name ("Persephone Vale"), firms as first names ("ask for Dell").
 
 ## Values written loosely or covered in part (1 January 2027)
@@ -479,4 +479,4 @@ A gain meant: fewer texts of the unread half show something, no practice documen
 Did not work: the word "password" followed directly by an ordinary word ("Password Reset", "password resets" are headings and forms; only "pw qwerty" and words that English does not know count there), and "handle" and "signal" as signs of a user name ("handle sulfuric acid").
 Still open: a password that is not announced ("use guest_east and raincoat"), two words as a user name.
 
-All three together (loose values, passwords and user names, names by place), texts of the unread half of `evaluation.harder` that still show something: lines 32 to 14 of 187, documents 11 to 9 of 30. Ordinary lines with a find go from 10 to 13 of 81; all three come from the names.
+All three together (loose values, passwords and user names, names by place), texts of the unread half of `evaluation.harder` that still show something: lines 32 to 16 of 187, documents 11 to 9 of 30. Ordinary lines with a find go from 10 to 13 of 81; all three come from the names.

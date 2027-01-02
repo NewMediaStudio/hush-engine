@@ -190,6 +190,10 @@ def _lone(text: str) -> Iterator[Span]:
     # Forms and reports have labels and headings, where unknown words are makes, materials and drugs
     if len(text) > _WORDS_OF_A_NOTE * 12 or len(text.split()) > _WORDS_OF_A_NOTE or "**" in text or " | " in text or len(_FORM_LINE.findall(text)) > 1:
         return
+    # "Apodo: sí" is too short to tell its language, and every word of it is unknown here
+    small = re.findall(r"(?<![\w@./\-])[^\W\d_]{2,}(?![\w@])", re.sub(r"[A-ZÀ-Þ]\w*", " ", text))
+    if not small or sum(w in _words() or len(w) < 4 and w.isascii() for w in small) * 3 < len(small) * 2 or not any(w in _words() and len(w) > 2 for w in small):
+        return
     for m in _LONE.finditer(text):
         word = m["v"]
         if (len(word) > 2 and not word.isupper() and _unknown(word) and not _misspelt(word.lower()) and not re.match(r" ?[&/]| [A-ZÀ-Þ]|-| (?:for|with)\b| \d", text[m.end():m.end() + 3])
