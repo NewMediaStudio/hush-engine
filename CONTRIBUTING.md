@@ -64,6 +64,25 @@ python -m evaluation --split dev --compare a.json          # after your change
 
 Work on `dev`. `test` shows no misses on purpose, so its score stays honest. See [evaluation/README.md](evaluation/README.md).
 
+### Guardrails
+
+Checked by machine (`tests/test_guardrails.py`, `tests/test_no_network.py`, `evaluation.gate`, lint). A red check is never merged, and a limit is only raised with the reason in the commit:
+
+- No connection to the network.
+- Model files: at most 40 MB while 1.16 is in the making, 20 MB when it is released. No single file above 15 MB.
+- No paths, logs or data from somebody's computer in the repository.
+- No more leaks and no more false alarms than the limits in `evaluation/gate.py`.
+
+Checked by the reviewer:
+
+- **One cause, one change, one pull request.** At most about 400 changed lines, without data and tests.
+- **Say first what counts as a gain.** Then measure before and after on the same documents. No gain: drop it and write two lines in `evaluation/STATUS.md`.
+- **Nothing gets worse.** Fewer false alarms never pay for a detail that shows again.
+- **Stop early.** After three tries or about 90 minutes without a gain on one idea, stop and take the next cause.
+- **Rules for causes, not for documents.** A rule needs three invented examples of its own and ordinary text that must stay readable.
+- **Outside documents are counted once per batch of changes**, by one person, after the merge. Nobody reads them or picks a limit on them.
+- **Licences first.** No data or model before its licence allows commercial use.
+
 ### Commits
 
 - Write clear, descriptive commit messages
