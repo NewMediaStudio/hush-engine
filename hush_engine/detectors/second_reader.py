@@ -177,6 +177,8 @@ SURE_IN_SHORT = 0.0     # in a text of fewer than 30 words, where there is less 
 # Only names, firms and places. Codes and user names stay: in documents of a kind it had not learned from it took too many of
 # those back. So do money, dates, ages, health, contact details and cards
 BACK = {"PERSON": (5.0, None), "COMPANY": (3.0, None), "LOCATION": (5.0, 3.0)}
+CERTAIN_KIND = "second_reader_certain"
+CERTAIN = 1.0           # so sure of a name or a user name that the checks for ordinary words no longer count
 A_SENTENCE = 12         # words. A cell or a line from a picture gives too little to go by
 _CONTINENT = re.compile(r"(?:North |South |Latin )?America|Africa|Asia|Europe|Oceania|Antarctica")
 # What somebody believes, speaks or is by birth is often found as a name, and stays hidden
@@ -193,8 +195,9 @@ def still_readable(text: str, covered: Sequence[Tuple], reading) -> List[Match]:
         hidden[a:b] = True
     for m in find_unseen(text, covered, SURE, reading[:2]):
         words = [k for k in range(np.searchsorted(ends, m.start, "right"), np.searchsorted(starts, m.end, "left")) if text[starts[k]].isalnum() and not hidden[starts[k]:ends[k]].all()]
-        if words and not _CONTINENT.fullmatch(text, m.start, m.end) and private[words].mean() >= (SURE_IN_SHORT if len(places) < A_LINE else SURE_OF_THE_REST):
-            out.append(m)
+        if words and not _CONTINENT.fullmatch(text, m.start, m.end) and (sure := private[words].mean()) >= (SURE_IN_SHORT if len(places) < A_LINE else SURE_OF_THE_REST):
+            certain = sure >= CERTAIN and len(places) >= A_LINE and m.entity_type in ("PERSON", "USERNAME")
+            out.append(m._replace(kind=CERTAIN_KIND) if certain else m)
     return out
 
 

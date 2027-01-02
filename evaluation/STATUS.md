@@ -26,6 +26,16 @@ The same documents before and after, each row with the real engine. None of them
 Together 21 fixed and none newly showing (p < 0.001).
 Far fewer false alarms are possible only for more showing: taking back more brings them down by about 15% at the showing of before, and not to half.
 
+### The page reader (`detectors/page_reader.py`), 1 January 2027
+A small net that sees the whole page counts half, beside the two nets that see single words. It reads only texts of 30 words or more, and a name is uncovered only if the other nets agree. What it is very sure of (1.0) no longer has to pass the checks for ordinary words.
+
+| | Still showing something | Ordinary text covered | False alarms per document |
+|---|---|---|---|
+| 3,071 Nemotron-PII, practice | 1.66% to 1.53% | 0.92% to 0.89% | 0.68 to 0.66 |
+
+Four documents fixed, none newly showing on these. The limit of 1.0 was chosen on them after reading what was missed, so they flatter it.
+A second net from another start, and the mean of both, gave 47 to 49 documents instead of 47: no gain, so there is one. Many of the documents left are empty form labels ("STATE OF", "[STATE]") that count as private in the set.
+
 ### Rare shapes (`detectors/rare_misses.py`) and plain mistakes (`detectors/tidy_finds.py`)
 Rules for web addresses with a space, coordinates without a comma, short numbers to call, user names after a role, half-hidden codes and a few more. Metres taken for an age, CAS numbers, "TBD" and the like are no longer hidden.
 The rules were written after reading the misses in the first three rows and in 9,071 more Nemotron training documents, so those rows flatter them. The 1,586 documents of the fourth row were among them too: we first wrote that their texts had not been read, which was wrong. Only the last row is a fair check.
