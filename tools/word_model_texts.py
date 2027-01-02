@@ -7,6 +7,8 @@ All of it is invented here. No text comes from a test set.
 """
 
 import ast
+import json
+import random
 import re
 import string
 import sys
@@ -327,3 +329,40 @@ def clean(r):
     if r.random() < 0.35 and _manuals():
         return r.choice(_manuals()), []
     return _fill(r.choice(CLEAN), r)[0], []
+
+
+AS_WORDS = {"first_name": 0.4, "last_name": 0.8}     # so many of the names become ordinary words in `with_word_names`
+
+
+def _word_names(text, spans, r):
+    """The same text, where most last names and some first names are ordinary words."""
+    out, at, new, moved = "", 0, {}, []
+    for a, b, label in sorted(map(tuple, spans)):
+        if a < at:
+            continue
+        value = text[a:b]
+        if label in AS_WORDS and value.isalpha():
+            name = new.setdefault((label, value.lower()), r.choice(_common_words()).capitalize() if r.random() < AS_WORDS[label] else value)
+            value = name.upper() if value.isupper() and b - a > 1 else name.lower() if value.islower() else name
+        out += text[at:a]
+        moved.append([len(out), len(out) + len(value), label])
+        out, at = out + value, b
+    return out + text[at:], moved
+
+
+@lru_cache(maxsize=1)
+def _common_words():
+    lines = (Path(__file__).resolve().parent.parent / "hush_engine" / "data" / "common_words.txt").read_text(encoding="utf-8").split()
+    return [w for w in lines if w.isalpha() and 3 <= len(w) <= 10]
+
+
+def with_word_names(lines, seed, count=4500):
+    """`count` documents with such names, and a text about invented people after every third."""
+    r = random.Random(seed)
+    lines = r.sample(lines, len(lines))
+    for line in lines:
+        d = json.loads(line)
+        if count and any(label in AS_WORDS for *_, label in d["spans"]):
+            count -= 1
+            texts = [(d["text"], d["spans"])] + ([people(r)] if count % 3 == 0 else [])
+            yield from (json.dumps(dict(zip(("text", "spans"), _word_names(*x, r)))) for x in texts)
