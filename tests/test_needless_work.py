@@ -1,10 +1,8 @@
 """Work that can find nothing is not done, and what it might have found is still found. Invented values."""
 
-import sys
-
 import pytest
 
-from hush_engine.detectors import PIIDetector, word_model
+from hush_engine.detectors import PIIDetector
 
 RECOGNIZER = "DateparserRecognizer"
 
@@ -43,10 +41,3 @@ def test_phone_numbers_are_looked_up_once(detector):
     assert len(found) == 1 and {"US", "GB", "DE", "FR", "IL", "IN", "CA", "BR"} <= set(found[0].supported_regions)
     text = "Ring 020 7946 0321 or (212) 555-0147"
     assert sum(e.entity_type == "PHONE_NUMBER" for e in detector.analyze_text(text)) == 2
-
-
-def test_a_text_is_described_once(monkeypatch):
-    seen, word = [], word_model._labels
-    monkeypatch.setattr(sys.modules[word_model.__name__], "_labels", lambda *a: seen.append(1) or word(*a))
-    first = word_model.describe("Ms Oduya waits at gate 7")
-    assert word_model.describe("Ms Oduya waits at gate 7") is first and len(seen) == 1

@@ -46,7 +46,6 @@ A second net from another start, and the mean of both, gave 47 to 49 documents i
 What counted as a gain: at least a tenth less processor time, and the same finds. On 9,571 practice documents every find is the same. On 325 of them, measured twice in turn on a busy computer, processor time per document went from 69 to 76 ms down to 57 to 58 ms on average, and from 177 to 194 ms down to 146 to 155 ms for the slowest twentieth.
 - dateparser was asked about every "9:05 PM" and "October 2041". It has to find day, month and year, so it tried two hundred languages for nothing. About 7,000 such texts were given to it, every month with two thirds of the years from 1900 to 2099 and most times of a day: it took none for a date.
 - Presidio's own phone recognizer ran beside ours. Ours knows all its regions.
-- The second reading described every word again.
 What is left is spread out: about 160 patterns for each text (a tenth), the phone numbers of thirty regions (a tenth), the page reader (7%), Apple's name finder (6%).
 
 ### Rare shapes (`detectors/rare_misses.py`) and plain mistakes (`detectors/tidy_finds.py`)
