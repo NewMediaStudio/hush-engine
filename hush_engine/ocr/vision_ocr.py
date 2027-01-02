@@ -55,6 +55,22 @@ def _covered(inner, outer) -> bool:
     return w > 0 and h > 0 and w * h >= 0.5 * area
 
 
+def _parts(width, height) -> list:
+    """Overlapping parts of a very large picture: left, top, right, bottom."""
+    return [(left, top, min(width, left + PART), min(height, top + PART))
+            for top in range(0, max(1, height - SHARED), PART - SHARED)
+            for left in range(0, max(1, width - SHARED), PART - SHARED)]
+
+
+def _roomier(line, width, height) -> "TextDetection":
+    """A line only the fast mode could read. Its box can be half as high as the text, so it gets half its height more on each side."""
+    more = (line.bbox[3] - line.bbox[1]) / 2
+
+    def grow(box, sideways=0):
+        return (max(0, box[0] - sideways), max(0, box[1] - more), min(width, box[2] + sideways), min(height, box[3] + more))
+    return TextDetection(line.text, line.confidence, grow(line.bbox, more), [grow(c) for c in line.char_boxes or []])
+
+
 def _joined(pieces) -> list:
     """Pieces of the same line, with the box around them."""
     groups = []
@@ -275,12 +291,15 @@ class VisionOCR:
         fast = Vision.VNRequestTextRecognitionLevelFast
         if self.vision_level == fast:
             return detections
-        for line in self._read(ci_image, width, height, fast):
+        seen = self._read(ci_image, width, height, fast)
+        if max(width, height) > LARGE_PICTURE:
+            seen += [line for area in _parts(width, height) for line in self._read_area(ci_image, area, height, fast)]
+        for line in seen:
             if line.confidence < 0.3 or any(_covered(line.bbox, d.bbox) for d in detections):
                 continue
             again = self._read_again(ci_image, line.bbox, width, height)
             # Text read poorly still beats text not read at all
-            detections.extend(again or [line])
+            detections.extend(again or [_roomier(line, width, height)])
         return detections
 
     def _with_parts(self, whole, ci_image, width, height) -> List[TextDetection]:
@@ -289,16 +308,14 @@ class VisionOCR:
         The pieces spell small text better, but their edges cut long lines.
         """
         found, cut = [], []
-        for top in range(0, max(1, height - SHARED), PART - SHARED):
-            for left in range(0, max(1, width - SHARED), PART - SHARED):
-                right, bottom = min(width, left + PART), min(height, top + PART)
-                for line in self._read_area(ci_image, (left, top, right, bottom), height):
-                    x1, y1, x2, y2 = line.bbox
-                    near = y2 - y1
-                    at_edge = (left and x1 < left + near) or (top and y1 < top + near / 2) or (
-                        right < width and x2 > right - near) or (bottom < height and y2 > bottom - near / 2)
-                    if line.confidence >= 0.3:
-                        (cut if at_edge else found).append(line)
+        for left, top, right, bottom in _parts(width, height):
+            for line in self._read_area(ci_image, (left, top, right, bottom), height):
+                x1, y1, x2, y2 = line.bbox
+                near = y2 - y1
+                at_edge = (left and x1 < left + near) or (top and y1 < top + near / 2) or (
+                    right < width and x2 > right - near) or (bottom < height and y2 > bottom - near / 2)
+                if line.confidence >= 0.3:
+                    (cut if at_edge else found).append(line)
         kept = []
         for line in found:
             if line.confidence >= SURE and not any(_covered(line.bbox, d.bbox) for d in kept):
@@ -315,7 +332,7 @@ class VisionOCR:
             kept += again if all_of_it else again + lines
         return kept
 
-    def _read_area(self, ci_image, area, height) -> List[TextDetection]:
+    def _read_area(self, ci_image, area, height, level=None) -> List[TextDetection]:
         """What one part of the picture says, with places in the whole picture."""
         left, top, right, bottom = area
         origin = ci_image.extent().origin
@@ -324,13 +341,14 @@ class VisionOCR:
         def move(box):
             return (box[0] + left, box[1] + top, box[2] + left, box[3] + top)
         return [TextDetection(d.text, d.confidence, move(d.bbox), [move(c) for c in d.char_boxes])
-                for d in self._read(ci_image.imageByCroppingToRect_(part), right - left, bottom - top, self.vision_level)]
+                for d in self._read(ci_image.imageByCroppingToRect_(part), right - left, bottom - top, level or self.vision_level)]
 
     def _read_again(self, ci_image, bbox, width, height) -> List[TextDetection]:
         x1, y1, x2, y2 = bbox
         margin = y2 - y1
-        left, top = max(0, int(x1 - margin)), max(0, int(y1 - margin / 2))
-        right, bottom = min(width, int(x2 + margin) + 1), min(height, int(y2 + margin / 2) + 1)
+        # The fast mode's box can be half as high as the text
+        left, top = max(0, int(x1 - margin)), max(0, int(y1 - margin))
+        right, bottom = min(width, int(x2 + margin) + 1), min(height, int(y2 + margin) + 1)
         return [d for d in self._read_area(ci_image, (left, top, right, bottom), height)
                 if _covered(bbox, d.bbox) or _covered(d.bbox, bbox)]    # not a sliver of a neighbour
 

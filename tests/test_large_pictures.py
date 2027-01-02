@@ -1,6 +1,7 @@
 """Vision misses most of a very large page, or puts text in the wrong place, and gives no error."""
 
 import sys
+from difflib import SequenceMatcher
 
 import pytest
 from PIL import Image, ImageDraw, ImageFont
@@ -12,7 +13,10 @@ WORDS = ["Alpha", "Delta", "Echo", "Hotel", "Lima", "Oscar", "Sierra", "Victor"]
 
 @pytest.mark.parametrize("size", [(9360, 13240), (10298, 14557), (14557, 10298)], ids=["A1", "A0", "A0 sideways"])
 def test_text_is_read_where_it_stands(size):
-    """The last word stands across the strip where two parts of the picture meet."""
+    """Older macOS may get a character wrong, but every line is covered from end to end.
+
+    The last word stands across the strip where two parts of the picture meet.
+    """
     from hush_engine.ocr import VisionOCR
     image, font = Image.new("RGB", size, "white"), ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 44)
     places = [(400 + i % 3 * (size[0] - 2000) // 2, 150 + i * (size[1] - 400) // 7) for i in range(7)] + [(3300, 4980)]
@@ -20,13 +24,14 @@ def test_text_is_read_where_it_stands(size):
     for word, place in zip(WORDS, places, strict=True):
         text = f"{word} station {1200 + len(expected)}, a line of ordinary length on a large plan"
         ImageDraw.Draw(image).text(place, text, fill="black", font=font)
-        expected[text[:len(word) + 13]] = ImageDraw.Draw(image).textbbox(place, text, font=font)
+        expected[text] = ImageDraw.Draw(image).textbbox(place, text, font=font)
     lines = VisionOCR().extract_text_from_image(image)
     for text, (left, top, right, bottom) in expected.items():
-        assert any(line.text.startswith(text) and line.bbox[0] <= left + 8 and line.bbox[1] <= top + 8
+        assert any(SequenceMatcher(None, line.text, text).ratio() > 0.9 and line.bbox[0] <= left + 8 and line.bbox[1] <= top + 8
                    and line.bbox[2] >= right - 8 and line.bbox[3] >= bottom - 8 and line.bbox[3] - line.bbox[1] < 150
-                   for line in lines), (text, [(line.text[:22], line.confidence, [round(x) for x in line.bbox]) for line in lines if abs(line.bbox[1] - top) < 60])
-
+                   for line in lines), (size, text, [
+                       (line.text[:22], line.confidence, [round(x) for x in line.bbox]) for line in lines
+                       if abs(line.bbox[1] - top) < 60])
 
 
 
@@ -48,8 +53,8 @@ def test_a_line_the_parts_miss_is_still_covered(monkeypatch):
     from hush_engine.ocr import VisionOCR
     read = VisionOCR._read_area
 
-    def forgetful(self, picture, area, height):
-        lines = read(self, picture, area, height)
+    def forgetful(self, picture, area, height, level=None):
+        lines = read(self, picture, area, height, level)
         return lines if area[2] - area[0] < 4000 else [d for d in lines if not d.text.startswith(("Hotel", "Lima"))]
     monkeypatch.setattr(VisionOCR, "_read_area", forgetful)
     test_text_is_read_where_it_stands((10298, 14557))
