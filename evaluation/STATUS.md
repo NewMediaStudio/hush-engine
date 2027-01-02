@@ -83,6 +83,21 @@ The labels were written by hand, without the study. A nickname may be any word a
 Ordinary text covered did not change in any language. Headings of columns and sentences such as "alle nennen mich Fritzi" are covered too, but changed nothing on the study.
 Left out on purpose: labels that ask how to address somebody (稱呼, 호칭, "Anrede"), because "Mr" or a job title stands there most of the time, and 通称, Italian "detto" and Spanish "alias", which things have as well.
 
+### Short texts that were read as English (`detectors/short_texts.py`), 1 January 2027
+`language_of` needs a few sentences. A chat line in Dutch or a form in French counted as English, and the readers that learned English only covered its ordinary words.
+Texts under 60 words now have their own test, with about 250 small words, form words and jobs for each language, written by hand. English words in the same text count against it. In 9,573 pieces cut from English documents (8, 20 and 45 words) it never answered.
+
+| Ordinary text covered, six languages | Before | After | Documents newly showing something |
+|---|---|---|---|
+| Own invented texts, read half (rules made on these) | 22.4% | 13.4% | 0 |
+| Own invented texts, unread half | 40.4% | 28.1% | 0 |
+| Single lines of the outside study, read (700) | 14.29% | 13.72% | 0 |
+| Single lines of the outside study, check (700, only counts seen) | 14.31% | 13.79% | 0 |
+
+Tried and dropped: switching the English readers off for these texts. Covering fell to 13.0% over all languages of the unread half, but four more of the 80 documents showed something, because those readers know names that no rule finds. They now stay on, and ordinary words are cut from what they find.
+What is still covered too much in our own French texts did not change on the unread half (60.6%).
+The invented texts are in `evaluation/fresh`, with `python -m evaluation.fresh_documents` to measure on them.
+
 ## 1.15.0: the release test (1 January 2027)
 1,000 more of the held-back Nemotron-PII documents that nobody had used, one run each of 1.13.1 and of the code to be released, with the rules fixed before it: 58.1% (54.9 to 61.0) still showing something before,
 3.0% (2.0 to 4.2) now. 551 documents fixed, one newly showing. Values missed: 44 of 5,183. Counts per document: `results/1.15.0.csv.gz`, read by `python -m evaluation.published`. 1,900 documents of that half stay unused.
