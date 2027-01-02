@@ -50,6 +50,7 @@ from .rare_misses import rare
 from .same_again import again as said_again
 from .same_person import last_names_alone
 from .second_reader import CERTAIN_KIND, read_again, still_readable, takes_back
+from .short_texts import without_own_words
 from .spoken_values import find_spoken_values
 from .structured import find_structured
 from .tidy_finds import clear_mistake, tidy
@@ -9327,7 +9328,7 @@ class PIIDetector:
         switches = settings.get_enabled_integrations()
         # The model learned English only. In Spanish or German text it takes ordinary words for private ones
         # One Chinese or Korean letter says as much as three Latin ones
-        english = not language_of(text)
+        english = not language_of(text, short=False)
         if english and not text.isascii():
             letters = [1 if ord(c) < 0x250 else -3 if ord(c) > 0x3000 else -1 for c in text if c.isalpha()]
             english = -sum(x for x in letters if x < 0) * 3 <= sum(x for x in letters if x > 0)
@@ -9363,7 +9364,7 @@ class PIIDetector:
             ours = [e for e in entities if self._is_ours(e) and not in_another_script(e.text)]
             back = {id(e) for e, gone in zip(ours, takes_back(text, [(e.start, e.end, e.entity_type) for e in ours], again)) if gone}
             entities = [e for e in entities if id(e) not in back]
-        return entities
+        return without_own_words(text, entities) if english else entities
 
     def _for_the_second_reader(self, entities: List[PIIEntity], spoken_for: List[PIIEntity]) -> List[Tuple[int, int, str, bool]]:
         return [(e.start, e.end, e.entity_type, self._only_a_guess(e, spoken_for)) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
