@@ -156,6 +156,7 @@ def main():
     ap.add_argument("--blocks", type=int, default=4)
     ap.add_argument("--table", type=int, default=96)
     ap.add_argument("--rate", type=float, default=1.5e-3)
+    ap.add_argument("--start", type=Path, help="go on from this net, as saved by this tool, and not from nothing")
     ap.add_argument("--steps", type=int, default=0, help="stop early, to see how fast it is")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
@@ -163,6 +164,9 @@ def main():
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     pages, tests = Pages(args.pages), [(f.name, Pages(f)) for f in args.check]
     model = Reader(args.table, args.width, args.width // 32, args.blocks).to(device)
+    if args.start:
+        with np.load(args.start) as f:
+            model.load_state_dict({k: torch.from_numpy(f[k]) for k in f.files})
     print(f"{sum(p.numel() for p in model.parameters()) / 1e6:.1f} million numbers, {len(pages.words) / 1e6:.1f} million words", flush=True)
     per_round = sum(1 for _ in pages.batches(np.random.default_rng(0)))
     steps = args.rounds * per_round
