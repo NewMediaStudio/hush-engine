@@ -379,7 +379,7 @@ It was written after reading the misses of the practice documents and of the hal
 
 | Texts that still show something | Before | Now |
 |---|---|---|
-| practice documents (Nemotron-PII 7,071, Gretel 2,500) | 107 | 98 |
+| practice documents (Nemotron-PII 7,071, Gretel 2,500) | 107 | 99 |
 | `evaluation.harder`, lines, counts only (187) | 32 | 29 |
 | `evaluation.harder`, documents, counts only (30) | 11 | 10 |
 
