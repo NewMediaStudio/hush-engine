@@ -136,6 +136,13 @@ ROADS = set("street road avenue drive lane boulevard way court place square park
 CALENDAR = set("january february march april may june july august september october november december monday tuesday wednesday thursday friday saturday sunday".split())
 
 
+def bare_street(address):
+    """"14 Maple Drive" to "Maple Drive": people name a street without the house too. As it is when nothing clear is left."""
+    street = re.sub(r" (?:Suite|Apt\.?|Unit) \d+$", "", re.sub(r"^\d+\w?,? ", "", address).split(",")[0])
+    street = re.sub(r" \d+\w?$", "", street).strip()
+    return street if re.search(r"[^\W\d]{4}", street) and not re.search(r"\d", street) and len(street) > 6 else address
+
+
 def ordinary_words(docs, often=3):
     """Words that the documents also write in lower case: with a capital they are no name that the model made up."""
     count = Counter(w for d in docs for w in set(re.findall(r"\b[a-z]+\b", SLOT.sub(" ", d["text"]))))
@@ -158,6 +165,8 @@ def fill(d, r, same=False, ordinary=CALENDAR):
                 value = cast.setdefault("firm", f"{made.last_name(r)} {d['values'][piece].split(' ')[-1]}")
             else:
                 value = cast.setdefault(who, person(r))[kind]
+                if kind == "street" and r.random() < 0.35:
+                    value = bare_street(value)
             if kind != "plain":
                 spans.append([size, size + len(value), LABEL[kind]])
                 parts.append(kind)

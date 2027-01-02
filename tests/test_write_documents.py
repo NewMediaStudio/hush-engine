@@ -42,6 +42,11 @@ def test_places_the_model_made_up_are_unsure_and_ordinary_words_are_not():
     assert [text[a:b] for a, b, _ in spans] == ["Maple Drive", "Quorrington"]
 
 
+def test_a_street_without_its_house():
+    for address, street in {"14 Maple Drive": "Maple Drive", "Calle de Aguado 24": "Calle de Aguado", "5 Puke Street, RD 2": "Puke Street", "15, Raman Path": "Raman Path", "9 Steven Estates Apt. 6": "Steven Estates", "Block 19 Lot 3": "Block 19 Lot 3", "po box 9": "po box 9"}.items():
+        assert w.bare_street(address) == street, address
+
+
 def test_the_prompt_holds_the_values():
     for seed in range(50):
         prompt, values = w.situation(random.Random(seed))
