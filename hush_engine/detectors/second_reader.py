@@ -169,9 +169,9 @@ PAGE = 0.5      # how much the page reader's word counts, beside the two nets th
 
 # How much better a kind has to score than "nothing" before a word is hidden that nothing else found. No dates and times:
 # those it added were opening hours and years
-SURE = {"PERSON": 0.0, "STREET": -1.0, "PLACE": -1.0, "NUMBER": -1.0, "USERNAME": -2.0, "SECRET": 0.0}
+SURE = {"PERSON": -0.5, "STREET": -1.5, "PLACE": -1.5, "NUMBER": -1.5, "USERNAME": -2.0, "SECRET": -0.5}
 # The same for the words of it that are not hidden yet: in "Timestamp 2031-04-02" the date says nothing about "Timestamp"
-SURE_OF_THE_REST = -1.5
+SURE_OF_THE_REST = -2.0
 SURE_IN_SHORT = 0.0     # in a text of fewer than 30 words, where there is less to go by
 # How much better "nothing" has to score, in every word of a find, before the find is taken back: without a digit in it, and with one.
 # Only names, firms and places. Codes and user names stay: in documents of a kind it had not learned from it took too many of
