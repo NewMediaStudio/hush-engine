@@ -20,6 +20,7 @@ from zlib import crc32
 
 import numpy as np
 
+from .packed_table import read_table
 from .structured import Match
 
 KINDS = ["PERSON", "STREET", "PLACE", "NUMBER", "USERNAME", "SECRET", "FIRM", "WHEN", "CONTACT"]
@@ -169,8 +170,11 @@ class WordModel:
 
     def __init__(self, path):
         with np.load(path) as f:
-            self.rows, self.mix, self.start = f["rows"], f["mix"].astype(np.int64), f["start"].astype(np.int64)
-            self.times, self.scale = int(f["times"]), float(f["scale"])
+            p = {k: f[k] for k in f.files}
+        self.rows, self.mix, self.start = read_table(p, "rows"), p["mix"].astype(np.int64), p["start"].astype(np.int64)
+        self.times, self.scale = int(p["times"]), float(p["scale"])
+        # Mixtures that never answer are left out of a packed table: which ones are in it
+        self.live = p["live"].astype(np.int64) if "live" in p else np.arange(len(self.start))
 
     def scores(self, page: Page) -> np.ndarray:
         """[word, kind]: whole numbers, the first column is "nothing"."""
@@ -182,7 +186,8 @@ class WordModel:
         for column in page.rows.T:
             total += self.rows[column]
         total, kinds = total.astype(np.int64), len(KINDS) + 1
-        mixed = np.maximum(total[:, kinds:] + self.start, 0)
+        mixed = np.zeros((len(total), len(self.start)), np.int64)
+        mixed[:, self.live] = np.maximum(total[:, kinds:] + self.start[self.live], 0)
         return total[:, :kinds] * self.times + mixed @ self.mix, mixed
 
     def find(self, text: str, sure=SURE, lean=LEAN, reading=None) -> List[Tuple[int, int, str, float]]:
