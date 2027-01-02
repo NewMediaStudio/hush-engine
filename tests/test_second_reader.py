@@ -109,3 +109,20 @@ def test_hours_years_and_continents_stay_readable(detector, text):
 def test_what_the_reader_is_sure_of_stays_hidden_although_it_looks_ordinary(detector):
     line = "The primary contact for any urgent matters is Ocean, who can be reached at the email below."
     assert hidden(detector, line.join(AROUND), "Ocean")
+
+
+@pytest.mark.parametrize("line,words", [
+    ("In stock: 40 boxes, Refill Point: 12 boxes, Supplier: none so far", "Refill Point"), ("**Expected delay:** Minimal, estimated at 20 minutes, and nobody has to wait outside.", "Minimal"),
+    ("| Spelling Rules | The word must have eight letters, and one of them is a capital |", "Spelling Rules"), ("The tower told both planes to use Runway 27, climb and wait.", "Runway"),
+])
+def test_in_a_line_ordinary_words_stay_readable(detector, line, words):
+    at = line.index(words)
+    assert not any(e.start < at + len(words) and at < e.end for e in detector.analyze_text(line)), [(e.text, e.entity_type) for e in detector.analyze_text(line)]
+
+
+@pytest.mark.parametrize("line,value", [
+    ("Order QX-5581 dated 2031-04-02 for the blue tiles, sent to Tilburnshire by road on Monday.", "Tilburnshire"), ("This contract is subject to the laws of Uruguay, and both sides have read it.", "Uruguay"),
+    ("| Zubeida Quillfeather | 31 | female | second floor | Open | 2031-04-02 |", "Zubeida Quillfeather"),
+])
+def test_in_a_line_it_still_finds_people_and_places(detector, line, value):
+    assert hidden(detector, line, value)
