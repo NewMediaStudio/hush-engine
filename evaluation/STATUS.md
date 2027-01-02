@@ -85,7 +85,7 @@ Four documents fixed, none newly showing on these. The limit of 1.0 was chosen o
 A second net from another start, and the mean of both, gave 47 to 49 documents instead of 47: no gain, so there is one. Many of the documents left are empty form labels ("STATE OF", "[STATE]") that count as private in the set.
 
 ### Needless work, 1 January 2027
-What counted as a gain: at least a tenth less processor time, and the same finds. On 9,571 practice documents every find is the same. On 325 of them, measured three times in turn on a busy computer, processor time per document went from 55 to 66 ms down to 48 to 51 ms on average, and from 131 to 169 ms down to 124 to 135 ms for the slowest twentieth.
+What counted as a gain: at least a tenth less processor time, and the same finds. On 9,571 practice documents every find is the same. On 325 of them, measured twice in turn with all other work of this round in both, processor time per document went from 48 to 41 ms on average, from 32 to 30 ms for the middle one and from 118 to 112 ms for the slowest twentieth.
 - dateparser was asked about every "9:05 PM" and "October 2041". It has to find day, month and year, so it tried two hundred languages for nothing. About 7,000 such texts were given to it, every month with two thirds of the years from 1900 to 2099 and most times of a day: it took none for a date.
 - Presidio's own phone recognizer ran beside ours. Ours knows all its regions.
 What is left is spread out: about 160 patterns for each text (a tenth), the phone numbers of thirty regions (a tenth), the page reader (7%), Apple's name finder (6%).
