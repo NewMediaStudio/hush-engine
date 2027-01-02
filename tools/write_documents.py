@@ -136,6 +136,8 @@ def fill(d, r, same=False):
     """(text, spans, parts): one document with values. `same` keeps those it was written with."""
     _, _, first, last = made._names()
     known, common = {x.lower() for x in (*first, *last)}, set(made._common_words())
+    again = {w for k, v in d["values"].items() if "." in k for w in v.lower().split() if len(w) > 3 and w not in common}
+    own = re.compile("|".join([rf"(?i:\b{re.escape(w)}\b)" for w in sorted(again)] + [OWN.pattern]))
     cast, out, spans, parts, size = {}, [], [], [], 0
     for k, piece in enumerate(SLOT.split(d["text"])):
         if k % 2:
@@ -151,10 +153,10 @@ def fill(d, r, same=False):
                 spans.append([size, size + len(value), LABEL[kind]])
                 parts.append(kind)
             piece = value
-        else:       # what the model made up itself
-            for m in OWN.finditer(piece):
+        else:       # what the model made up itself, and values it wrote again in another case
+            for m in own.finditer(piece):
                 words = m[0].lower().split()
-                if not m[0][0].isalpha() or any(c.isdigit() or c == "@" for c in m[0]) or any(w in known and w not in common and len(w) > 2 for w in words):
+                if any(w in again for w in words) or not m[0][0].isalpha() or any(c.isdigit() or c == "@" for c in m[0]) or any(w in known and w not in common and len(w) > 2 for w in words):
                     spans.append([size + m.start(), size + m.end(), "unsure"])
                     parts.append("unsure")
         out.append(piece)

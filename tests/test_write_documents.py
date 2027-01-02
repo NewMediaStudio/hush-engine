@@ -31,6 +31,11 @@ def test_new_values_are_marked_where_they_stand():
     assert parts.count("nick") == 2 and len({text[a:b] for (a, b, _), part in zip(spans, parts) if part == "nick"}) == 1
 
 
+def test_a_value_written_again_in_another_case_is_unsure():
+    text, spans, parts = w.fill({"text": w.template(TEXT + " ask ferncastle about the room", VALUES), "values": VALUES}, random.Random(2))
+    assert "unsure" in [part for (a, b, _), part in zip(spans, parts) if text[a:b].lower() == "ferncastle"]
+
+
 def test_the_prompt_holds_the_values():
     for seed in range(50):
         prompt, values = w.situation(random.Random(seed))
