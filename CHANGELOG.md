@@ -5,13 +5,55 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.15.0] - Unreleased
+## [1.15.0] - 2027-01-01
 
-Generated, held-back documents that still show something private: 2.1%, from 9.2% in 1.13.1. Real essays: 2.0%, from 2.7%, with 3.5
-false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%.
+Documents that still show something private, from 1.13.1 to this version: on 1,000 documents made by others that nobody had used before, 58.1% to 3.0%. See the README.
 
 ### Added
 
+- Pictures and PDFs in Chinese, Japanese, Korean and Arabic, and from macOS 27 in Hindi. The text recognition read only Latin and Cyrillic letters, so names in other writing stayed readable there. In Chinese, Japanese and Korean only the characters themselves are covered, not the line around them.
+- Whole documents in Chinese (simplified and traditional), Japanese, Korean, Russian, Arabic and Hindi: names, home and work addresses, chat names, passwords behind a label, and phone numbers with their extension. Names are told by what they are made of and where they stand: who speaks in a chat, a form label, a title, the line under a closing formula. First names alone are found where only a person fits: after a greeting, in "X said that", before さん or 한테.
+- Names and home and work addresses in Chinese, Japanese, Russian, Arabic, Portuguese and Dutch are found by where they stand: form fields, columns and lists of people, family members, titles, who is spoken to, and inside Chinese and Japanese sentences without spaces. A name found once is hidden at every later mention: in Russian cases, behind Arabic prefixes, with or without a space, first and last name apart.
+- Dates, times and amounts are hidden in Spanish, Portuguese, French, Italian, German, Dutch, Russian, Arabic, Hindi, Chinese, Japanese and Korean just as in English: 5 marzo 2031, 15h30, 2031年3月5日, 오후 3시 30분, 4.250,00 €, 4,250円.
+- Digits in Arabic, Persian, Hindi and Thai writing count as 0 to 9 for every detector, and a number or email address that touches Chinese, Japanese or Korean letters is found.
+- **A learned model of our own**, built in and on by default (9 MB, no new dependency, no network). It reads a text word by word and hides names, addresses, places, numbers, user names, passwords
+  and dates that the rules leave readable. `enabled_integrations["word_model"] = False` switches it off. Trained on Nemotron-PII (NVIDIA, CC BY 4.0), see `evaluation/README.md`.
+- **The same model drops weak guesses.** In English texts of 40 words or more it removes a name, firm or place that only a guessing source found, when it is certain that every word of it is ordinary text and none is a known name. It never
+  touches money, dates, times, labelled values, exact formats, proven names and their later mentions, or what you added yourself. `enabled_integrations["word_model_cuts"] = False` switches this off.
+- In a form of two columns, a row such as "First Name | Ines" is no longer read as the heading of the table, so the labels below it ("Date of Birth") are not taken for names.
+- Not taken for people any more: the "N" of "N/A", "Dear Valued Customer", the next label after an empty name field, and the names of products, chemicals and drugs, makes of cars, and labels such as "Price per unit".
+- **Fewer values left readable.** A last look covers what the other rules stop short of: `ftp://` and `mailto:` addresses, coordinates without a comma, phone numbers in rare groups, network masks and ports, user names
+  that stand in a sentence ("prepared by rholt"), passwords with a mark in the middle, states after "the laws of", and nicknames. See `detectors/last_gaps.py`. Patterns studied on Nemotron-PII (NVIDIA, CC BY 4.0).
+- **Less ordinary text is covered.** Finds are cut back to the value: no more "The" of the next sentence, "or via", "submitted by", "blood type" or the next label. Labels taken for places or firms ("Building Permit"),
+  product codes, units and keys of a file taken for user names ("ITM003", "50Hz", "request_date"), and phrases such as "Bill of Lading" or "Monthly Sales Figures" stay readable. See `detectors/tidy_finds.py`.
+- Names and home addresses in Chinese, Japanese, Korean, Cyrillic, Arabic, Thai, Greek, Hebrew and Hindi writing inside English documents: after a label, beside the same name in Latin letters, in the shape of a name, and at every later mention.
+- **Names that are also words** (Grace, Hope, Mark, Baker, Young, Price): hidden where the words around leave only a person, such as a title, a label, a greeting, a column or list of people, a last name next to it, an email address
+  with the same name, or "Price said". Every later mention follows. "Mark the box", "May 2026", "Young people" and "Price: 20" stay readable, also where they were hidden before.
+- **Whole names:** every part of a name with particles, several last names or a double last name ("Thaís dos Santos Queirós", "Sanne van den Heuvelink"), capitals of
+  all Latin alphabets, nicknames ("goes by", "call me", in quotes or brackets), and later mentions in small letters, in capitals or without accents.
+- **Names English does not know:** words with letters such as ț, ł, ğ, ø or ậ, two unknown names inside a sentence, and one name after "managed by" or before "said".
+- **Addresses after words that announce them** ("resides at", "Address:", "delivered to") in any country's order, without a known street word or postcode. Indian
+  addresses, and street words in small letters ("5 Harrow viaduct").
+- **All parts of an address:** flat, floor, staircase, building, district, postcode and country beside a street or town that was found, and whole addresses of many
+  countries told by their parts ("Trg Vrta 5/III, 10000 Zagreb, Croatia", "Flat 4, Block C, ...").
+- **Rare wordings:** birth dates in words, Roman numerals or other languages, staff and badge numbers after the word, passport numbers with letters near travel words,
+  IPv6 addresses with a port or mask, IP addresses with a mask, and passwords named after the value ("... as the password") or made of plain words.
+- **Spanish, Portuguese, French, Italian, German and Dutch documents:** names with titles, initials and particles ("Dra.", "mw. A.R. van Dijk"), names after family words,
+  nicknames, addresses in each language's own way, birth dates, staff, case and account numbers after their labels. The words are in `data/languages/`. Ordinary words of
+  these languages, such as German nouns, are covered less often. English documents are not affected.
+- **National numbers** of China, Taiwan, Korea, Japan, Russia, India, Mexico, Spain, Portugal, Brazil, Italy, France and Arabic-speaking countries, by shape or after a label.
+- **Customer, case and staff numbers, logins, passwords and phone extensions** after their labels in Russian, Arabic, Hindi, Chinese, Japanese and Korean, and the file numbers of courts there.
+- **Numbers and codes whose label nobody thought of**, in documents that are not in English: a code is hidden for its shape and its place, unless the words beside it say that it is a page, a standard, a version, an article for sale or a quantity.
+- **Codes with Arabic letters in them** ("٦١٣٨/ق/٢٠٣١") and user names in Chinese, Japanese, Korean, Russian, Arabic and Hindi sentences.
+- **About a sixth less time per document:** the patterns for phone numbers are kept instead of compiled again for each number.
+- **Number plates, professional licences, health cards, accounts, logins and access cards** in Spanish, Portuguese, French, Italian, German and Dutch documents, and numbers named inside a sentence ("o chamado 613821 foi fechado").
+- **Emails with mistakes or disguises**, such as `a..b@host.org` and `a.b[at]host(dot)org`.
+- `evaluation/values_in_layouts.py` tests invented addresses, passports, birth dates, badges, network addresses and passwords in many wordings.
+- `evaluation/names_in_layouts.py` tests invented names in 54 layouts.
+- **Numbers without a label:** customer, order, case, ticket, booking and other reference numbers are found by their shape or a word such as "my case 48316", also in lists and quotes. Order numbers of up to five digits stay readable. A number found once is hidden again when it is spaced differently, shortened, or named by its last digits.
+- **Handles:** user names on social networks with or without @, and logins made of a first and a last name.
+- **Passports:** numbers anywhere near a mention of travel papers, and the machine-readable lines. One-time codes, and network addresses with a range, mask or port.
+- `python -m evaluation.study` scores the engine on a file of outside documents and counts the documents that still show each type.
 - **Whole addresses:** hidden from the house number to the postcode or country. New: rare street words, flat numbers on either side, houses with a name instead of a number, numbered highways, spelled-out house numbers, PO boxes, military addresses, plot, block and stair numbers, and the usual forms of about thirty countries. Also in capitals, without capitals, and broken over lines anywhere.
 - **Addresses in parts:** a street, town, region or postcode that stands alone in a form, JSON, XML, HTML, YAML, a log, a table column, SQL, vCard, X12 or HL7 is hidden because of its label. A town is found after words such as "born in" and "lives in".
 - **Places by context:** "located in", "the city of", a town before its state, region, country or postcode, tables of two columns, and address blocks with one part per line.
@@ -32,7 +74,6 @@ false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%
 - Names found in part are completed, titles after them included ("Peggy Stone, DDS"). Names in email headers.
 - `python -m evaluation.insights` explains a test run in about 40 lines: which step lost each value, which detector raised each false alarm, and trends in the benchmark archive. Values appear only as shapes.
 - `python -m evaluation --docs` runs your own practice documents.
-- `tools/train_lgbm_ner.py --plain-text` trains on real sentences without personal details.
 
 ### Changed
 
@@ -41,7 +82,11 @@ false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%
 - Labels such as "Account number:" and "-year-old" stay readable beside a hidden value.
 
 ### Fixed
+- Pictures: PNG, JPEG and HEIC only, whatever the file is called, and text under transparent parts is no longer kept in the saved copy
 
+- **Web addresses at the end of a sentence** are hidden. A full stop, a closing bracket or a "/" after the address used to leave all of it readable.
+- **Names inside file names, logins and codes:** a name found once is hidden in "Vossk_1040.pdf", "scan-vossk-2.png" and "LunaraVossk7" too. In pictures, PDFs and
+  spreadsheets this also works when the name stands in another block of text, on another page or in another column.
 - **Names beside firms and places:** a company or place match no longer swallows the name next to it.
 - **False alarms:** company patterns ignored their own capitals, so "went to the group" was hidden as a company. The same for places ("moved to Leeds" now hides only "Leeds"). Company names inside a sentence, which got lost in such a match, are now found.
 - Password hashes after a label ("NT hash:") are hidden, and ordinary words behind a password label stay hidden.
@@ -52,6 +97,12 @@ false alarms per essay instead of 5.0. Real essays in lower case: 8.7%, from 94%
 - **Contact address:** the security, licensing and conduct pages and the package named addresses at a domain that is not ours. The right one is studio@wearenewmedia.com.
 - **Documents:** `docs/PII_REFERENCE.md` is rewritten from what the engine finds today, and a test checks each of its examples.
 - **Letopis (optional):** it works with tokenizers 1.0, released on 15 December 2026, which new installs on Python 3.11 and later get. Before, the model did not load and scans ran without it. Version 1.0 no longer says where in the text a token is, so the engine works that out itself, with the same results as before.
+
+### Removed
+- The tests, tools and results that used student essays from a Kaggle competition. Its rules allow no commercial use. The word and name lists that were counted from them stay
+- The five small LightGBM models from February 2026 (names, places, firms, addresses, dates) and the tools that trained them. The address and company checks keep their written rules, and the engine's own word model does the rest.
+  The setting `lgbm_ner` no longer does anything, and the `lightgbm` package is not needed for the tests or to work on the engine
+- `hush_engine.calibration`, which nothing started
 
 ## [1.13.1] - 2026-12-30
 

@@ -772,7 +772,7 @@ def detect_pii(text):
                         'which', 'when', 'where', 'what', 'who', 'whom', 'whose',
                         'blind', 'subject', 'matter', 'areas', 'type', 'types',
                         'part', 'section', 'chapter', 'figure', 'table', 'step',
-                        # Additional high-confidence LightGBM false positives
+                        # Additional high-confidence false positives
                         'challenge', 'strategies', 'criteria', 'although', 'because',
                         'since', 'while', 'whether', 'unless', 'until', 'once',
                         'after', 'before', 'during', 'among', 'across', 'within',

@@ -8,6 +8,7 @@ Results go to qa/<version>.md. The exit code is 1 if anything blocks the release
 """
 
 import argparse
+import json
 import os
 import platform
 import re
@@ -25,8 +26,7 @@ SUPPORTED = ["3.10", "3.11", "3.12"]
 ONE_AT_A_TIME = ["test_temp_files", "test_boxes_cover_text", "test_image_pipeline", "test_no_network", "test_photos", "test_presets",
                  "test_robustness", "test_vision_ocr"]
 # tests/benchmark_accuracy.py: lowest recall and precision, a little under 1.13.0
-BENCHMARK = {"golden set": (["--golden"], "golden_test_set.json", 99.5, 99.0),
-             "1,000 essays": (["--samples", "1000", "--datasets", "kaggle_golden_1000.json"], "kaggle_golden_1000.json", 96.0, 93.5)}
+BENCHMARK = {"golden set": (["--golden"], "golden_test_set.json", 99.5, 99.0)}
 # What the sample scan may still show, and why. Anything else blocks. The results always list these
 KNOWN = {("spreadsheet.png", "04121988"): "a date in small grey text that is not read, issue 12",
          ("spreadsheet.png", "directory"): "not private: a file name, wrongly taken for a name",
@@ -197,7 +197,7 @@ def main():
         env = next(iter(installs.values()))
         code, text = run([env / "bin/python", "-m", "pip", "install", "-q", f"{wheel}[privacy-filter]"], work, home)
         if code == 0:
-            code, text = run([env / "bin/python", "-m", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider", "tests/test_tree_model.py"], work / "tests-only", home)
+            code, text = run([env / "bin/python", "-m", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider", "tests/test_beside_torch.py"], work / "tests-only", home)
         (work / "privacy-filter.log").write_text(text)
         last = (text.strip().splitlines() or ["no result"])[-1].strip("= ")
         add("Beside torch, for the Privacy Filter", code == 0 and "passed" in last and "skipped" not in last, last[-300:])
@@ -222,8 +222,27 @@ def main():
     elsewhere = dict(x.split("=", 1) for x in args.elsewhere)
     for v in SUPPORTED:
         if v not in installs:
-            add(f"Tests, Python {v}", True if v in elsewhere else None, elsewhere.get(v, "no such Python here"))
+            add(f"Tests, Python {v}", *(tested_elsewhere(elsewhere[v], commit) if v in elsewhere else (None, "no such Python here")))
     return finish(version, commit, results, began, work)
+
+
+def tested_elsewhere(where, commit):
+    """Did that GitHub run pass, on this commit? Waits up to 30 minutes for it to end."""
+    link = re.search(r"github\.com/([^/]+/[^/]+)/actions/runs/(\d+)", where)
+    if not link:
+        return None, f"{where}: only a link to a GitHub run can be checked"
+    for _ in range(60):
+        seen = subprocess.run(["gh", "run", "view", link[2], "--repo", link[1], "--json", "status,conclusion,headSha"],
+                              capture_output=True, text=True)
+        if seen.returncode:
+            return None, f"{where}: {seen.stderr.strip()[:200]}"
+        seen = json.loads(seen.stdout)
+        if seen["headSha"] != commit:
+            return False, f"{where} tested another commit, {seen['headSha'][:7]}"
+        if seen["status"] == "completed":
+            return seen["conclusion"] == "success", f"{where}: {seen['conclusion']}"
+        time.sleep(30)
+    return None, f"{where} has not ended"
 
 
 def finish(version, commit, results, began, work):

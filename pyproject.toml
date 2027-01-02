@@ -112,7 +112,6 @@ dev = [
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
     "scikit-learn>=1.3.0",
-    "lightgbm>=4.0.0",           # trains the classifiers; the tests compare the engine's answers with it
     "ruff>=0.6.0",
 ]
 
@@ -132,7 +131,7 @@ version = {attr = "hush_engine.detection_config.VERSION"}
 [tool.setuptools.package-data]
 # Paths are relative to each package and do not recurse, so model and data
 # directories have to be listed explicitly.
-hush_engine = ["*.json", "*.txt", "models/lgbm/*.txt", "models/lgbm/*.json", "data/*.txt", "data/popular_names/*.json"]
+hush_engine = ["*.json", "*.txt", "models/words/*", "data/*.txt", "data/*.json", "data/languages/*.json", "data/popular_names/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

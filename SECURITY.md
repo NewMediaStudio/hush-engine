@@ -18,8 +18,8 @@ We acknowledge reports within 72 hours and coordinate disclosure from there.
 
 | Version | Supported |
 |---------|-----------|
-| 1.13.x  | Yes       |
-| < 1.13  | No        |
+| 1.15.x  | Yes       |
+| < 1.15  | No        |
 
 Upgrade to the latest minor release for security fixes.
 

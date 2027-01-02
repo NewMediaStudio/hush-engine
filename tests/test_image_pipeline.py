@@ -13,6 +13,7 @@ from hush_engine.ocr import VisionOCR
 from hush_engine.detectors import PIIDetector
 from hush_engine.anonymizers import ImageAnonymizer
 from PIL import Image, ImageDraw, ImageFont
+import pytest
 
 
 def create_test_screenshot(output_path: str):
@@ -170,6 +171,66 @@ def test_a_saved_pdf_keeps_its_page_size(tmp_path):
     before, after = pdfinfo_from_path(str(sample)), pdfinfo_from_path(str(tmp_path / "out.pdf"))
     assert after["Pages"] == before["Pages"]
     assert after["Page size"].split()[:3] == before["Page size"].split()[:3]
+
+
+@pytest.mark.parametrize("kind", ["png", "pdf"])
+def test_a_name_is_hidden_in_the_names_of_attachments_too(tmp_path, kind):
+    """The name and the attachments are separate blocks of text: "Brennan_1040_2025.pdf"."""
+    from hush_engine.ui.file_router import FileRouter
+    router, copy = FileRouter(), tmp_path / f"out.{kind}"
+    sample = Path(__file__).parent / f"data/samples/exports/email-financial.{kind}"
+    found = router.detect(str(sample))["detections"]
+    save = router.save_scrubbed_image if kind == "png" else router.save_scrubbed_pdf
+    save(str(sample), str(copy), found, list(range(len(found))))
+    left = " ".join(b["text"] for b in router.detect(str(copy))["all_text_blocks"]).lower()
+    assert "brennan" not in left and "8879" in left
+
+
+def draw(text, path):
+    """A picture of the text, drawn by macOS: it joins Arabic letters and orders Hindi ones, which PIL does not."""
+    from AppKit import (NSAttributedString, NSBitmapImageRep, NSColor, NSFont, NSFontAttributeName, NSGraphicsContext,
+                        NSMakeRect, NSRectFill)
+    picture = NSBitmapImageRep.alloc().initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel_(  # noqa: E501
+        None, 1400, 500, 8, 4, True, False, "NSDeviceRGBColorSpace", 0, 0)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.setCurrentContext_(NSGraphicsContext.graphicsContextWithBitmapImageRep_(picture))
+    NSColor.whiteColor().set()
+    NSRectFill(NSMakeRect(0, 0, 1400, 500))
+    NSAttributedString.alloc().initWithString_attributes_(
+        text, {NSFontAttributeName: NSFont.systemFontOfSize_(40)}).drawInRect_(NSMakeRect(50, 50, 1300, 400))
+    NSGraphicsContext.restoreGraphicsState()
+    picture.representationUsingType_properties_(4, None).writeToFile_atomically_(str(path), True)
+
+
+def test_wide_brackets_are_read_as_normal_ones(tmp_path):
+    draw("電話（347）555-0291", tmp_path / "phone.png")
+    assert "(347)555-0291" in VisionOCR().extract_text(str(tmp_path / "phone.png"))[0].text.replace(" ", "")
+
+
+@pytest.mark.parametrize("text, private, kept", [
+    ("本日は佐々木美咲さんから電話がありました。\n会員番号: 8841-2207\n来週また連絡します。", ["佐々木", "美咲", "8841"], ["電話", "来週"]),
+    ("昨天王小明先生来过办公室。\n客户编号：8841-2207\n我们下周再联系。", ["王小明", "8841"], ["办公室", "下周"]),
+    ("이름: 김민준\n회원번호: 8841-2207\n다음 주에 다시 연락드리겠습니다.", ["김민준", "8841"], ["이름", "연락"]),
+    ("Имя: Анна Петрова\nНомер клиента: 8841-2207\nМы свяжемся с вами на следующей неделе.", ["Петрова", "8841"], ["неделе"]),
+    ("الاسم: سامر الطحان\nرقم العميل: 8841-2207\nسنتصل بكم الأسبوع القادم.", ["سامر", "الطحان", "8841"], ["القادم"]),
+    ("नाम: राहुल शर्मा\nग्राहक संख्या: 8841-2207\nहम अगले सप्ताह फिर संपर्क करेंगे।", ["राहुल", "शर्मा", "8841"], ["सप्ताह"]),
+], ids=["Japanese", "Chinese", "Korean", "Russian", "Arabic", "Hindi"])
+def test_pictures_in_other_writing(tmp_path, text, private, kept):
+    """Before 1.15.0 the text recognition read Latin and Cyrillic letters only."""
+    import Vision
+
+    from hush_engine import FileRouter
+    known, _ = Vision.VNRecognizeTextRequest.alloc().init().supportedRecognitionLanguagesAndReturnError_(None)
+    if "राहुल" in text and "hi-IN" not in known:
+        pytest.skip("macOS reads Hindi from version 27")
+    source, saved = tmp_path / "source.png", tmp_path / "saved.png"
+    draw(text, source)
+    router = FileRouter()
+    found = router.detect_pii_image(str(source))["detections"]
+    router.save_scrubbed_image(str(source), str(saved), found, list(range(len(found))))
+    read = "\n".join(line.text for line in VisionOCR().extract_text(str(saved)))
+    assert not [value for value in private if value in read], read
+    assert not [word for word in kept if word not in read], read
 
 
 def main():

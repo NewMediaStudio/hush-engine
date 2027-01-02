@@ -7,5 +7,6 @@
   {"text": "PATIENT: MARIA LOPEZ\nDEAR MARIA LOPEZ, your visit is booked.", "private": ["MARIA LOPEZ"], "was": "names in capitals"},
   {"text": "\ud83d\ude00\ud83d\ude00 Hello, this is Linda Chen from the office.", "private": ["Linda Chen"], "was": "an emoji moved every later position"},
   {"text": "She lives at 482 Oak Hill Avenue, Suite 12\nDenver, CO 80271 with her son.", "private": ["482 Oak Hill Avenue", "Denver, CO 80271"], "was": "an address over two lines"},
-  {"text": "key: sk-proj-Ab3dEf6hIj9kLmN0pQr5tUv8xYz1", "private": ["sk-proj-Ab3dEf6hIj9kLmN0pQr5tUv8xYz1"], "was": "only the start of a key was hidden"}
+  {"text": "key: sk-proj-Ab3dEf6hIj9kLmN0pQr5tUv8xYz1", "private": ["sk-proj-Ab3dEf6hIj9kLmN0pQr5tUv8xYz1"], "was": "only the start of a key was hidden"},
+  {"text": "Attached for Michael Brennan: Brennan_1040_2025.pdf, Scan-Brennan-2.png, TaxBrennan2025.pdf", "private": ["Brennan"], "was": "a last name in the name of a file"}
 ]

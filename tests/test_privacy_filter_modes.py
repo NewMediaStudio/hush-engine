@@ -93,7 +93,7 @@ class DetectionConfigRoundtripTests(unittest.TestCase):
         self.assertEqual(self.cfg.get_privacy_filter_contested_band(), [0.45, 0.75])
 
     def test_default_excluded_entities_has_phone(self):
-        # Default ships with PHONE_NUMBER excluded because the Kaggle ablation
+        # Default ships with PHONE_NUMBER excluded because the 2026-04-23 ablation
         # showed PF regressing phone F1 by 5.71 pp.
         excluded = self.cfg.get_privacy_filter_excluded_entities()
         self.assertIn("PHONE_NUMBER", excluded)
@@ -154,7 +154,6 @@ class PersonRecognizerModeTests(unittest.TestCase):
         from hush_engine.detectors.person_recognizer import PersonRecognizer
         # Disable all heavy models so __init__ + load() stay fast.
         defaults = dict(
-            use_lgbm_ner=False,
             use_nltagger=False,
             use_spacy=False,
             use_gliner=False,
@@ -188,42 +187,42 @@ class PersonRecognizerModeTests(unittest.TestCase):
 
     def test_has_contested_span_skips_on_high_conf(self):
         pr = self._make(privacy_filter_contested_band=(0.45, 0.75))
-        detections = [("X", 0, 1, 0.9, "lgbm")]  # above early exit
+        detections = [("X", 0, 1, 0.9, "names_db")]  # above early exit
         self.assertFalse(pr._has_contested_span(detections, found_high_conf=True))
 
     def test_has_contested_span_fires_on_band(self):
         pr = self._make(privacy_filter_contested_band=(0.45, 0.75))
-        detections = [("X", 0, 1, 0.6, "lgbm")]  # in band
+        detections = [("X", 0, 1, 0.6, "names_db")]  # in band
         self.assertTrue(pr._has_contested_span(detections, found_high_conf=False))
 
     def test_has_contested_span_false_below_band(self):
         pr = self._make(privacy_filter_contested_band=(0.45, 0.75))
-        detections = [("X", 0, 1, 0.3, "lgbm")]  # below band
+        detections = [("X", 0, 1, 0.3, "names_db")]  # below band
         self.assertFalse(pr._has_contested_span(detections, found_high_conf=False))
 
     def test_has_contested_span_respects_custom_band(self):
         pr = self._make(privacy_filter_contested_band=(0.2, 0.4))
-        detections = [("X", 0, 1, 0.3, "lgbm")]  # in custom band
+        detections = [("X", 0, 1, 0.3, "names_db")]  # in custom band
         self.assertTrue(pr._has_contested_span(detections, found_high_conf=False))
 
     def test_apply_veto_keeps_high_confidence(self):
         pr = self._make(privacy_filter_mode="veto")
         # High-conf Hush span, PF silent. Should be kept regardless.
-        dets = [("Alice", 0, 5, 0.88, "lgbm")]
+        dets = [("Alice", 0, 5, 0.88, "names_db")]
         pf_spans = []  # PF found nothing
         kept = pr._apply_veto(dets, pf_spans, text="Alice went home.")
         self.assertEqual(kept, dets)
 
     def test_apply_veto_drops_low_conf_unconfirmed(self):
         pr = self._make(privacy_filter_mode="veto")
-        dets = [("Alice", 0, 5, 0.55, "lgbm")]
+        dets = [("Alice", 0, 5, 0.55, "names_db")]
         pf_spans = []
         kept = pr._apply_veto(dets, pf_spans, text="Alice went home.")
         self.assertEqual(kept, [])
 
     def test_apply_veto_keeps_low_conf_when_pf_confirms(self):
         pr = self._make(privacy_filter_mode="veto")
-        dets = [("Alice", 0, 5, 0.55, "lgbm")]
+        dets = [("Alice", 0, 5, 0.55, "names_db")]
         pf_spans = [(0, 5, 0.99)]  # PF detected exactly the same span
         kept = pr._apply_veto(dets, pf_spans, text="Alice went home.")
         self.assertEqual(kept, dets)
@@ -248,7 +247,7 @@ class PersonRecognizerModeTests(unittest.TestCase):
             privacy_filter_arbiter=arbiter,
             min_confidence=0.55,
         )
-        dets = [("Alice", 0, 5, 0.55, "lgbm")]  # low conf, PF silent
+        dets = [("Alice", 0, 5, 0.55, "names_db")]  # low conf, PF silent
         kept = pr._apply_veto(dets, pf_spans=[], text="Alice went home.")
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][0], "Alice")
@@ -263,7 +262,7 @@ class PersonRecognizerModeTests(unittest.TestCase):
             privacy_filter_mode="veto",
             privacy_filter_arbiter=lambda *a: None,  # drop
         )
-        dets = [("Alice", 0, 5, 0.55, "lgbm")]
+        dets = [("Alice", 0, 5, 0.55, "names_db")]
         kept = pr._apply_veto(dets, pf_spans=[], text="Alice went home.")
         self.assertEqual(kept, [])
 

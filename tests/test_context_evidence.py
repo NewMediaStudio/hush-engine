@@ -73,11 +73,11 @@ def test_no_names(text):
 
 
 @pytest.mark.parametrize("text,part,expected", [
-    ("Due Mon, 15 Oct 2024.", "15 Oct 2024", "Due #."),
-    ("On the 15th day of July, 2024", "July, 2024", "On the #"),
+    ("Due Wed, 23 Oct 2024.", "23 Oct 2024", "Due #."),
+    ("On the 17th day of May, 2023", "May, 2023", "On the #"),
     ("at 10:35:45 PM EST sharp", "10:35:45", "at # sharp"),
     ("log 14:23:00.001 ok", "14:23:00", "log # ok"),
-    ("log 18:23:45Z ok", "18:23", "log # ok"),
+    ("log 07:41:16Z ok", "07:41", "log # ok"),
     ("Signed on 20240915.", "", "Signed on #."),
 ])
 def test_whole_times(text, part, expected):

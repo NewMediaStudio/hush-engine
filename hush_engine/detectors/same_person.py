@@ -16,7 +16,7 @@ from hush_engine.data.names_database import get_names_database
 from hush_engine.data.negative_gazetteer import is_negative_match
 
 from .addresses import _UP, _everyday
-from .name_evidence import _AMBIGUOUS, _MORE_OFTEN_A_THING, _unusual
+from .name_evidence import _AMBIGUOUS, _MORE_OFTEN_A_THING, _name_words, _unusual
 from .names_addresses import _MONTH, _NOT_NAMES, _ROLES, _TEAM
 from .structured import Match
 
@@ -141,7 +141,11 @@ _PARTICLES = re.compile(r"(?<![^\W_])(?:(?i:van|von|de|del|della|di|da|dos|la|el
 
 
 def last_names_alone(text: str, people: Iterable[Tuple[int, int, str]]) -> Iterator[Match]:
-    names, known, handles = get_names_database(), _last_names(text, people), _handles(text)
+    people = list(people)
+    document = NamesOfADocument()
+    document.add(text, people)
+    yield from document.in_codes(text)
+    names, known, handles = get_names_database(), document.last, _handles(text)
     if not known and not handles:
         return
     small = _small_words(text)
@@ -166,7 +170,7 @@ def last_names_alone(text: str, people: Iterable[Tuple[int, int, str]]) -> Itera
         if not capital:
             # "actor=vossk", "notes_vossk.txt", "held by vossk"; not a word in a sentence
             joined = before[-1:] in ("_", ".", "/", "-", "@", "=") or text[b:b + 1] in ("_", "@")
-            if not _OWNED_BY.search(before) and (common or len(bare) < 4 or not joined):
+            if not _OWNED_BY.search(before) and (_also_a_word(word) or len(bare) < 4 or not joined):
                 continue
         elif common and len(bare) < 4:
             continue
@@ -181,3 +185,69 @@ def last_names_alone(text: str, people: Iterable[Tuple[int, int, str]]) -> Itera
         if capital and (particles := _PARTICLES.search(text[max(0, a - 12):a])):
             a -= len(particles.group())
         yield Match(a, b, "PERSON", 0.8, "last_name_alone")
+
+
+# --- One document in several pieces: blocks of a picture, pages, cells -----------------------
+
+_CODE = re.compile(r"(?<![\w.\-])(?=[\w.\-]*[_.\-\d]|[\w.\-]*[^\W\d_][A-ZÀ-ÖØ-Þ])[\w.\-]{4,}")
+_PIECE = re.compile(rf"[{_UP}]?[a-zß-öø-ÿ]+|[{_UP}]+(?![a-zß-öø-ÿ])")
+
+
+def _also_a_word(word: str) -> bool:
+    return _everyday(word) or word.lower() in _name_words() or word.lower() in _THINGS
+
+
+class NamesOfADocument:
+    """First and last names found anywhere in a document, to look for in all of it.
+
+    `add` takes each piece of text with what was found there, `matches` gives the places where
+    one of those names stands alone or is a whole part of a file name, login or code:
+    "Vossk_1040.pdf", "scan-vossk-2.png", "LunaraVossk7".
+    """
+
+    def __init__(self):
+        self.last: Dict[str, bool] = {}
+        self.first: Set[str] = set()
+        self.in_files: Set[str] = set()      # last words of anything taken for a name: enough inside a file name or code
+
+    def add(self, text: str, people: Iterable[Tuple[int, int, str]]) -> None:
+        people = list(people)
+        names, small = get_names_database(), _small_words(text)
+        for name, sure in _last_names(text, people).items():
+            self.last[name] = self.last.get(name, False) or sure
+        for a, b, _ in people:
+            words = re.findall(_PART, text[a:b])
+            first = _title(words[0]) if words else ""
+            last = _bare(words[-1]) if 1 < len(words) < 5 else ""
+            if len(last) > 3 and _usable(words[-1]) and not _also_a_word(words[-1]) and words[-1].lower() not in small:
+                self.in_files.add(last)
+            if len(words) > 1 and len(first) > 2 and names.is_first_name(first) and not _also_a_word(first) and first.lower() not in _AMBIGUOUS | _MORE_OFTEN_A_THING:
+                self.first.add(_bare(first))
+
+    def add_last(self, name: str) -> None:
+        """A last name by itself, from a column that holds nothing else."""
+        if _usable(name) and len(_bare(name)) > 2:
+            self.last[_bare(name)] = True
+
+    def matches(self, text: str) -> Iterator[Match]:
+        if not self.last and not self.first and not self.in_files:
+            return
+        yield from self.in_codes(text)
+        for m in _ANY.finditer(text):
+            word = re.sub(r"['’][sS]$", "", m.group())
+            bare = _bare(word)
+            if word[0].isupper() and len(bare) > 2 and not _also_a_word(word) and (bare in self.last or bare in self.first):
+                yield Match(m.start(), m.start() + len(word), "PERSON", 0.8, "last_name_alone")
+
+    def in_codes(self, text: str) -> Iterator[Match]:
+        for m in _CODE.finditer(text):
+            code = m.group()
+            strong = bool(re.search(r"[_\d]|\.[a-z]{2,4}$", code))
+            for piece in _PIECE.finditer(code):
+                word, bare = piece.group(), _bare(piece.group())
+                if len(bare) < 2 or not (bare in self.last or bare in self.first or bare in self.in_files):
+                    continue
+                # "stone-built", "long_term": a name that is also a word needs its capital and a file name or code around it
+                if (_also_a_word(word) or len(bare) < 4) and not (word[0].isupper() and strong and self.last.get(bare)):
+                    continue
+                yield Match(m.start() + piece.start(), m.start() + piece.end(), "PERSON", 0.8, "last_name_alone")

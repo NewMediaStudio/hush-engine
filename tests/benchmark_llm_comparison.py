@@ -157,8 +157,6 @@ def find_datasets() -> dict:
         "sample_3000.json",
         "synthetic_golden.json",
         "golden_test_set.json",
-        "kaggle_golden_1000.json",
-        "kaggle_pii.json",
         "holdout_test_set.json",
         "pii_dataset_2.parquet",
     ]
@@ -266,7 +264,7 @@ def run_privacy_filter(rows: list, dataset_name: str, store: ResultStore):
 
     Uses the HF token-classification pipeline directly (not via Hush's
     PIIDetector) so the row reports what the OpenAI model produces on its own,
-    independent of Hush's regex/LightGBM layers. Per-type metrics are computed
+    independent of Hush's other layers. Per-type metrics are computed
     against the same ground truth as every other row in the comparison table.
     """
     model_id = "openai-privacy-filter"

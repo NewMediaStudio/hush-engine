@@ -32,7 +32,6 @@ source venv/bin/activate
 
 # Install in development mode
 pip install -e ".[dev]"
-brew install libomp  # LightGBM, which the tests compare with
 
 # Run tests
 python -m pytest tests/

@@ -336,12 +336,6 @@ class FeedbackAnalyzer:
         return output_path
 
 
-def analyze_and_report(feedback_path: str = None) -> Dict[str, Any]:
-    """Convenience function to run analysis and print report"""
-    analyzer = FeedbackAnalyzer(feedback_path)
-    return analyzer.print_report()
-
-
 def main():
     """CLI entry point"""
     feedback_path = sys.argv[1] if len(sys.argv) > 1 else None

@@ -53,6 +53,15 @@ _DIGIT_RUN = re.compile(r"(?<![A-Za-z0-9])[\dlI|O]{2,}(?:[ \-][\dlI|O]{2,})*(?![
 _LOOKALIKES = str.maketrans("lI|O", "1110")
 
 
+# A word, or a single Chinese, Japanese or Korean character: those lines have few spaces or none
+_CJK = "\u3005-\u3007\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff"
+_WORD = re.compile(f"[{_CJK}]|[^\\s{_CJK}]+")
+
+
+# Vision sometimes writes "(347)" with the wide brackets of Chinese and Japanese
+_WIDE = {c: c - 0xFEE0 for c in range(0xFF01, 0xFF5F)}
+
+
 def _fix_digits(text):
     """Letters misread for digits, corrected without changing the length."""
     def fix(m):
@@ -125,6 +134,11 @@ class VisionOCR:
         if not os.path.exists(image_path):
             raise FileNotFoundError(f"Image not found: {image_path}")
 
+        from ..pictures import checked_file
+        with checked_file(image_path) as checked:
+            return self._extract_text(checked)
+
+    def _extract_text(self, image_path: str) -> List[TextDetection]:
         # Apply preprocessing if enabled (improves OCR on scanned/noisy documents)
         processed_path = image_path
         temp_file = None
@@ -255,6 +269,9 @@ class VisionOCR:
         request = Vision.VNRecognizeTextRequest.alloc().init()
         request.setRecognitionLevel_(level)
         request.setUsesLanguageCorrection_(True)
+        # Without this, Vision reads Latin and Cyrillic letters only and turns other writing into noise.
+        # The fast mode knows only Latin letters.
+        request.setAutomaticallyDetectsLanguage_(level == Vision.VNRequestTextRecognitionLevelAccurate)
         handler = Vision.VNImageRequestHandler.alloc().initWithCIImage_options_(ci_image, None)
         success, _ = handler.performRequests_error_([request], None)
         if not success:
@@ -265,7 +282,7 @@ class VisionOCR:
             candidates = observation.topCandidates_(1)
             if not candidates:
                 continue
-            text = _fix_digits(str(candidates[0].string()))
+            text = _fix_digits(str(candidates[0].string()).translate(_WIDE))
             box = observation.boundingBox()
             line = self.vision_to_pil_coords(
                 (box.origin.x, box.origin.y, box.size.width, box.size.height), height, width, padding=self.bbox_padding)
@@ -277,13 +294,14 @@ class VisionOCR:
     def _character_boxes(self, candidate, text, line, width, height):
         """One box per character: that of the word it belongs to.
 
-        Vision knows where words are, not letters. Guessing letters from the
+        In Chinese, Japanese and Korean, which Vision places one by one, its own.
+        In other writing Vision knows where words are, not letters. Guessing letters from the
         line's width leaves parts of a match showing, because letters differ in
         width. A word without a position gets the whole line.
         """
         boxes: List[Tuple[float, float, float, float]] = [line] * len(text)
         margin = (line[3] - line[1]) * 0.08 + 1
-        for word in re.finditer(r"\S+", text):
+        for word in _WORD.finditer(text):
             # Vision counts UTF-16 units, Python counts characters
             start = len(text[:word.start()].encode("utf-16-le")) // 2
             length = len(word.group().encode("utf-16-le")) // 2

@@ -72,6 +72,7 @@ except ImportError:
 
 from .. import presets, spreadsheet
 from ..anonymizers import ImageAnonymizer, SpreadsheetAnonymizer
+from ..detectors.same_person import NamesOfADocument
 from ..image_optimizer import optimize_image
 from ..pdf import PDFProcessor
 
@@ -93,9 +94,7 @@ from dataclasses import dataclass
 
 from PIL import Image
 
-from ..heic import register as _register_heic
-
-_register_heic()
+from ..pictures import open_picture
 
 # Maximum number of parallel workers for PDF page processing
 # Limit to avoid memory pressure (each page is ~10-20MB at 400 DPI)
@@ -453,6 +452,29 @@ def supplement_ocr_with_pdf_text(ocr_detections: list, pdf_blocks: list,
         print(f"  PDF text supplement: {len(supplementary)} blocks added (OCR missed)", file=sys.stderr)
 
     return list(ocr_detections) + supplementary
+
+
+def _names_elsewhere(regions: List[Tuple[int, MergedTextRegion, list]]) -> List[Dict[str, Any]]:
+    """Names found in one block of text, hidden in the other blocks and pages too.
+
+    Each block is read by itself, so "Vossk_1040.pdf" in a list of attachments says
+    nothing about a person until another block names her. `regions` holds the page, the
+    block and what was found in it.
+    """
+    document, found = NamesOfADocument(), []
+    for _, region, entities in regions:
+        document.add(region.text, [(e.start, e.end, e.pattern_name or "") for e in entities if e.entity_type == "PERSON"])
+    for page, region, entities in regions:
+        hidden = [(e.start, e.end) for e in entities]
+        for m in document.matches(region.text):
+            if any(a <= m.start and m.end <= b for a, b in hidden):
+                continue
+            hidden.append((m.start, m.end))
+            found.append({
+                'entity_type': 'PERSON', 'subtype': None, 'text': region.text[m.start:m.end], 'confidence': m.score,
+                'bbox': get_bbox_for_entity(m.start, m.end, region), 'page': page
+            })
+    return found
 
 
 def _wanted(detections: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -883,7 +905,7 @@ class FileRouter:
         _expiry_candidates = _reconstruct_card_expiry(ocr_detections)
 
         # Detect PII in merged text regions using user's locale preferences
-        pii_detections = []
+        pii_detections, regions = [], []
         user_locales = self.get_user_locales()
         for merged_region in merged_regions:
             entities = self.detector.analyze_text(
@@ -891,6 +913,7 @@ class FileRouter:
                 locales=user_locales,
                 auto_detect_locale=(user_locales is None)
             )
+            regions.append((1, merged_region, entities))
 
             for entity in entities:
                 # Calculate bounding box spanning the relevant original detections
@@ -935,8 +958,7 @@ class FileRouter:
         # Detect faces if enabled
         if detect_faces:
             try:
-                from PIL import Image
-                img = Image.open(input_path)
+                img = open_picture(input_path)
                 face_detections = self.face_detector.detect_faces(img)
                 for face in face_detections:
                     # Convert bbox tuple to array format [x1, y1, x2, y2] expected by frontend
@@ -953,8 +975,7 @@ class FileRouter:
 
         # Detect QR codes
         try:
-            from PIL import Image
-            img = Image.open(input_path)
+            img = open_picture(input_path)
             qr_detections = self.qr_detector.detect_qr_codes(img)
             for qr in qr_detections:
                 # Convert bbox tuple to array format [x1, y1, x2, y2] expected by frontend
@@ -972,8 +993,7 @@ class FileRouter:
 
         # Detect barcodes
         try:
-            from PIL import Image
-            img = Image.open(input_path)
+            img = open_picture(input_path)
             barcode_detections = self.barcode_detector.detect_barcodes(img)
             for barcode in barcode_detections:
                 # Convert bbox tuple to array format [x1, y1, x2, y2] expected by frontend
@@ -993,8 +1013,7 @@ class FileRouter:
         if SPATIAL_FILTER_AVAILABLE and pii_detections and all_text_blocks:
             try:
                 # Get image dimensions for spatial context
-                from PIL import Image
-                img = Image.open(input_path)
+                img = open_picture(input_path)
                 page_width, page_height = img.size
 
                 # Create spatial context with all text detections
@@ -1014,6 +1033,7 @@ class FileRouter:
             except Exception as e:
                 print(f"Spatial filtering error (continuing without): {e}", file=sys.stderr)
 
+        pii_detections += [{k: v for k, v in d.items() if k != 'page'} for d in _names_elsewhere(regions)]
         return {
             'detections': _wanted(pii_detections),
             'all_text_blocks': all_text_blocks
@@ -1027,7 +1047,8 @@ class FileRouter:
         detect_faces: bool,
         detect_qr: bool,
         detect_barcodes: bool,
-        pdf_text_blocks: Optional[list] = None
+        pdf_text_blocks: Optional[list] = None,
+        regions: Optional[list] = None
     ) -> Tuple[int, List[Dict], List[Dict], Tuple[float, float]]:
         """
         Process a single PDF page for PII detection.
@@ -1043,6 +1064,7 @@ class FileRouter:
             detect_qr: Whether to detect QR codes
             detect_barcodes: Whether to detect barcodes
             pdf_text_blocks: Optional supplementary text blocks from pdfplumber
+            regions: Optional list that gets each block of text with what was found in it
 
         Returns:
             Tuple of (page_num, page_detections, page_text_blocks, page_dimensions)
@@ -1081,6 +1103,8 @@ class FileRouter:
                 locales=user_locales,
                 auto_detect_locale=(user_locales is None)
             )
+            if regions is not None:
+                regions.append((page_num, merged_region, entities))
 
             for entity in entities:
                 # Calculate bounding box spanning the relevant original detections
@@ -1254,6 +1278,7 @@ class FileRouter:
         all_text_blocks = []
         page_dimensions = {}  # Track actual page dimensions for spatial filtering
         failed_pages = []
+        regions: list = []
 
         # Process pages in parallel for better performance
         with ThreadPoolExecutor(max_workers=MAX_PDF_WORKERS) as executor:
@@ -1267,7 +1292,8 @@ class FileRouter:
                     detect_faces,
                     detect_qr,
                     detect_barcodes,
-                    pdf_text_by_page.get(page_num)
+                    pdf_text_by_page.get(page_num),
+                    regions
                 ): page_num
                 for page_num, page_image in enumerate(page_images, start=1)
             }
@@ -1337,6 +1363,7 @@ class FileRouter:
             except Exception as e:
                 print(f"Spatial filtering error (continuing without): {e}", file=sys.stderr)
 
+        all_detections += _names_elsewhere(regions)
         return {
             'detections': _wanted(all_detections),
             'all_text_blocks': all_text_blocks,
@@ -1407,7 +1434,7 @@ class FileRouter:
         labels = [detections[i].get('replacement') for i in selected_indices]
 
         # Load and redact
-        img = Image.open(input_path)
+        img = open_picture(input_path)
         if selected_bboxes:
             scrubbed = self.image_anonymizer.redact_regions(img, selected_bboxes, color=redaction_color, labels=labels)
         else:
@@ -1533,6 +1560,7 @@ class FileRouter:
         # Detect PII
         pii_regions = []
         pii_count = 0
+        regions = []
 
         for merged_region in merged_regions:
             entities = self.detector.analyze_text(
@@ -1540,6 +1568,7 @@ class FileRouter:
                 locales=user_locales,
                 auto_detect_locale=(user_locales is None)
             )
+            regions.append((1, merged_region, entities))
             if entities:
                 for entity in entities:
                     entity_bbox = get_bbox_for_entity(
@@ -1551,19 +1580,23 @@ class FileRouter:
                     pii_count += 1
                     print(f"  → Found {entity.entity_type}: '{entity.text}'")
 
+        for extra in _names_elsewhere(regions):
+            pii_regions.append(extra['bbox'])
+            pii_count += 1
+
         print(f"  → Total: {len(pii_regions)} regions with PII")
 
         # Redact
         output_path = self.get_output_path(input_path)
 
         if pii_regions:
-            img = Image.open(input_path)
+            img = open_picture(input_path)
             scrubbed = self.image_anonymizer.redact_regions(img, pii_regions)
             without_metadata(upright(scrubbed, img)).save(output_path)
             print(f"  → Saved to: {output_path}")
         else:
             # No PII found, just copy
-            img = Image.open(input_path)
+            img = open_picture(input_path)
             without_metadata(upright(img, img)).save(output_path)
             print(f"  → No PII detected, copied to: {output_path}")
 

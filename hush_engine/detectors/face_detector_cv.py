@@ -269,7 +269,8 @@ class FaceDetector:
         Returns:
             List of FaceDetection objects
         """
-        image = Image.open(image_path)
+        from ..pictures import open_picture
+        image = open_picture(image_path)
         return self.detect_faces(image)
 
 
