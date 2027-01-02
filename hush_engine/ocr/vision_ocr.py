@@ -335,7 +335,9 @@ class VisionOCR:
             again = self._read_again(ci_image, box, width, height)
             slack = box[3] - box[1]
             all_of_it = again and min(d.bbox[0] for d in again) <= box[0] + slack and max(d.bbox[2] for d in again) >= box[2] - slack
-            kept += again if all_of_it else again + [line for line in lines if line.confidence >= 0.3]
+            if not all_of_it:
+                again += [line for line in lines if line.confidence >= 0.3]
+            kept += [line for line in again if not any(_covered(line.bbox, d.bbox) for d in kept)]
         return kept
 
     def _read_area(self, ci_image, area, height, level=None) -> List[TextDetection]:
