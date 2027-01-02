@@ -97,7 +97,7 @@ None of their texts or values are in this repository. `python -m evaluation.stud
 - **No other model's answers** were used, and none of Gretel's documents.
 - **Choices** (size, thresholds) were made on one in thirty documents held out from training, half of them with other values, and on clean texts.
 
-**The second reader** (`hush_engine/detectors/second_reader.py`) reads the text again with one small net (`page_reader.py`, 13 MB) that sees up to 512 words together and what the rules hid among them.
+**The second reader** (`hush_engine/detectors/second_reader.py`) reads the text again with one small net (`page_reader.py`, 7 MB) that sees up to 512 words together and what the rules hid among them.
 It hides more words that were missed, and takes back firms and places when it is certain that every word of them is ordinary. It never takes back a person, a code, a user name, a number, a date, money, health,
 a country, or a word near "religion", "ethnicity" and the like. Texts of fewer than 12 words are left alone, and below 40 words nothing is taken back.
 
@@ -109,7 +109,8 @@ a country, or a word near "religion", "ethnicity" and the like. Texts of fewer t
 python tools/train_word_model.py TRAIN.jsonl --held-out FOLDER      # write the held-out part
 python tools/train_word_model.py TRAIN.jsonl --documents 90000 --mix 0.75 1.0 0.7     # about 20 minutes, 8 GB of disk space for a while
 python tools/prepare_page_reader.py TRAIN.jsonl FOLDER                # what the page reader learns from, with what the rules find
-python tools/train_page_reader.py FOLDER NET.npz --rounds 3           # needs PyTorch. `page_reader.pack` makes the file that ships
+python tools/train_page_reader.py FOLDER NET.npz --rounds 3           # needs PyTorch. `page_reader.pack` turns it into whole numbers
+python tools/pack_models.py TRAIN.jsonl WHOLE PACKED                   # from the whole files that training wrote to the small ones that ship
 python -m evaluation.word_model DOCS.jsonl --without-model --save rules.json          # with and without the model
 python -m evaluation.word_model DOCS.jsonl --compare rules.json
 python -m evaluation.needless DOCS.jsonl                            # which rules hide text that protects nobody

@@ -62,6 +62,34 @@ Tried without gain on the page reader (scripts on the branch `reader-harder`):
 - Harder texts (one case, no line breaks, no labels, misread letters, parts of a page), 80,804 of them, three rounds from two starts. On practice documents made harder the same way the net told private words apart much better
   (at 500 ordinary words taken it missed 1,133 private ones instead of 1,669), but the engine hardly gained: 181 of 3,071 documents showed something instead of 183, and on the documents as they are 49 instead of 46. The aim was 10% fewer. What is left there is probably not for this net to solve.
 
+### Smaller model files (`detectors/packed_table.py`), 1 January 2027
+21.8 MB to 10.9 MB. Counted as a gain before the first run: under 20 MB, no document newly showing something, no slower. Where the room was:
+- 13 of the 32 mixtures of the word model stopped answering early in training and still hold their starting noise. They answer to fewer than 1 word in 2,000, so they are left out. This alone changes nothing measurable.
+- A third of the rows of the page reader's table were never met in the training texts and hold starting noise as well. They read as zeros now.
+- Rows met less often get coarser steps: 1.23 times for every four times rarer. How often was counted on the training texts.
+
+On the real engine, against the single page reader with whole files. The steps were chosen on these documents, out of three settings, so they flatter it a little.
+
+| | Whole files | Packed | Fixed / newly showing |
+|---|---|---|---|
+| 3,071 Nemotron-PII: documents showing something | 46 | 46 | 0 / 0 |
+| 4,000 Nemotron-PII | 50 | 49 | 1 / 0 |
+| 2,500 by Gretel | 8 | 8 | 0 / 0 |
+| False alarms per document, the same rows | 0.637, 0.721, 0.606 | 0.638, 0.722, 0.607 | |
+
+`evaluation.names_that_are_words`: still none uncovered.
+
+What did not work, measured while the two other nets were still there (9,571 documents, before: 47, 50 and 10 show something):
+- Every value in 4 bits: 46, 52, 12. In 3 bits: 48, 50, 14.
+- Coarser steps for both files (`--words 3 --page 0.04`): one more document shows something.
+
+Judged by the second reading alone on 1,960 documents, and not tried on the whole engine:
+- Half as many rows, folded: the loss nearly doubles.
+- The page reader's starting noise taken out of every row: its loss goes from 48.6 to 70.6. The net uses the noise to tell words apart.
+- A book of 256 entries for every 2 or 4 columns (product quantization): 36 and 88 words on the other side of the limit, against 11 to 17 for these files, and no smaller.
+
+To train again or to pack with other steps, take the whole files from the commit before the packed ones. Starting the word model's mixtures with less noise in the next training may save this room from the start.
+
 ### Rare shapes (`detectors/rare_misses.py`) and plain mistakes (`detectors/tidy_finds.py`)
 Rules for web addresses with a space, coordinates without a comma, short numbers to call, user names after a role, half-hidden codes and a few more. Metres taken for an age, CAS numbers, "TBD" and the like are no longer hidden.
 The rules were written after reading the misses in the first three rows and in 9,071 more Nemotron training documents, so those rows flatter them. The 1,586 documents of the fourth row were among them too: we first wrote that their texts had not been read, which was wrong. Only the last row is a fair check.

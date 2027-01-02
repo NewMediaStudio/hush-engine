@@ -12,13 +12,14 @@ The next version, after 1.15.0.
 ### Added
 - User names made of two words with a dot, PINs inside a sentence, tracking codes written as `name=code`, long hashes, and order, invoice and ticket numbers
 - Phone numbers that a narrow column cuts short: "(212) 555-01..."
-- A second reading of English texts, built in and on by default (13 MB, no new dependency, no network). A small net sees the whole page and what the rules found in it, hides more of what was missed,
+- A second reading of English texts, built in and on by default (7 MB, no new dependency, no network). A small net sees the whole page and what the rules found in it, hides more of what was missed,
   and takes back firms and places that are ordinary words. `enabled_integrations["second_reader"] = False` switches it off. See `evaluation/README.md`
 - A second look at small pictures at twice their size, for small, faint text (#12)
 - A user name, code, number or last name that was hidden once is hidden again where it stands without its label. Nicknames, extensions and "LAST NAME ... FIRST NAME ..."
 - Web addresses with a space in them, coordinates without a comma, short numbers to call, user names after a role ("your supervisor, rholt"), and the rest of a code that was hidden only in part
 
 ### Changed
+- The learned models take 11 MB on disk instead of 22 (`detectors/packed_table.py`, `tools/pack_models.py`). Files with whole tables still load
 - Years of a report or a budget, "3-5 business days", numbers of standards and trouble codes are no longer hidden
 - Metres ("3m x 1m"), age ranges, CAS numbers, months and short forms such as "TBD" are no longer taken for private values
 - PDF pages too large for 400 DPI, such as A0, get a lower resolution and keep their size on paper. They used to stop with an error (#5)
