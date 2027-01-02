@@ -4,7 +4,6 @@ from PIL import Image,ImageDraw,ImageFont
 from hush_engine.ocr.vision_ocr import VisionOCR
 W,H,dpi=map(int,sys.argv[1:4])
 import hush_engine.ocr.vision_ocr as M
-if len(sys.argv)>4: M.LONGEST_SIDE=int(sys.argv[4])
 random.seed(W);im=Image.new("RGB",(W,H),"white");d=ImageDraw.Draw(im);at=[]
 NAMES="Sarah Mitchell,James Chen,Ana Ruiz,Tom Becker,Lea Roth,Peter Novak,Maria Silva,Omar Haddad,Ingrid Olsen,Paul Weber".split(",")
 v=VisionOCR();v_=Image.new("RGB",(400,100),"white");v.extract_text_from_image(v_) if hasattr(v,"extract_text_from_image") else None

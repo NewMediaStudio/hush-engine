@@ -12,5 +12,5 @@ jobs:
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -e ".[dev]"
       - run: |
-          for s in "10298 14557 311" "9360 13240 400" "3400 4400 400" "4677 6614 400" "4677 6614 400 4500" "6614 9354 400" "4400 6800 400" "4400 6800 400 4500"; do python probe.py $s 2>/dev/null; done
+          for s in "10298 14557 311" "4677 6614 400" "4400 6800 400"; do python probe.py $s 2>/dev/null; done
           pytest -q tests/test_large_pictures.py 2>&1 | grep -E "^E  |passed|failed" | cut -c1-900

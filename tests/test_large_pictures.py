@@ -25,7 +25,7 @@ def test_text_is_read_where_it_stands(size):
     for text, (left, top, right, bottom) in expected.items():
         assert any(line.text.startswith(text) and line.bbox[0] <= left + 8 and line.bbox[1] <= top + 8
                    and line.bbox[2] >= right - 8 and line.bbox[3] >= bottom - 8 and line.bbox[3] - line.bbox[1] < 150
-                   for line in lines), (text, [(line.text, line.bbox) for line in lines])
+                   for line in lines), (text, [(line.text[:22], line.confidence, [round(x) for x in line.bbox]) for line in lines if abs(line.bbox[1] - top) < 60])
 
 
 

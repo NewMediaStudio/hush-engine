@@ -10,7 +10,7 @@ from typing import List, Optional, Tuple
 
 from PIL import Image
 
-from hush_engine.vision_request import LONGEST_SIDE, perform
+from hush_engine.vision_request import perform
 
 try:
     import Vision
@@ -43,6 +43,8 @@ SMALL_PICTURE = 2500
 # A very large picture is also read in parts of this size, which share a strip wide enough for most lines. macOS 15 and 26
 # garble small text in parts of 5,000, and find next to nothing in the whole picture
 PART, SHARED = 4000, 1500
+LARGE_PICTURE = 6000
+SURE = 0.9
 
 
 def _covered(inner, outer) -> bool:
@@ -268,7 +270,7 @@ class VisionOCR:
             larger = ci_image.imageByApplyingTransform_(CGAffineTransformMakeScale(2, 2))
             detections += [line for line in self._read(larger, width, height, self.vision_level)
                            if line.confidence >= 0.3 and not any(_covered(line.bbox, d.bbox) for d in detections)]
-        if max(width, height) > LONGEST_SIDE:
+        if max(width, height) > LARGE_PICTURE:
             detections = self._with_parts(detections, ci_image, width, height)
         fast = Vision.VNRequestTextRecognitionLevelFast
         if self.vision_level == fast:
@@ -299,12 +301,18 @@ class VisionOCR:
                         (cut if at_edge else found).append(line)
         kept = []
         for line in found:
-            if not any(_covered(line.bbox, d.bbox) for d in kept):
+            if line.confidence >= SURE and not any(_covered(line.bbox, d.bbox) for d in kept):
                 kept.append(line)
-        # Anything else is read again by itself, at full size: lines that only the whole picture shows, and cut lines once joined
-        for box, lines in [(d.bbox, [d]) for d in whole] + _joined(cut):
-            if not any(_covered(box, d.bbox) for d in kept):
-                kept += self._read_again(ci_image, box, width, height) or lines
+        # Everything else is read again by itself at full size, which works best: lines Vision was not sure about, cut lines
+        # once joined, and lines that only the whole picture shows
+        unsure = [(d.bbox, [d]) for d in sorted(found, key=lambda d: -d.confidence) if d.confidence < SURE]
+        for box, lines in unsure + _joined(cut) + [(d.bbox, [d]) for d in whole]:
+            if any(_covered(box, d.bbox) for d in kept):
+                continue
+            again = self._read_again(ci_image, box, width, height)
+            slack = box[3] - box[1]
+            all_of_it = again and min(d.bbox[0] for d in again) <= box[0] + slack and max(d.bbox[2] for d in again) >= box[2] - slack
+            kept += again if all_of_it else again + lines
         return kept
 
     def _read_area(self, ci_image, area, height) -> List[TextDetection]:
