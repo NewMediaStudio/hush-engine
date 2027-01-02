@@ -20,6 +20,7 @@ from .context_evidence import find_by_context, places_again, rest_of_addresses
 from .free_codes import find_free_codes, rest_of_codes, same_again
 from .known_words import known
 from .labelled_ids import find_columns, find_labelled_ids, whole_code
+from .labels_abroad import find_labelled_columns, labels_abroad
 from .last_gaps import gaps
 from .lower_case import lower_case_names, lower_case_places
 from .name_evidence import (
@@ -42,7 +43,7 @@ from .ordinary_text import (
     respect_capitals,
     without_labels,
 )
-from .other_scripts import other_scripts
+from .other_scripts import in_another_script, other_scripts
 from .own_words import find_in_own_language, language_of, ordinary_here
 from .place_parts import find_place_columns, find_place_parts
 from .rare_misses import rare
@@ -9356,7 +9357,8 @@ class PIIDetector:
                         for m in found if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
                         and not any(x < m.end and m.start < y for x, y in left_alone) and not clear_mistake(m.entity_type, text[m.start:m.end], text, m.start, m.kind))
         if again and switches.get("word_model_cuts"):
-            ours = [e for e in entities if self._is_ours(e)]
+            # It learned English only: what it says about Korean or Arabic letters inside an English text is chance
+            ours = [e for e in entities if self._is_ours(e) and not in_another_script(e.text)]
             back = {id(e) for e, gone in zip(ours, takes_back(text, [(e.start, e.end, e.entity_type) for e in ours], again)) if gone}
             entities = [e for e in entities if id(e) not in back]
         return entities
@@ -9388,7 +9390,7 @@ class PIIDetector:
     @staticmethod
     def _column_matches(original_text: str, offsets) -> List:
         # Tabs and rows of spaces are gone from the normalized text, and they hold a table together
-        found = find_columns(original_text) + find_place_columns(original_text) + find_word_columns(original_text) + find_people_columns(original_text)
+        found = find_columns(original_text) + find_place_columns(original_text) + find_word_columns(original_text) + find_people_columns(original_text) + find_labelled_columns(original_text)
         if offsets is None:
             return found
         spans = [(m, *offsets.to_normalized(m.start, m.end)) for m in found]
@@ -9407,6 +9409,7 @@ class PIIDetector:
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
         known += written_facts(text)
+        known += labels_abroad(text)
         known += numbers_by_place(text, [*entities, *exact, *known])
         known += other_scripts(text, [(x.start, x.end) for x in [*people, *known]])
         known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])

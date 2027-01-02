@@ -61,6 +61,28 @@ Tried and dropped:
 - Taking back people at a lower limit: it uncovered 146 of 1,600 invented people called Glen, Price or Will Black, which the document scores did not show.
 - Dates and times: what it added were opening hours and years.
 
+### The second reader and other writing systems, 1 January 2027
+The second reader learned English only, but it also judged Korean, Chinese and Arabic names inside an English log or record, and took some of them back after the rules had found them.
+It now leaves everything alone that holds letters of another script. On the outside study in fourteen languages, part "check" (only counts were looked at):
+
+| | Documents still showing something | Full names missed, all languages |
+|---|---|---|
+| Korean, 103 documents | 27.2% to 22.3% | 62 to 43 of 2,104 |
+
+No other language changed on "check", nor did the ordinary text covered. On "read", where the cause was found, Korean went from 11.5% to 9.6% and Japanese from 11.1% to 5.6%.
+### Nicknames, badges and staff numbers in other languages (`detectors/labels_abroad.py`), 1 January 2027
+A table of labels in twelve languages besides English showed the gap: nearly every label for a nickname in Spanish, French, Italian and Chinese, and every label for an access card in Spanish, Portuguese, Dutch and German left a value readable.
+The labels were written by hand, without the study. A nickname may be any word after its label; a number needs three digits.
+
+| Outside study, documents still showing something | read | check, only counts seen |
+|---|---|---|
+| Spanish | 10.0% to 10.0% | 22.4% to 18.4% |
+| French | 10.3% to 7.7% | 7.9% to 5.3% |
+| Preferred names missed, all languages | 2 to 1 of 52 | 13 to 9 of 32 |
+
+Ordinary text covered did not change in any language. Headings of columns and sentences such as "alle nennen mich Fritzi" are covered too, but changed nothing on the study.
+Left out on purpose: labels that ask how to address somebody (稱呼, 호칭, "Anrede"), because "Mr" or a job title stands there most of the time, and 通称, Italian "detto" and Spanish "alias", which things have as well.
+
 ## 1.15.0: the release test (1 January 2027)
 1,000 more of the held-back Nemotron-PII documents that nobody had used, one run each of 1.13.1 and of the code to be released, with the rules fixed before it: 58.1% (54.9 to 61.0) still showing something before,
 3.0% (2.0 to 4.2) now. 551 documents fixed, one newly showing. Values missed: 44 of 5,183. Counts per document: `results/1.15.0.csv.gz`, read by `python -m evaluation.published`. 1,900 documents of that half stay unused.

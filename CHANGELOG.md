@@ -18,9 +18,11 @@ The next version, after 1.15.0.
 - A reader that sees the whole page, as part of the second reading (13 MB)
 - A user name, code, number or last name that was hidden once is hidden again where it stands without its label. Nicknames, extensions and "LAST NAME ... FIRST NAME ..."
 - Web addresses with a space in them, coordinates without a comma, short numbers to call, user names after a role ("your supervisor, rholt"), and the rest of a code that was hidden only in part
+- Nicknames, badge numbers and staff numbers after a label, under the heading of a column or after "call me" in fourteen languages
 
 ### Changed
 - Limits for model size, file size and local paths are tested, and GitHub runs all checks for pull requests into `engine-*` branches too
+- The second reader, which learned English only, no longer uncovers names and addresses in other writing systems inside an English text
 - Years of a report or a budget, "3-5 business days", numbers of standards and trouble codes are no longer hidden
 - Metres ("3m x 1m"), age ranges, CAS numbers, months and short forms such as "TBD" are no longer taken for private values
 - PDF pages too large for 400 DPI, such as A0, get a lower resolution and keep their size on paper. They used to stop with an error (#5)
