@@ -38,12 +38,12 @@ def test_a_value_written_again_in_another_case_is_unsure():
 
 def test_places_the_model_made_up_are_unsure_and_ordinary_words_are_not():
     docs = [{"text": "the timestamp is late", "values": {}}] * 3
-    text, spans, _ = w.fill({"text": "Timestamp: Monday. The van left Maple Drive for Quorrington.", "values": {}}, random.Random(2), ordinary=w.ordinary_words(docs))
-    assert [text[a:b] for a, b, _ in spans] == ["Maple Drive", "Quorrington"]
+    text, spans, _ = w.fill({"text": "Timestamp: Monday. The van left Quillfern Drive for Quorrington.", "values": {}}, random.Random(2), ordinary=w.ordinary_words(docs))
+    assert [text[a:b] for a, b, _ in spans] == ["Quillfern Drive", "Quorrington"]
 
 
 def test_a_street_without_its_house():
-    for address, street in {"14 Maple Drive": "Maple Drive", "Calle de Aguado 24": "Calle de Aguado", "5 Puke Street, RD 2": "Puke Street", "15, Raman Path": "Raman Path", "9 Steven Estates Apt. 6": "Steven Estates", "Block 19 Lot 3": "Block 19 Lot 3", "po box 9": "po box 9"}.items():
+    for address, street in {"14 Quillfern Drive": "Quillfern Drive", "Calle de Aguado 24": "Calle de Aguado", "5 Puke Street, RD 2": "Puke Street", "15, Raman Path": "Raman Path", "9 Steven Estates Apt. 6": "Steven Estates", "Block 19 Lot 3": "Block 19 Lot 3", "po box 9": "po box 9"}.items():
         assert w.bare_street(address) == street, address
 
 

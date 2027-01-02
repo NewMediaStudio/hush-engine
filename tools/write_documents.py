@@ -137,7 +137,7 @@ CALENDAR = set("january february march april may june july august september octo
 
 
 def bare_street(address):
-    """"14 Maple Drive" to "Maple Drive": people name a street without the house too. As it is when nothing clear is left."""
+    """"14 Quillfern Drive" to "Quillfern Drive": people name a street without the house too. As it is when nothing clear is left."""
     street = re.sub(r" (?:Suite|Apt\.?|Unit) \d+$", "", re.sub(r"^\d+\w?,? ", "", address).split(",")[0])
     street = re.sub(r" \d+\w?$", "", street).strip()
     return street if re.search(r"[^\W\d]{4}", street) and not re.search(r"\d", street) and len(street) > 6 else address
