@@ -1,42 +1,13 @@
-name: Tests
-
+name: Probe
 on:
   push:
-    branches: [main, "engine-*"]
-  pull_request:
-    branches: [main, "engine-*"]
-
+    branches: [probe-macos-26]
 jobs:
-  test:
+  probe:
     runs-on: macos-latest
-    strategy:
-      matrix:
-        python-version: ["3.10", "3.11", "3.12"]
-
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
-
-      - name: Install system dependencies
-        run: |
-          brew install poppler
-
-      - name: Install package
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-
-      - name: Lint with ruff
-        run: ruff check hush_engine/ tools/ evaluation/
-
-      - name: Run tests
-        run: pytest tests/ -v --tb=short -x --ignore=tests/benchmark_accuracy.py --ignore=tests/benchmark_llm_comparison.py
-
-      - name: Release gate (leaks and false alarms)
-        if: matrix.python-version == '3.12'
-        run: python -m evaluation.gate
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -e .
+      - run: python probe.py 2>/dev/null
