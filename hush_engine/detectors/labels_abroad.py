@@ -53,9 +53,10 @@ _CALL_ME = [re.compile(p, re.IGNORECASE) for p in (
     r"(?P<v>[\u3041-\u30ff\u3400-\u9fff]{2,6}?)(?:と|って)(?:呼んで|呼ばれ)", r"(?<![가-힣])(?P<v>[가-힣]{2,5}?)(?:이라고|라고)[ ](?:불러|부르|불립)")]
 # A form that was left empty, or that asks how to speak to somebody
 _NOTHING = re.compile(
-    r"(?i:none|null|n/?a|nil|ninguno|ninguna|no|sin|nenhum|nenhuma|n[ãa]o|nessun[oa]?|aucune?|non|sans|kein(?:e|er)?|nein|geen|nee|niet|ohne|wie|nicht|как|нет|не|отсутствует|لا|لا يوجد|بدون|نفس|नहीं|कोई|वही|無|无|没有|沒有|同上|なし|特になし|同じ|없음|없습니다|동일|"
+    r"(?i:none|null|n/?a|nil|ninguno|ninguna|no|s[ií]|sim|oui|ja|yes|да|是|はい|네|예|sin|nenhum|nenhuma|n[ãa]o|nessun[oa]?|aucune?|non|sans|kein(?:e|er)?|nein|geen|nee|niet|ohne|wie|nicht|как|нет|не|отсутствует|لا|لا يوجد|بدون|نفس|नहीं|कोई|वही|無|无|没有|沒有|同上|なし|特になし|同じ|없음|없습니다|동일|"
     r"herr|frau|se[ñn]ora?|sra?\.?|senhora?|signora?|monsieur|madame|meneer|mevrouw|господин|госпожа|السيدة?|श्री|श्रीमती|先生|女士|小姐|true|false|optional|opcional|facoltativo|facultatif|selbes|mismo|mesmo|stesso|same|unknown|string|text|str|varchar)(?![^\W\d_])")
-# "Apodo del proyecto", "नाम": a label goes on, or money and dates stand where a number was asked for
+# Dates and money. A year is one too ("Le badge 2024 du festival"), unless it fills the field by itself
+_YEAR = re.compile(r"(?:19|20)\d\d")
 _NO_CODE = re.compile(r"(?:19|20)\d\d-\d\d-\d\d|\d{1,2}[./]\d{1,2}[./](?:19|20)\d\d|\d{1,3}(?:[.,]\d{3})*[.,]\d\d$")
 
 
@@ -67,7 +68,7 @@ def _found(text: str) -> Iterator[Match]:
         if value and len(words) < 4 and not _NOTHING.match(value):
             yield Match(m.start("v"), m.start("v") + len(value), "PERSON", 0.9, "nickname_label")
     for m in _CODES.finditer(text):
-        if len(re.findall(r"\d", m["v"])) > 2 and not _NO_CODE.fullmatch(m["v"]):
+        if len(re.findall(r"\d", m["v"])) > 2 and not _NO_CODE.fullmatch(m["v"]) and not (_YEAR.fullmatch(m["v"]) and not re.match(r"[\"'*_ ]*(?:[\n|;,，、}]|$)", text[m.end("v"):])):
             yield Match(*m.span("v"), "ID", 0.9, "badge_label")
 
 

@@ -52,6 +52,7 @@ def test_columns_and_sentences(detector, text, values):
 
 
 @pytest.mark.parametrize("text", [
+    "The badge 2024 edition is sold out.", "Badge: 2024 winners", "Der Ausweis 2031 wird kleiner.", "Matricola 2024 per i corsi.", "工号 2024 年起改为六位。", "Apodo: sí",
     "项目,工号要求,数量\n螺丝,无,300", "叫我怎么办才好。", "Nennen Sie mir bitte einen Termin.", "Me dicen que el pedido llega mañana.", "사람들은 그것을 기적이라고 불렀다.", "On m'appelle souvent pour des renseignements.",
     "Alcunha: nenhuma", "Spitzname: keiner", "Surnom : aucun", "Bijnaam: geen", "Soprannome: nessuno", "Прозвище: нет", "昵称：无", "あだ名：なし", "애칭: 없음", "الكنية: لا يوجد", "Nombre preferido: No indicado",
     "El apodo del proyecto cambió en 2031.", "Der Ausweis ist 10 Jahre gültig.", "Le badge doit rester visible.", "門禁卡請放在櫃台。", "출입증을 꼭 지참해 주세요.", "Пропуск нужно показать на входе.", "Il tesserino va esibito all'ingresso.",
