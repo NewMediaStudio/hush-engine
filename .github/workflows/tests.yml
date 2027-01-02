@@ -13,4 +13,5 @@ jobs:
       - run: pip install -q -e ".[dev]"
       - run: |
           for s in "10298 14557 311" "4677 6614 400" "4400 6800 400"; do python probe.py $s 2>/dev/null; done
+          python near.py 2>/dev/null
           pytest -q tests/test_large_pictures.py 2>&1 | grep -E "^E  |passed|failed" | cut -c1-900

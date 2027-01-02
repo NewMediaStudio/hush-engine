@@ -301,11 +301,12 @@ class VisionOCR:
         if max(width, height) > LARGE_PICTURE:
             seen += [line for area in _parts(width, height) for line in self._read_area(ci_image, area, height, fast)]
         for line in seen:
-            if line.confidence < 0.3 or any(_covered(line.bbox, d.bbox) for d in detections):
+            doubtful = line.confidence < 0.3
+            if (doubtful and max(width, height) <= LARGE_PICTURE) or any(_covered(line.bbox, d.bbox) for d in detections):
                 continue
             again = self._read_again(ci_image, line.bbox, width, height)
             # Text read poorly still beats text not read at all
-            detections.extend(again or [_roomier(line, width, height)])
+            detections.extend(again or ([] if doubtful else [_roomier(line, width, height)]))
         return detections
 
     def _with_parts(self, whole, ci_image, width, height) -> List[TextDetection]:
@@ -320,8 +321,7 @@ class VisionOCR:
                 near = y2 - y1
                 at_edge = (left and x1 < left + near) or (top and y1 < top + near / 2) or (
                     right < width and x2 > right - near) or (bottom < height and y2 > bottom - near / 2)
-                if line.confidence >= 0.3:
-                    (cut if at_edge else found).append(line)
+                (cut if at_edge else found).append(line)
         kept = []
         for line in found:
             if _sure(line) and not any(_covered(line.bbox, d.bbox) for d in kept):
@@ -335,7 +335,7 @@ class VisionOCR:
             again = self._read_again(ci_image, box, width, height)
             slack = box[3] - box[1]
             all_of_it = again and min(d.bbox[0] for d in again) <= box[0] + slack and max(d.bbox[2] for d in again) >= box[2] - slack
-            kept += again if all_of_it else again + lines
+            kept += again if all_of_it else again + [line for line in lines if line.confidence >= 0.3]
         return kept
 
     def _read_area(self, ci_image, area, height, level=None) -> List[TextDetection]:
@@ -355,8 +355,8 @@ class VisionOCR:
         # The fast mode's box can be half as high as the text
         left, top = max(0, int(x1 - margin)), max(0, int(y1 - margin))
         right, bottom = min(width, int(x2 + margin) + 1), min(height, int(y2 + margin) + 1)
-        return [d for d in self._read_area(ci_image, (left, top, right, bottom), height)
-                if _covered(bbox, d.bbox) or _covered(d.bbox, bbox)]    # not a sliver of a neighbour
+        return [d for d in self._read_area(ci_image, (left, top, right, bottom), height) if d.confidence >= 0.3 and (
+                _covered(bbox, d.bbox) or _covered(d.bbox, bbox))]    # not a sliver of a neighbour
 
     def _read(self, ci_image, width: int, height: int, level) -> List[TextDetection]:
         """One pass of Apple's text recognition."""
