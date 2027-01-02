@@ -81,11 +81,19 @@ def short_language(text: str) -> Optional[str]:
 _TO_CUT = {"word_model", "second_reader", "completed_name", "whole_name", "own_whole_name", "speaker"}
 _NAMES_TOO = frozenset("mia domingo nova sol rosa vera franco bruno marco angel tu ben jan".split())
 
+# Last names are words as well: "Olá Inês Casa", "Nom : Ville". Here whatever was found stays
+_GREETED = re.compile(r"(?<!\w)(?:hola|buenos días|buenas tardes|buenas noches|estimad[oa]s?|querid[oa]s?|olá|oi|bom dia|boa tarde|boa noite|prezad[oa]s?|car[oa]|salut|bonjour|bonsoir|coucou|ch[eè]re?|ciao|salve|buongiorno|buonasera|gentile|egregio|"
+                      r"hallo|hi|hey|hej|moin|servus|guten (?:tag|morgen|abend)|liebe[rs]?|sehr geehrte[r]?|hoi|dag|goede(?:morgen|middag|navond)|beste|geachte|lieve|"
+                      # Thanks, and the end of a letter
+                      r"gracias|obrigad[oa]|merci|grazie|danke|bedankt|dank je)[ ,]{1,2}$|(?:saludos?|cumprimentos|abraços?|cordialement|amicalement|saluti|gr[uü](?:ß|ss)en?|groet(?:en|jes)?|gracias|obrigad[oa]|merci|grazie|danke|bedankt)[,.!]?[ ]*\n\s*$", re.IGNORECASE)
+_NAME_FIELD = re.compile(r"(?:name|nombre|nome|nom|naam|apellidos?|apodo|alias|sobrenome|apelido|alcunha|prénom|surnom|cognome|soprannome|kunde|kundin|patient|cliente?|paciente|paziente|klant|asistentes|participantes|presentes|présents|presenti|partecipanti|teilnehmer|anwesend|aanwezig|deelnemers)[\"'*_]*[ ]?(?:\([^()\n]{1,20}\)[ ]?)?[:=|][\"'*_ ]*$", re.IGNORECASE)
+
 
 def without_own_words(text: str, entities: List) -> List:
     """A short German text goes to the English readers, which know its names. Ordinary words are cut from their finds.
 
-    What stays of "maresciallo Santoro ha sentito la" is "Santoro". A text without capitals is left as it is.
+    What stays of "maresciallo Santoro ha sentito la" is "Santoro". A word with a capital straight after
+    a name belongs to it, and what stands in a name field or after a greeting is not cut. A text without capitals is left as it is.
     """
     if not any(e.pattern_name in _TO_CUT for e in entities) or len(_TOKEN.findall(text)) >= 60 or text.islower():
         return entities
@@ -97,12 +105,16 @@ def without_own_words(text: str, entities: List) -> List:
         if e.pattern_name not in _TO_CUT or e.entity_type not in ("PERSON", "LOCATION", "COMPANY") or re.search(r"[\d@]", e.text):
             out.append(e)
             continue
-        runs, start, end, before = [], None, None, None
+        runs, start, end, before, in_field = [], None, None, None, False
         for w in _TOKEN.finditer(text, e.start, e.end):
-            low = w.group().lower()
-            if low in _PARTICLES:
+            low, lead = w.group().lower(), text[max(0, w.start() - 40):w.start()]
+            # Nothing but spaces and "de la" since the last word that stays
+            beside = start is not None and not re.search(r"[^\w ]", text[end:w.start()])
+            in_field = in_field and beside or bool(_NAME_FIELD.search(lead))
+            keep = in_field or bool(_GREETED.search(lead))
+            if low in _PARTICLES and not keep:
                 before = w.start() if before is None else before
-            elif w.group()[0].isupper() and low not in own:
+            elif keep or w.group()[0].isupper() and (beside or low not in own):
                 start = (w.start() if before is None else before) if start is None else start
                 end, before = w.end(), None
             else:

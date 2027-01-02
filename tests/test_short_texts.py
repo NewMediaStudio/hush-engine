@@ -49,3 +49,27 @@ def test_names_go_and_the_words_around_them_stay(detector, text, names, words):
         at = text.index(name)
         assert not any(c.isalnum() for c in out[at:at + len(name)]), out
     assert [w for w in words if w not in out] == [], out
+
+
+# Last names that are ordinary words as well: a greeting, a name field, a sentence, thanks, the end of a letter
+LAST_NAMES = {
+    "es": ("Lucía Portero", "Ramiro Calle", ["Hola {}, tenemos el paquete para ti.", "Nombre: {}\nDepartamento: Ventas\nObservaciones: ninguna", "Hay que llamar a {} porque la reunión es el lunes.", "Gracias, {}. Hasta mañana.", "La factura ya está.\n\nUn saludo,\n{}"]),
+    "pt": ("Inês Casa", "Thiago Porteiro", ["Olá {}, temos a encomenda para você.", "Nome: {}\nDepartamento: Vendas\nNotas: nada", "É preciso ligar para {} porque a reunião é na segunda.", "Obrigado, {}! Até amanhã.", "A fatura está pronta.\n\nCumprimentos,\n{}"]),
+    "fr": ("Odile Ville", "Thierry Gardien", ["Bonjour {}, nous avons le colis pour vous.", "Nom : {}\nService : Ventes\nRemarque : rien", "Il faut appeler {} parce que la réunion est lundi.", "Merci, {} ! À demain.", "La facture est là.\n\nCordialement,\n{}"]),
+    "it": ("Chiara Casa", "Gianluca Portiere", ["Ciao {}, abbiamo il pacco per te.", "Nome: {}\nReparto: Vendite\nNote: niente", "Bisogna chiamare {} perché la riunione è lunedì.", "Grazie, {}! A domani.", "La fattura è pronta.\n\nCordiali saluti,\n{}"]),
+    "de": ("Anke Richter", "Jürgen Schüler", ["Hallo {}, wir haben das Paket für dich.", "Name: {}\nAbteilung: Buchhaltung\nBemerkung: keine", "Bitte {} anrufen, der Termin am Montag ist noch offen.", "Danke, {}! Bis morgen.", "Die Rechnung ist da.\n\nViele Grüße\n{}"]),
+    "nl": ("Marijke Buurman", "Joost Broer", ["Hallo {}, wij hebben het pakket voor je.", "Naam: {}\nAfdeling: Verkoop\nOpmerking: geen", "Je moet {} bellen, want de vergadering is maandag.", "Bedankt, {}! Tot morgen.", "De rekening is er.\n\nGroeten,\n{}"]),
+}
+
+
+@pytest.mark.parametrize("name, text", [(name, text) for *names, texts in LAST_NAMES.values() for name in names for text in texts])
+def test_a_last_name_that_is_a_word_stays_hidden(detector, name, text):
+    out = hidden(detector, text.format(name))
+    at = text.index("{}")
+    assert not any(c.isalnum() for c in out[at:at + len(name)]), out
+
+
+@pytest.mark.parametrize("text, name", [("Nom : Ville", "Ville"), ("Olá Casa, temos a encomenda para você.", "Casa"), ("Olá Porteiro, temos a encomenda para você.", "Porteiro")])
+def test_a_last_name_alone_is_not_cut(detector, text, name):
+    at = text.index(name)
+    assert not any(c.isalnum() for c in hidden(detector, text)[at:at + len(name)])

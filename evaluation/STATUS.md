@@ -90,11 +90,13 @@ Texts under 60 words now have their own test, with about 250 small words, form w
 | Ordinary text covered, six languages | Before | After | Documents newly showing something |
 |---|---|---|---|
 | Own invented texts, read half (rules made on these) | 22.4% | 13.4% | 0 |
-| Own invented texts, unread half | 40.4% | 28.1% | 0 |
+| Own invented texts, unread half | 40.4% | 28.6% | 0 |
 | Single lines of the outside study, read (700) | 14.29% | 13.72% | 0 |
-| Single lines of the outside study, check (700, only counts seen) | 14.31% | 13.79% | 0 |
+| Single lines of the outside study, check (700, only counts seen) | 14.31% | 13.80% | 0 |
 
 Tried and dropped: switching the English readers off for these texts. Covering fell to 13.0% over all languages of the unread half, but four more of the 80 documents showed something, because those readers know names that no rule finds. They now stay on, and ordinary words are cut from what they find.
+Last names that are words as well ("Inês Casa", "Nom : Ville") were cut at first: 14 of 552 tries became readable. A word with a capital straight after a name now stays with it, and nothing is cut in a name field, after a greeting or thanks, or at the end of a letter. Of the 552 none is lost.
+In seven other sentence forms 64 of 1,372 still are, all of them a last name alone: 60 before the colon of a chat line ("Cajero: ..."), where the word is nearly always the role.
 What is still covered too much in our own French texts did not change on the unread half (60.6%).
 The invented texts are in `evaluation/fresh`, with `python -m evaluation.fresh_documents` to measure on them.
 
