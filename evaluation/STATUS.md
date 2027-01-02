@@ -58,7 +58,7 @@ these from real mistakes at any limit. Now it uncovers none, for about 0.02 more
 In a line or two it was sure that "Runway 31" and "Reorder Point" are places. There the word model may now object (by 4.5 or more, chosen on the lines above), except to countries.
 
 Tried without gain on the page reader (scripts on the branch `reader-harder`):
-- Cleaner labels by rule: only 139 of 95,482 labels in 12,000 training documents are on empty fields or words like "via email". Too few to train again for. They matter in the count of what is left, not in the teaching.
+- Cleaner labels by rule: only 139 of 95,482 labels in 12,000 training documents are on empty fields or ordinary words. Too few to train again for. They matter in the count of what is left, not in the teaching.
 - Harder texts (one case, no line breaks, no labels, misread letters, parts of a page), 80,804 of them, three rounds from two starts. On practice documents made harder the same way the net told private words apart much better
   (at 500 ordinary words taken it missed 1,133 private ones instead of 1,669), but the engine hardly gained: 181 of 3,071 documents showed something instead of 183, and on the documents as they are 49 instead of 46. The aim was 10% fewer. What is left there is probably not for this net to solve.
 
