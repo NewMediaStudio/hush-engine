@@ -7,7 +7,7 @@ WHOLE is a folder with weights.npz as tools/train_word_model.py wrote it, and pa
 the folder for the small files. TRAIN.jsonl is the file the models learned from. It is read only to count
 how often each row is met and which mixtures answer: a row that is met four times less often gets steps that are a
 quarter coarser, a row that is never met and a mixture that never answers are left out. --words and --page are the
-steps of the rows met most. The same files and settings give the same packed tables. Nothing is downloaded or sent.
+steps of the rows met most. --pages PAGES ... packs the page reader alone, from the pages it was trained on. The same files and settings give the same packed tables. Nothing is downloaded or sent.
 """
 
 import argparse
@@ -52,6 +52,14 @@ def look(lines, model):
     return words, pages, answers / seen
 
 
+def count_pages(folder, words=1 << 20):
+    """How often each row is met in the pages the reader was trained on."""
+    rows, count = np.memmap(folder / "words", np.uint16, "r").reshape(-1, len(HALF)), np.zeros(ROWS, np.int64)
+    for a in range(0, len(rows), words):
+        count += np.bincount((rows[a:a + words].astype(np.int64) + HALF).ravel(), minlength=ROWS)
+    return count
+
+
 def pack_words(path, model, count, answers, step):
     kinds, live = len(KINDS) + 1, np.flatnonzero(answers >= NEVER)
     # What a mistake of one in a column does to the scores: as much as the mixture counts, when it answers
@@ -81,18 +89,25 @@ def main():
     ap.add_argument("--documents", type=int, default=99999)
     ap.add_argument("--words", type=float, default=1.0)
     ap.add_argument("--page", type=float, default=0.025)
+    ap.add_argument("--pages", type=Path, nargs="+", help="pack only the page reader, and count its rows in these folders of tools/prepare_page_reader.py")
     args = ap.parse_args()
     model = WordModel(args.whole / "weights.npz")
     if args.packed.resolve() == args.whole.resolve():
         ap.error("keep the whole files: PACKED has to be another folder")
     args.packed.mkdir(parents=True, exist_ok=True)
+    if args.pages:
+        pages = sum(count_pages(folder) for folder in args.pages)
+        return tell(args.packed, {"page": pack_page(args.packed / "page.npz", args.whole / "page.npz", pages, args.page)})
     with open(args.train, encoding="utf-8") as f:
         words, pages, answers = look(itertools.islice(f, args.documents), model)
-    done = {"weights": pack_words(args.packed / "weights.npz", model, words, answers, args.words),
-            "page": pack_page(args.packed / "page.npz", args.whole / "page.npz", pages, args.page)}
+    tell(args.packed, {"weights": pack_words(args.packed / "weights.npz", model, words, answers, args.words),
+            "page": pack_page(args.packed / "page.npz", args.whole / "page.npz", pages, args.page)})
+
+
+def tell(packed, done):
     for n, (before, after) in done.items():
         lost = ((before.astype(float) - after) ** 2).sum() / (before.astype(float) ** 2).sum()
-        print(f"{n}: {(args.packed / f'{n}.npz').stat().st_size / 1e6:.2f} MB, {after.shape[1]} columns, {(~after.any(1)).mean():.0%} of the rows empty, {lost:.1%} of the squares lost")
+        print(f"{n}: {(packed / f'{n}.npz').stat().st_size / 1e6:.2f} MB, {after.shape[1]} columns, {(~after.any(1)).mean():.0%} of the rows empty, {lost:.1%} of the squares lost")
 
 
 if __name__ == "__main__":
