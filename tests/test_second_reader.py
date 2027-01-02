@@ -112,8 +112,8 @@ def test_what_the_reader_is_sure_of_stays_hidden_although_it_looks_ordinary(dete
 
 
 @pytest.mark.parametrize("line,words", [
-    ("Boxes on shelf: 410, Refill Point: 60, Ordered by: nobody yet", "Refill Point"), ("The pilot asked to leave by Taxiway 14, turn and stop.", "Taxiway"),
-    ("The crew was sent to Platform 12, left side, and told to wait.", "Platform"), ("| Entry Rules | The word must have at least eight letters |", "Entry Rules"),
+    ("Boxes on shelf: 410, Refill Point: 60, Ordered by: nobody yet", "Refill Point"), ("Tiles on hand: 640, Order Point: 80, Supplier: unknown", "Order Point"),
+    ("The plane was cleared for takeoff Runway 27, climb and wait.", "Runway"), ("| Checking Rules | The code must have six digits |", "Checking Rules"),
 ])
 def test_in_a_line_ordinary_words_stay_readable(detector, line, words):
     at = line.index(words)
