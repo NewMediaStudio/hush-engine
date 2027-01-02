@@ -112,16 +112,17 @@ Tried without gain on the page reader (scripts on the branch `reader-harder`):
 - A third of the rows of the page reader's table were never met in the training texts and hold starting noise as well. They read as zeros now.
 - Rows met less often get coarser steps: 1.23 times for every four times rarer. How often was counted on the training texts.
 
-On the real engine, against the single page reader with whole files. The steps were chosen on these documents, out of three settings, so they flatter it a little.
+On the real engine with all other work of this round, whole files against packed ones. The steps were chosen on these documents, out of three settings, so they flatter it a little.
 
 | | Whole files | Packed | Fixed / newly showing |
 |---|---|---|---|
-| 3,071 Nemotron-PII: documents showing something | 46 | 46 | 0 / 0 |
-| 4,000 Nemotron-PII | 50 | 49 | 1 / 0 |
-| 2,500 by Gretel | 8 | 8 | 0 / 0 |
-| False alarms per document, the same rows | 0.637, 0.721, 0.606 | 0.638, 0.722, 0.607 | |
+| 3,071 Nemotron-PII: documents showing something | 43 | 43 | 0 / 0 |
+| 4,000 Nemotron-PII | 48 | 47 | 1 / 0 |
+| 2,500 by Gretel | 5 | 5 | 0 / 0 |
+| False alarms per document, the same rows | 0.637, 0.721, 0.606 | 0.639, 0.722, 0.607 | |
+| Languages, parts "read" and "check" | 55 and 122 | 55 and 122 | |
 
-`evaluation.names_that_are_words`: still none uncovered.
+One document that showed two values shows a third. `evaluation.names_that_are_words`: still none uncovered.
 
 What did not work, measured while the two other nets were still there (9,571 documents, before: 47, 50 and 10 show something):
 - Every value in 4 bits: 46, 52, 12. In 3 bits: 48, 50, 14.
