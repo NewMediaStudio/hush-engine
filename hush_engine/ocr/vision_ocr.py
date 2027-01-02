@@ -140,6 +140,11 @@ class VisionOCR:
         if not os.path.exists(image_path):
             raise FileNotFoundError(f"Image not found: {image_path}")
 
+        from ..pictures import checked_file
+        with checked_file(image_path) as checked:
+            return self._extract_text(checked)
+
+    def _extract_text(self, image_path: str) -> List[TextDetection]:
         # Apply preprocessing if enabled (improves OCR on scanned/noisy documents)
         processed_path = image_path
         temp_file = None

@@ -45,6 +45,10 @@ Tried and dropped:
 - Taking back people at a lower limit: it uncovered 146 of 1,600 invented people called Glen, Price or Will Black, which the document scores did not show.
 - Dates and times: what it added were opening hours and years.
 
+## 1.15.0: the release test (1 January 2027)
+1,000 more of the held-back Nemotron-PII documents that nobody had used, one run each of 1.13.1 and of the code to be released, with the rules fixed before it: 58.1% (54.9 to 61.0) still showing something before,
+3.0% (2.0 to 4.2) now. 551 documents fixed, one newly showing. Values missed: 44 of 5,183. Counts per document: `results/1.15.0.csv.gz`, read by `python -m evaluation.published`. 1,900 documents of that half stay unused.
+
 ## 1.15.0: the last test (1 January 2027)
 1,633 outside documents that nobody had used, one run, with rules fixed before it: 833 by Gretel and 800 held back from Nemotron-PII. The engine at dd6937f leaves 3.1% of them showing something,
 Gemma 4 12B with the same list of what to hide 6.0%. The difference is 2.9 points, between 1.7 and 4.3. Details are in the [README](../README.md#beside-a-language-model).
