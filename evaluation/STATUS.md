@@ -42,6 +42,28 @@ A small net that sees the whole page counts half, beside the two nets that see s
 Four documents fixed, none newly showing on these. The limit of 1.0 was chosen on them after reading what was missed, so they flatter it.
 A second net from another start, and the mean of both, gave 47 to 49 documents instead of 47: no gain, so there is one. Many of the documents left are empty form labels ("STATE OF", "[STATE]") that count as private in the set.
 
+### One net in place of three, 1 January 2027
+The page reader now does the second reading alone. The two nets that see single words, with a word model each (18 MB), are gone. Nothing was trained for this; the page reader is the same file.
+Counted as a gain before the first run: at least 10 MB less, in no row more documents newly showing than fixed, ordinary text at most +0.05 points, false alarms at most +0.02.
+
+| | Still showing something | Fixed / newly showing | Ordinary text covered | False alarms per document |
+|---|---|---|---|---|
+| 3,071 Nemotron-PII, practice | 1.53% to 1.50% | 2 / 1 | 0.87% to 0.87% | 0.638 to 0.637 |
+| 4,000 Nemotron-PII, practice | 1.25% to 1.25% | 1 / 1 | 0.93% to 0.93% | 0.722 to 0.721 |
+| 2,500 practice documents by Gretel | 0.40% to 0.32% | 3 / 1 | 4.86% to 4.85% | 0.596 to 0.606 |
+| 4,521 single lines of 12 to 29 words from them | 0.51% to 0.31% | not paired | | |
+
+Model files 40.0 to 21.8 MB. The differences in the first three rows are too small to call it more accurate: it is as good, and smaller. The first 3,071 were used to choose limits of the page reader before.
+
+The page reader may not take back people: alone it uncovered 135 of 1,603 invented people called Glen, Price or Long, which the documents did not show. Its scores and those of the word model do not tell
+these from real mistakes at any limit. Now it uncovers none, for about 0.02 more false alarms per document than with it.
+In a line or two it was sure that "Runway 31" and "Reorder Point" are places. There the word model may now object (by 4.5 or more, chosen on the lines above), except to countries.
+
+Tried without gain on the page reader (scripts on the branch `reader-harder`):
+- Cleaner labels by rule: only 139 of 95,482 labels in 12,000 training documents are on empty fields or ordinary words. Too few to train again for. They matter in the count of what is left, not in the teaching.
+- Harder texts (one case, no line breaks, no labels, misread letters, parts of a page), 80,804 of them, three rounds from two starts. On practice documents made harder the same way the net told private words apart much better
+  (at 500 ordinary words taken it missed 1,133 private ones instead of 1,669), but the engine hardly gained: 181 of 3,071 documents showed something instead of 183, and on the documents as they are 49 instead of 46. The aim was 10% fewer. What is left there is probably not for this net to solve.
+
 ### Rare shapes (`detectors/rare_misses.py`) and plain mistakes (`detectors/tidy_finds.py`)
 Rules for web addresses with a space, coordinates without a comma, short numbers to call, user names after a role, half-hidden codes and a few more. Metres taken for an age, CAS numbers, "TBD" and the like are no longer hidden.
 The rules were written after reading the misses in the first three rows and in 9,071 more Nemotron training documents, so those rows flatter them. The 1,586 documents of the fourth row were among them too: we first wrote that their texts had not been read, which was wrong. Only the last row is a fair check.

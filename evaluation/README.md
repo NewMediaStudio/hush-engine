@@ -118,18 +118,19 @@ None of their texts or values are in this repository. `python -m evaluation.stud
 - **No other model's answers** were used, and none of Gretel's documents.
 - **Choices** (size, thresholds) were made on one in thirty documents held out from training, half of them with other values, and on clean texts.
 
-**The second reader** (`hush_engine/detectors/second_reader.py`) reads the text again and sees what the first reading thought of each word and its neighbours, what the rules hid, and where the same word stands elsewhere.
-It hides more words that were missed, and takes back names, firms and places when it is certain that every word of them is ordinary. It never takes back a code, a user name, a number, a date, money, health,
-a country, a word in our lists of names, or a word near "religion", "ethnicity" and the like. Texts of fewer than 12 words are left alone, and below 40 words nothing is taken back.
+**The second reader** (`hush_engine/detectors/second_reader.py`) reads the text again with one small net (`page_reader.py`, 13 MB) that sees up to 512 words together and what the rules hid among them.
+It hides more words that were missed, and takes back firms and places when it is certain that every word of them is ordinary. It never takes back a person, a code, a user name, a number, a date, money, health,
+a country, or a word near "religion", "ethnicity" and the like. Texts of fewer than 12 words are left alone, and below 40 words nothing is taken back.
 
-- It is two small nets, each with a word model of its own that had not seen the documents the net learned from. They add 18 MB. `enabled_integrations["second_reader"] = False` switches it off.
+- Before, two nets with a word model each read beside it. Without them the results are the same or better, and the files 18 MB smaller. `enabled_integrations["second_reader"] = False` switches it off.
 - Trained on Nemotron-PII only. Not on student essays: the rules of that Kaggle competition allow no commercial use of its texts. None of Gretel's documents: with them in training the limits looked safer than they were for a kind of document it had not seen.
-- Check `python -m evaluation.names_that_are_words` after any change. The first nets scored well on documents, and uncovered 146 of 1,600 people called Glen, Price or Will Black.
+- Check `python -m evaluation.names_that_are_words` after any change. Nets that may take back people score well on documents, and uncovered 135 to 146 of 1,600 people called Glen, Price or Will Black. The documents do not show that.
 
 ```bash
 python tools/train_word_model.py TRAIN.jsonl --held-out FOLDER      # write the held-out part
 python tools/train_word_model.py TRAIN.jsonl --documents 90000 --mix 0.75 1.0 0.7     # about 20 minutes, 8 GB of disk space for a while
-python tools/train_second_reader.py TRAIN.jsonl                       # both halves, takes an hour or more
+python tools/prepare_page_reader.py TRAIN.jsonl FOLDER                # what the page reader learns from, with what the rules find
+python tools/train_page_reader.py FOLDER NET.npz --rounds 3           # needs PyTorch. `page_reader.pack` makes the file that ships
 python -m evaluation.word_model DOCS.jsonl --without-model --save rules.json          # with and without the model
 python -m evaluation.word_model DOCS.jsonl --compare rules.json
 python -m evaluation.needless DOCS.jsonl                            # which rules hide text that protects nobody
