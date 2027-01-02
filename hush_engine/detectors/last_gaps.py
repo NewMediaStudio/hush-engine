@@ -28,7 +28,7 @@ _PROPER = r"[A-ZÀ-Þ][a-zà-ÿ'’\-]{2,25}(?: [A-ZÀ-Þ][a-zà-ÿ'’\-]{2,25}
 _SHAPES: List[Tuple[re.Pattern, str, str]] = [(re.compile(p, f), t, n) for p, f, t, n in (
     (r"\b(?:s?ftps?|ssh|smb|mailto|ldaps?|wss?|jdbc:[a-z]+|mongodb(?:\+srv)?|postgres(?:ql)?|mysql|redis):(?://)?[^\s<>\"'|)\]]{0,400}[^\s<>\"'|)\].,;:*]", _I, "URL", "other_scheme"),
     (r"(?<![\w.+\-])[\w.+\-]{1,64}@[\w\-]{1,64}(?:\.[\w\-]{1,64}){0,6}\.[A-Za-z]{2,20}", 0, "EMAIL_ADDRESS", "whole_email"),
-    (r"(?<![\d.])-?(?:[0-8]?\d|90)\.\d{3,}[ \t]+-?(?:1[0-7]\d|180|\d?\d)\.\d{3,}(?![\d.])", 0, "COORDINATES", "two_numbers"),
+    (r"(?<![\d.])-?(?:[0-8]?\d|90)\.\d{3,}[ \t]+-?(?:1[0-7]\d|180|\d?\d)\.\d{3,}(?!\d|\.\d)", 0, "COORDINATES", "two_numbers"),
     (r"(?<![\w:])(?:[0-9a-z]{1,4}:){5,9}[0-9a-z]{1,4}(?![\w:])", 0, "IP_ADDRESS", "long_address"),
     (r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?:/\d{1,2}|:\d{2,5})(?![\d.]*\d)", 0, "IP_ADDRESS", "mask_or_port"),
     # A mark in the middle of a word that has nothing to do with the web

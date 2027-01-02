@@ -1,0 +1,48 @@
+# Whole documents with nothing private, divided by a line of equal signs. Counts only.
+=====
+Opening hours
+Mon to Fri: 9 to 5
+Saturday: mornings only
+Sunday: closed
+Bank holidays: see the notice on the door
+=====
+logging:
+  level: Warning
+  file: none
+  rotate: Weekly
+ssl: true
+cipher: Modern
+password: null
+username: null
+=====
+MENU
+Soup      Tomato    4.50
+Fish      Cod       9.00
+Cake      Lemon     3.20
+Ask at the bar for Allergens
+=====
+Library rules
+Loans are for three weeks. Reference books stay here.
+Your card number is on the back of the card. Your PIN is sent by post.
+Quiet please in the Reading Room.
+=====
+Workshop 1 Open
+Workshop 2 Closed
+Workshop 3 Painting
+Loan desk: Reception
+=====
+Bot: Hi! What is your question?
+You: when do you open
+Bot: We open at nine. Anything else?
+You: no thanks
+=====
+Packing list
+tent, stove, rope
+Maps, Torch, Tape
+water for Two Days
+=====
+Release notes
+Fixed: Header overlaps Footer on Safari
+Added: German and Dutch
+Removed: Legacy login
+Thanks to everyone who sent a report.

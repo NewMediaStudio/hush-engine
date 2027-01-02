@@ -18,9 +18,8 @@ Usage:
 """
 
 import json
-import re
 from pathlib import Path
-from typing import Any, Dict, Optional, Set
+from typing import Dict, Optional, Set
 
 # Name titles (prefixes that indicate a name follows)
 NAME_TITLES = {
@@ -114,40 +113,6 @@ class NamesDatabase:
 
     def is_name(self, name: str) -> bool:
         return name.lower().strip() in self.all_names
-
-    def is_title(self, word: str) -> bool:
-        return word.lower().strip().rstrip('.') in self.titles
-
-    def check_name(self, name: str) -> Dict[str, Any]:
-        """Check a name and return detailed info with confidence score."""
-        name_lower = name.lower().strip()
-        is_first = name_lower in self.first_names
-        is_last = name_lower in self.last_names
-
-        if is_first and is_last:
-            confidence = 0.95
-        elif is_first or is_last:
-            confidence = 0.85
-        else:
-            confidence = 0.0
-
-        return {
-            "name": name,
-            "is_first_name": is_first,
-            "is_last_name": is_last,
-            "is_name": is_first or is_last,
-            "confidence": confidence,
-        }
-
-    def find_names_in_text(self, text: str) -> list:
-        """Find potential names in text. Returns (name, start, end, confidence) tuples."""
-        results = []
-        for match in re.finditer(r'\b([A-Z][a-z]+)\b', text):
-            word = match.group(1)
-            info = self.check_name(word)
-            if info["is_name"]:
-                results.append((word, match.start(), match.end(), info["confidence"]))
-        return results
 
     def stats(self) -> Dict[str, int]:
         return {

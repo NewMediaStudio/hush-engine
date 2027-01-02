@@ -20,6 +20,7 @@ from zlib import crc32
 
 import numpy as np
 
+from .packed_table import read_table
 from .structured import Match
 
 KINDS = ["PERSON", "STREET", "PLACE", "NUMBER", "USERNAME", "SECRET", "FIRM", "WHEN", "CONTACT"]
@@ -155,13 +156,13 @@ FOLDER = Path(__file__).resolve().parent.parent / "models" / "words"
 TYPES = {"PERSON": "PERSON", "STREET": "LOCATION", "PLACE": "LOCATION", "NUMBER": "ID", "USERNAME": "USERNAME", "SECRET": "CREDENTIAL", "WHEN": "DATE_TIME"}
 # How much better a kind has to score than "nothing", on average over the words, in natural logarithms
 SCORE = 0.85
-# Chosen on 6,500 practice documents, and on forms, manual pages and code without private details
-SURE = {"PERSON": -1.0, "STREET": -1.0, "PLACE": 1.0, "NUMBER": 0.0, "USERNAME": 0.0, "SECRET": 0.0, "WHEN": 1.0}
+# Below zero: a word goes with a kind also when "nothing" is a little likelier. To leave a name readable costs more than to
+# cover an ordinary word. Chosen on 6,500 practice documents (evaluation/STATUS.md)
+SURE = dict.fromkeys(("PERSON", "STREET", "PLACE", "NUMBER", "USERNAME", "SECRET", "WHEN"), -2.0)
 # The rest of a name that is hidden in part, and a value that is sure elsewhere in the text, need less
-LEAN = 1.5
+LEAN = 2.5
 # In a cell, a line from a picture or a note there is too little to go by, so it has to be surer
-A_LINE = 30         # words and marks
-SURE_IN_SHORT = {"PERSON": 1.0, "STREET": 1.0, "PLACE": 3.0, "NUMBER": 2.0, "USERNAME": 2.0, "SECRET": 2.0, "WHEN": 3.0}
+SURE_IN_SHORT, LEAN_IN_SHORT = {"PERSON": 1.0, "STREET": 1.0, "PLACE": 3.0, "NUMBER": 2.0, "USERNAME": 2.0, "SECRET": 2.0, "WHEN": 3.0}, 1.5
 
 
 class WordModel:
@@ -169,16 +170,25 @@ class WordModel:
 
     def __init__(self, path):
         with np.load(path) as f:
-            self.rows, self.mix, self.start = f["rows"], f["mix"].astype(np.int64), f["start"].astype(np.int64)
-            self.times, self.scale = int(f["times"]), float(f["scale"])
+            p = {k: f[k] for k in f.files}
+        self.rows, self.mix, self.start = read_table(p, "rows"), p["mix"].astype(np.int64), p["start"].astype(np.int64)
+        self.times, self.scale = int(p["times"]), float(p["scale"])
+        # Mixtures that never answer are left out of a packed table: which ones are in it
+        self.live = p["live"].astype(np.int64) if "live" in p else np.arange(len(self.start))
 
     def scores(self, page: Page) -> np.ndarray:
         """[word, kind]: whole numbers, the first column is "nothing"."""
+        return self.parts(page)[0]
+
+    def parts(self, page: Page) -> Tuple[np.ndarray, np.ndarray]:
+        """The scores, and how strongly each mixture answers to each word."""
         total = np.zeros((len(page.places), self.rows.shape[1]), np.int32)
         for column in page.rows.T:
             total += self.rows[column]
         total, kinds = total.astype(np.int64), len(KINDS) + 1
-        return total[:, :kinds] * self.times + np.maximum(total[:, kinds:] + self.start, 0) @ self.mix
+        mixed = np.zeros((len(total), len(self.start)), np.int64)
+        mixed[:, self.live] = np.maximum(total[:, kinds:] + self.start[self.live], 0)
+        return total[:, :kinds] * self.times + mixed @ self.mix, mixed
 
     def find(self, text: str, sure=SURE, lean=LEAN, reading=None) -> List[Tuple[int, int, str, float]]:
         """(start, end, kind, how sure) of every run of words of one kind."""
@@ -264,6 +274,7 @@ def _trimmed(text: str, a: int, b: int) -> Tuple[int, int]:
 _CLOCK = re.compile(rf"{_HOUR}(?:\s*(?:to|until|and|[-–—])\s*{_HOUR})?|[\d.]+\s*(?:hours?|hrs?|minutes?|mins?|seconds?|days?|weeks?|months?|years?)", re.IGNORECASE)
 
 
+_DAY = re.compile(r"\b(?:jan|feb|mar(?:ch)?\b|apr|may\b|june?\b|july?\b|aug|sep|oct|nov|dec|mon(?:day)?\b|tues?|wed|thurs?|fri(?:day)?\b|sat(?:urday)?\b|sun(?:day)?\b)", re.IGNORECASE)
 _OTHER_LETTERS = re.compile(r"[\u0370-\u1DFF\u1F00-\u1FFF\u2C00-\uA71F\uA800-\uFAFF\uFB1D-\uFEFC\U00020000-\U0003FFFF]")
 
 
@@ -272,11 +283,11 @@ def _possible(value: str, kind: str) -> bool:
         return False
     digits = sum(c.isdigit() for c in value)
     if kind == "NUMBER":            # "29%", "10-K"
-        return digits > 2 and not value.endswith("%")
+        return digits > (3 if value.strip().isdigit() else 2) and not value.endswith("%")
     if kind in ("STREET", "PLACE"):     # "2014"
         return digits > 4 or any(c.isalpha() for c in value)
     if kind == "WHEN":              # opening hours and "20 minutes" are for the rules to judge
-        return not _CLOCK.fullmatch(value)
+        return not _CLOCK.fullmatch(value) and (digits > 0 or bool(_DAY.search(value)))
     return kind != "PERSON" or sum(c.isalpha() for c in value) > 1
 
 
@@ -290,6 +301,7 @@ def read(text: str):
 
 
 CERTAIN = 8.0       # so much has "nothing" to win by, in every word of a guess
+A_LINE = 30
 ENOUGH = 40         # words. A cell, a line from a picture or a note gives too little to go by
 _ENGLISH = frozenset("the a an and or of to in on for with by from at is are was be this that as it we you your our please not all any will has have".split())
 
@@ -338,13 +350,15 @@ def find_unseen(text: str, covered: Sequence[Tuple], sure=None, reading=None) ->
     if model is None or not any(c.isalpha() for c in text):
         return []
     reading = reading or read(text)
-    sure = sure or (SURE_IN_SHORT if len(reading[0]) < A_LINE else SURE)
+    short = len(reading[0]) < A_LINE
+    lean = LEAN_IN_SHORT if short else LEAN
+    sure = sure or (SURE_IN_SHORT if short else SURE)
     hidden, out = bytearray(len(text)), []
     names = [(a, b) for a, b, kind in covered if kind == "PERSON"]
     for a, b, _ in covered:
         hidden[a:b] = b"\1" * (b - a)
     guesses = []
-    for a, b, kind, score in model.find(text, dict.fromkeys(sure, -LEAN), LEAN, reading):
+    for a, b, kind, score in model.find(text, dict.fromkeys(sure, -lean), lean, reading):
         if kind in ("NUMBER", "USERNAME", "SECRET"):
             a, b = _whole(text, a, b)
         if kind not in ("USERNAME", "SECRET"):

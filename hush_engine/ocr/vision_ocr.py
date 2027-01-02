@@ -10,10 +10,12 @@ from typing import List, Optional, Tuple
 
 from PIL import Image
 
+from hush_engine.vision_request import perform
+
 try:
     import Vision
     from Cocoa import NSURL
-    from Quartz import CGRectMake, CIContext, CIImage  # noqa: F401
+    from Quartz import CGAffineTransformMakeScale, CGRectMake, CIContext, CIImage  # noqa: F401
     VISION_AVAILABLE = True
 except ImportError:
     VISION_AVAILABLE = False
@@ -34,6 +36,10 @@ class TextDetection:
     confidence: float
     bbox: Tuple[float, float, float, float]  # (x1, y1, x2, y2) in PIL coordinates
     char_boxes: Optional[List[Tuple[float, float, float, float]]] = None  # Per-character bounding boxes (optional)
+
+
+# Longest side, in pixels, of a picture that is also read at twice its size
+SMALL_PICTURE = 2500
 
 
 def _covered(inner, outer) -> bool:
@@ -237,6 +243,12 @@ class VisionOCR:
         pass sees is read again by itself.
         """
         detections = self._read(ci_image, width, height, self.vision_level)
+        # Small, faint text in a screenshot is often read only when it is larger. Places are
+        # fractions of the picture, so they stay the same. Scans and PDF pages are large already.
+        if self.vision_level != Vision.VNRequestTextRecognitionLevelFast and max(width, height) <= SMALL_PICTURE:
+            larger = ci_image.imageByApplyingTransform_(CGAffineTransformMakeScale(2, 2))
+            detections += [line for line in self._read(larger, width, height, self.vision_level)
+                           if line.confidence >= 0.3 and not any(_covered(line.bbox, d.bbox) for d in detections)]
         fast = Vision.VNRequestTextRecognitionLevelFast
         if self.vision_level == fast:
             return detections
@@ -266,16 +278,15 @@ class VisionOCR:
 
     def _read(self, ci_image, width: int, height: int, level) -> List[TextDetection]:
         """One pass of Apple's text recognition."""
-        request = Vision.VNRecognizeTextRequest.alloc().init()
-        request.setRecognitionLevel_(level)
-        request.setUsesLanguageCorrection_(True)
-        # Without this, Vision reads Latin and Cyrillic letters only and turns other writing into noise.
-        # The fast mode knows only Latin letters.
-        request.setAutomaticallyDetectsLanguage_(level == Vision.VNRequestTextRecognitionLevelAccurate)
-        handler = Vision.VNImageRequestHandler.alloc().initWithCIImage_options_(ci_image, None)
-        success, _ = handler.performRequests_error_([request], None)
-        if not success:
-            raise RuntimeError("Text recognition failed on this image")
+        def ask():
+            request = Vision.VNRecognizeTextRequest.alloc().init()
+            request.setRecognitionLevel_(level)
+            request.setUsesLanguageCorrection_(True)
+            # Without this, Vision reads Latin and Cyrillic letters only and turns other writing into noise.
+            # The fast mode knows only Latin letters.
+            request.setAutomaticallyDetectsLanguage_(level == Vision.VNRequestTextRecognitionLevelAccurate)
+            return request
+        request = perform(ask, ci_image, "Text recognition failed on this image")
 
         detections = []
         for observation in request.results() or []:
@@ -366,91 +377,3 @@ class VisionOCR:
             x_pixel + width_pixel,
             y_pixel + height_pixel
         )
-
-    @staticmethod
-    def calculate_substring_bbox(
-        text: str,
-        char_boxes: Optional[List[Optional[Tuple[float, float, float, float]]]],
-        start: int,
-        end: int,
-        fallback_bbox: Tuple[float, float, float, float]
-    ) -> Tuple[float, float, float, float]:
-        """
-        Calculate precise bounding box for a substring based on character positions.
-
-        Args:
-            text: The full text string
-            char_boxes: List of character-level bounding boxes (x1, y1, x2, y2)
-            start: Start index of substring in text
-            end: End index of substring in text
-            fallback_bbox: Full text bounding box to use as fallback
-
-        Returns:
-            (x1, y1, x2, y2) bounding box for the substring
-        """
-        # Validate indices
-        if start < 0 or end > len(text) or start >= end:
-            return fallback_bbox
-
-        # If no character boxes available, estimate proportionally
-        if not char_boxes or len(char_boxes) != len(text):
-            return VisionOCR._estimate_substring_bbox(
-                text, start, end, fallback_bbox
-            )
-
-        # Collect valid character boxes for the substring
-        substring_boxes = []
-        for i in range(start, end):
-            if i < len(char_boxes) and char_boxes[i] is not None:
-                substring_boxes.append(char_boxes[i])
-
-        # If we have valid character boxes, compute their union
-        if substring_boxes:
-            x1 = min(box[0] for box in substring_boxes)
-            y1 = min(box[1] for box in substring_boxes)
-            x2 = max(box[2] for box in substring_boxes)
-            y2 = max(box[3] for box in substring_boxes)
-            return (x1, y1, x2, y2)
-
-        # Fallback to estimation if character boxes are incomplete
-        return VisionOCR._estimate_substring_bbox(
-            text, start, end, fallback_bbox
-        )
-
-    @staticmethod
-    def _estimate_substring_bbox(
-        text: str,
-        start: int,
-        end: int,
-        full_bbox: Tuple[float, float, float, float]
-    ) -> Tuple[float, float, float, float]:
-        """
-        Estimate substring bounding box using proportional division.
-
-        Assumes uniform character spacing (less accurate but works as fallback).
-
-        Args:
-            text: The full text string
-            start: Start index of substring
-            end: End index of substring
-            full_bbox: Bounding box for the full text (x1, y1, x2, y2)
-
-        Returns:
-            Estimated (x1, y1, x2, y2) for the substring
-        """
-        if not text or start >= end:
-            return full_bbox
-
-        x1, y1, x2, y2 = full_bbox
-        text_width = x2 - x1
-        text_len = len(text)
-
-        # Calculate proportional positions (simple linear interpolation)
-        char_width = text_width / text_len if text_len > 0 else 0
-
-        # Estimate x coordinates based on character positions
-        sub_x1 = x1 + (start * char_width)
-        sub_x2 = x1 + (end * char_width)
-
-        # Y coordinates stay the same (same line)
-        return (sub_x1, y1, sub_x2, y2)

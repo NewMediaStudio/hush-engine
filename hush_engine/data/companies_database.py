@@ -217,30 +217,6 @@ class CompaniesDatabase:
         """
         return text.lower().strip() in self._all_companies
 
-    def is_sp500(self, text: str) -> bool:
-        """
-        Check if text is a known S&P 500 company.
-
-        Args:
-            text: The text to check
-
-        Returns:
-            True if the text is a known S&P 500 company name
-        """
-        return text.lower().strip() in self._sp500
-
-    def is_company_word(self, text: str) -> bool:
-        """
-        Check if text is a common company context word.
-
-        Args:
-            text: The text to check
-
-        Returns:
-            True if the text is a company context word
-        """
-        return text.lower().strip() in self._context_words
-
     def get_confidence_boost(self, text: str) -> float:
         """
         Get a confidence boost for a company name based on its importance.
@@ -259,12 +235,6 @@ class CompaniesDatabase:
             return 0.15  # Other major companies
 
         return 0.0
-
-    @property
-    def company_count(self) -> int:
-        """Return the number of companies in the database."""
-        return len(self._all_companies)
-
 
 # Global instance for convenience
 _companies_db: Optional[CompaniesDatabase] = None

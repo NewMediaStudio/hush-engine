@@ -5,6 +5,39 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+The next version, after 1.15.0.
+
+### Added
+- User names made of two words with a dot, PINs inside a sentence, tracking codes written as `name=code`, long hashes, and order, invoice and ticket numbers
+- Phone numbers that a narrow column cuts short: "(212) 555-01..."
+- A second reading of English texts, built in and on by default (7 MB, no new dependency, no network). A small net sees the whole page and what the rules found in it, hides more of what was missed,
+  and takes back firms and places that are ordinary words. `enabled_integrations["second_reader"] = False` switches it off. See `evaluation/README.md`
+- A second look at small pictures at twice their size, for small, faint text (#12)
+- A user name, code, number or last name that was hidden once is hidden again where it stands without its label. Nicknames, extensions and "LAST NAME ... FIRST NAME ..."
+- Web addresses with a space in them, coordinates without a comma, short numbers to call, user names after a role ("your supervisor, rholt"), and the rest of a code that was hidden only in part
+- Exact values written loosely or bent by a scan: "joss at fernmail dot example", an e-mail address that lost its @, a web address with a space in it, a phone number digit by digit or in words, the second of two network addresses or staff numbers, work order numbers, and a house number such as 451/4
+- `python -m evaluation.label_check`: a second count beside the plain one, without labels of a test set that cannot be right. The engine itself does not change
+- Nicknames, badge numbers and staff numbers after a label, under the heading of a column or after "call me" in fourteen languages
+- Passwords that are ordinary words ("the password is marmalade", "admin / letmein", a key on a Wi-Fi card), door codes, and user names without an @: beside the name of a site, after "opened by", in chat lines and in paths of home folders
+- A title or a rank before a hidden name is hidden with it in every language, as in English
+- Short Spanish, French, German, Dutch, Italian and Portuguese texts are no longer covered as if they were English
+
+### Changed
+- The learned models take 11 MB on disk instead of 22 (`detectors/packed_table.py`, `tools/pack_models.py`). Files with whole tables still load
+- Less processor time for the same finds: no search for a whole date in a time or in "October 2041", and phone numbers are looked up once instead of twice
+- Limits for model size, file size and local paths are tested, and GitHub runs all checks for pull requests into `engine-*` branches too
+- The second reader, which learned English only, no longer uncovers names and addresses in other writing systems inside an English text
+- Years of a report or a budget, "3-5 business days", numbers of standards and trouble codes are no longer hidden
+- Metres ("3m x 1m"), age ranges, CAS numbers, months and short forms such as "TBD" are no longer taken for private values
+- PDF pages too large for 400 DPI, such as A0, get a lower resolution and keep their size on paper. They used to stop with an error (#5)
+- On a Mac, a missing library for faces, QR codes or barcodes stops the scan. It used to leave one line in the log (#5)
+- Apple's text recognition gets a second try when it fails, and the error keeps Apple's reason (#5)
+
+### Removed
+- About forty helpers that nothing called
+
 ## [1.15.0] - 2027-01-01
 
 Documents that still show something private, from 1.13.1 to this version: on 1,000 documents made by others that nobody had used before, 58.1% to 3.0%. See the README.

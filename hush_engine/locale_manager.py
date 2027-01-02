@@ -240,19 +240,6 @@ class LocaleManager:
             "settings": self.settings.to_dict(),
         }
 
-    def get_phone_region(self) -> Optional[str]:
-        """Get the phone region for number parsing."""
-        return self.settings.phone_region
-
-    def get_date_formats(self) -> Optional[List[str]]:
-        """Get date formats for the current locale."""
-        return self.settings.date_formats
-
-    def get_currency(self) -> Optional[str]:
-        """Get currency code for the current locale."""
-        return self.settings.currency
-
-
 # Singleton instance
 def get_locale_manager() -> LocaleManager:
     """Get the singleton LocaleManager instance."""

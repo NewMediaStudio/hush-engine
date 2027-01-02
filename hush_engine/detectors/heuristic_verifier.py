@@ -59,19 +59,6 @@ CORPORATE_SUFFIXES = {
     "company", "gmbh", "ag", "sa", "nv", "bv", "pty", "& co",
 }
 
-# Common words that are often false positives for COMPANY/LOCATION
-GENERIC_WORDS = {
-    "the", "a", "an", "and", "or", "but", "for", "with", "from", "to",
-    "at", "in", "on", "by", "of", "as", "is", "are", "was", "were",
-    "be", "been", "being", "have", "has", "had", "do", "does", "did",
-    "will", "would", "could", "should", "may", "might", "must", "shall",
-    "this", "that", "these", "those", "it", "its", "they", "them",
-    "we", "us", "our", "you", "your", "he", "she", "him", "her",
-    "all", "any", "some", "many", "few", "more", "most", "other",
-    "new", "old", "good", "bad", "first", "last", "next", "previous",
-}
-
-
 def should_verify(entity_type: str, confidence: float) -> bool:
     """Determine if an entity should be verified."""
     if entity_type not in VERIFIABLE_ENTITIES:

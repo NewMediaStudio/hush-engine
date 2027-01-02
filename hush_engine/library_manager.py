@@ -217,22 +217,6 @@ class LibraryManager:
             "status": lib.status,
         }
 
-    def is_library_available(self, library_name: str) -> bool:
-        """
-        Check if a library is both installed and enabled.
-
-        Args:
-            library_name: Name of the library
-
-        Returns:
-            True if library is installed and enabled
-        """
-        if library_name not in self.libraries:
-            return False
-
-        lib = self.libraries[library_name]
-        return lib.status == LibraryStatus.INSTALLED.value and lib.enabled
-
     def download_library(
         self,
         library_name: str,

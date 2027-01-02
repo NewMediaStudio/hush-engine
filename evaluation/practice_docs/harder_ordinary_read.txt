@@ -1,0 +1,80 @@
+# Ordinary text: nothing here is private. One text a line.
+ok so nobody turned up and i had to lock up alone
+can u fwd this to accounting before 5? thx
+Management signed off on the scaffold but not on the ramp.
+Passed to Legal for a second look; they agree.
+Neither party would say who opened the gate.
+Bay 4 is still Blocked. Bay 5 is empty.
+Shift lead tonight: Nobody
+Return the key to Reception or leave it in the box.
+Kitchen (left) and Bathroom (right) are both closed.
+Told Support no. Told them again on Friday.
+Assigned: Unassigned; reviewed: Pending; closed: no
+Officer on duty advised the driver of his rights
+Nurse training starts at noon.
+Inspector General reports are public.
+coach trips to the lake run on friday
+The software goes by version and date.
+Everyone calls it Spaghetti Junction.
+Preferred name: optional
+Preferred name will be printed on your badge.
+The password is required.
+password is incorrect, try again
+Password is case sensitive.
+The password is stored in a vault.
+the wifi pw is on the fridge
+Your password is expired. Password must be changed every 90 days.
+The passcode to the gate is changed weekly.
+Use a password manager.
+We follow the rules on safety.
+Find us under Services on the menu.
+Posted by admin 2 hrs ago
+Customer reference is printed on the top right of the bill.
+in reply please quote your reference
+Customer satisfaction rose by 4 points.
+Employee of the month wins a voucher.
+Badge holders enter by door B.
+Shield the lamp from rain.
+Passport photos must be 35 mm wide.
+Travelling on a passport from any country is fine.
+Version 10.4.7.1 of the driver fixes the fault.
+See section 4.1.2.3 of the standard.
+Subnet mask 255.255.255.0 is the default.
+Listen on 127.0.0.1 or 0.0.0.0
+turn left, it is number 8 in the row of sheds
+The house on the corner has a dog.
+Drive 2 miles and park behind the mall.
+A recipe for 12 people takes 1/2 cup of sugar.
+Deliver to the back door before noon.
+Meet at the main entrance after lunch.
+Goals: 3 in the first half, 2 in the second.
+Mix Red and Blue until you get Purple.
+Row 3 seat 9 is broken
+Work Order Number | Pending
+Work order number is shown at the top of each page.
+ticket sales opened at nine
+Session cookie expires after 30 minutes.
+Set-Cookie: theme=dark; path=/
+The token is refreshed every hour.
+Authorization: Bearer tokens are required.
+Witness A saw the truck. Witness B did not.
+Buyer = bank, seller = city
+paid by card, not cash
+MISSING: one black glove
+Monday and Tuesday are both off.
+March 3 is the last day, April 1 is no joke.
+Thanks to Google Maps we found the place.
+The Swedish and Danish teams play on Sunday.
+Halloween is before Christmas this year, as always.
+next up: Lunch
+Approved (Finance, 3 May)
+Table for two, 19:30
+The winner takes it all.
+Python, Java and Rust are all installed.
+The ticket was moved to Done by the Platform team.
+Ask Reception, they were there.
+Basil, Mint and Thyme need water.
+Dear All,\nthe lift is out of order.
+Home / Products / Garden / Chairs
+Nickname not allowed: too short
+alias ll='ls -la'

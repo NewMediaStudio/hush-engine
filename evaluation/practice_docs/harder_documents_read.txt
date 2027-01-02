@@ -1,0 +1,202 @@
+# Whole documents, divided by a line of equal signs. [[kind:value]] is private. All invented.
+=====
+[[user:mossy_kate]]: anyone seen the keys to the van
+[[user:dwane.p]]: [[last:Fairbrother]] had them last
+[[user:mossy_kate]]: ugh. he lives miles away
+[[user:dwane.p]]: [[address:27 Cutler Row]], its 10 min
+[[user:mossy_kate]]: ok going. call me [[phone:555 0143]] if he turns up
+=====
+Call log, Tuesday
+09:05 [[last:Achterberg]] - wants quote for gutters, [[phone:555-0121]]
+09:20 wrong number
+09:40 [[last:Ndlovu]] - leak again, second time this month
+10:15 [[last:Pruitt]] - invoice query, ref [[customer:MQ-3319]]
+11:00 nobody, line dead
+11:30 [[last:Ndlovu]] rang back, will be in till 3
+=====
+APPLICATION FOR A PARKING PERMIT
+Last name [[last:Stavropoulos]] First name [[first:Despina]] Preferred name [[nick:Dessie]]
+Address [[address:19 Gannet Way]] Town [[address:Porthollow]] Postcode [[address:PH6 2QS]]
+Vehicle reg [[id:MX31 KLT]] Colour grey
+Phone [[phone:01632 960 118]]
+I have read the rules Yes
+=====
+[[employee:40017]] [[last:Bergstrom]] [[first:Liv]] nights 38.5
+[[employee:40022]] [[last:Oyewole]] [[first:Femi]] days 40
+[[employee:40031]] [[last:Macready]] [[first:Una]] days 22
+[[employee:40038]] [[last:Tarkovian]] [[first:Aram]] nights 38.5
+=====
+2031-02-11 03:12:44 WARN sshd failed password for [[user:hborland]] from [[ip:10.22.4.118]] port 51022
+2031-02-11 03:12:49 WARN sshd failed password for [[user:hborland]] from [[ip:10.22.4.118]] port 51023
+2031-02-11 03:13:02 INFO firewall rule 12 applied, 4 entries
+2031-02-11 03:13:10 INFO login ok user=[[user:n.castellan]] src=[[ip:172.18.0.44]]
+2031-02-11 03:14:00 INFO backup finished in 48 s
+=====
+[network]
+hostname = barn-nas
+address = [[ip:192.168.30.12]]
+netmask = 255.255.255.0
+[share]
+owner = [[user:imogen]]
+password = [[password:haystack]]
+guest = no
+timeout = 30
+=====
+lNVOICE N0. [[id:77l2O]]
+B1ll to: [[name:Cordelia Vance]]
+[[address:118 Rosem0nt Ave, Bel1haven]]
+Te1: [[phone:555 O188]]
+1 x garden tab1e    240.00
+T0TAL               240.00
+=====
+From: [[name:Ansel Whitmore]] <[[email:ansel@brightbarn.example]]>
+To: office
+Subject: Re: Re: key handover
+
+Fine by me. [[last:Lomax]] can let you in, he has the spare.
+
+[[first:Ansel]]
+[[name:Ansel Whitmore]] | Site lead | Brightbarn Ltd
+m [[phone:555-0165]] | [[address:3 Kiln Yard, Oxley]]
+
+> On Monday the office wrote:
+> Who can open up if you are away? Is [[last:Lomax]] still on site?
+=====
+Things for Saturday
+- charcoal
+- folding chairs
+- [[first:Oksana]] (bring salad)
+- ice
+- [[name:Bram Hollander]] + speaker
+- paper plates
+- [[last:Gilchrist]] if he is back
+=====
+patient [[name:rosalba quintero]] dob [[born:4 9 1961]] seen today with her daughter [[first:xiomara]]
+bp 130 over 80, no change to tablets
+lives alone at [[address:52 fennimore st apt 2]], stairs are a problem
+next of kin [[last:quintero]], tel [[phone:555 0109]]
+=====
+The interviewee, whom we call [[nick:Wren]], grew up near the docks. [[nick:Wren]] left school at fifteen and worked nights.
+"They called me [[nick:Tuppence]] because I was small," she said. Her brother [[first:Alasdair]] still lives in the old house on [[address:Cooper's Lane]].
+=====
+Delivery note
+Consignee
+[[name:Yevgenia
+Morozov-Pell]]
+[[address:88 Lower
+Quarry Road]]
+[[phone:555
+0172]]
+2 parcels, 14 kg
+=====
+MEETING NOTES
+present: [[last:Ekwueme]], [[last:Sorley]], [[last:Van Houten]], minutes by [[last:Dacosta]]
+1. heating: [[last:Sorley]] gets three quotes
+2. bins: no action
+3. key safe code changed to [[password:5518]], do not share
+4. [[last:Van Houten]] resigns from June
+AOB none
+=====
+Hi team,
+new starter on Monday: [[name:Philomena Agyeman]] (goes by [[nick:Mina]]). Staff number [[employee:58813]], badge [[badge:B7-0442]].
+Desk 14 please. [[nick:Mina]] needs a left-hand mouse.
+Thanks
+[[first:Torben]]
+=====
+Handle        Platform   Followers
+[[user:salt.and.sorrel]]   Insta      12k
+[[user:brickdustbilly]]    TikTok     3k
+[[user:oldmillpottery]]    FB         900
+Post twice a week, reply to comments within a day.
+=====
+INCIDENT REPORT 31
+OFC [[last:TREMAINE]] BADGE [[badge:4471]] RESPONDED TO [[address:900 BLK OF PICKETT ST]]
+COMPL [[last:OSGOOD]], [[first:LEONORA]] STATED THAT SUBJ [[last:VICKERY]] TOOK HER BIKE
+SUBJ LAST SEEN ON FOOT NB
+NO INJ
+=====
+<user id="[[employee:3381]]">
+  <given>[[first:Radomir]]</given>
+  <sn>[[last:Hlavacek]]</sn>
+  <nick>[[nick:Rado]]</nick>
+  <ip>[[ip:10.7.7.52]]</ip>
+  <active>true</active>
+</user>
+=====
+Crossing list
+[[last:ABDULLAHI]] [[first:ZAINAB]] [[passport:A09918273]] NGA F
+[[last:KRISTIANSEN]] [[first:ODD]] [[passport:31177420]] NOR M
+[[last:WETHERBY]] [[first:CLEMENT]] [[passport:550 118 237]] GBR M
+Cabin keys at desk 2
+=====
+thx for getting in touch with support!
+your case: [[id:88-20417]]
+Agent: how can I help?
+Visitor: cant log in, user name is [[user:petalpusher]] and it says wrong password but i know its [[password:rosebud99]]
+Agent: please do not share your password here
+Visitor: oops. my customer no is [[customer:5529104]] if that helps
+=====
+TENANTS
+1A [[last:Ferncastle]] paid
+1B [[last:Zhou]] paid
+2A empty
+2B [[last:Obuya]] late, 2 weeks
+3A [[last:Marchbanks]] paid
+3B storage
+=====
+Dear [[name:Mr. Hawthorne-Reyes]],
+We write about your account [[customer:CU 4471 88 2]]. Our records show your address as
+[[address:Unit 5
+212 Sycamore Bend
+Millbrae Falls, VT 05488]]
+If this is wrong, please tell us within 14 days.
+Yours faithfully
+[[name:P. Lindqvist]]
+=====
+voicemail 3, 0:42
+hi its [[first:bernadette]] from the clinic, calling for [[first:joaquin]], please ring me back on [[phone:five five five oh one nine six]], ask for [[first:bernadette]] or doctor [[last:sandhu]], thanks bye
+=====
+key,value
+db_host,[[ip:10.90.1.14]]
+db_user,[[user:ledger_rw]]
+db_pass,[[password:Plum-Tree-41]]
+retry,3
+region,eu-west-1
+owner,[[name:Kerensa Dowd]]
+=====
+Minutes of the allotment society. [[name:Mr B. Okoro]] in the chair. Plot 9 passes from [[last:Hennessy]] to [[last:Villareal]]. The hose is broken again. [[last:Okoro]] thanked the volunteers, in particular [[first:Marjorie]], for the new fence.
+=====
+WIFI CARD
+Network  GuestHouse
+Key  [[password:lavender hill]]
+Door  [[password:4092#]]
+Host  [[first:Leocadia]], [[phone:555-0155]]
+Breakfast from 7 to 10
+=====
+SURVEY RESPONSE 118
+What is your name? [[name:tariq bellweather]]
+What should we call you? [[nick:T]]
+Where do you live? [[address:5 mill race, apt 11]]
+Any social media? yes [[user:tariqcooks]]
+How did you hear about us? a friend
+=====
+Ticket opened by [[user:cmaddox]] on behalf of [[last:Entwistle]]
+Laptop SN [[id:5CG9440XKT]] does not start. Static IP was [[ip:10.3.250.9]].
+Please return it to [[last:Entwistle]], room 31.
+Status: waiting for parts
+=====
+REF   NAME        ITEM      DUE
+[[customer:R-118]] [[last:Mulvaney]]  drill     4 May
+[[customer:R-121]] [[last:Takahashi]] ladder    6 May
+[[customer:R-125]] [[last:Abara]]     tent      9 May
+=====
+To whom it may concern,
+I, the undersigned [[name:Hyacinth Obermann]], holder of passport [[passport:C4J 77 P021]], allow my son [[first:Leopold]] to travel with his aunt, [[name:Mrs. Ottoline Frayne]], to Norway in July.
+[[name:H. Obermann]]
+=====
+STAFF BOARD
+Early: [[first:Nerys]], [[first:Jamal]], [[first:Ulrike]]
+Late: [[first:Fergus]], [[first:Adaeze]]
+Off: [[first:Ulrike]] (Fri)
+On call: [[last:Brockhurst]] [[phone:x218]]
+First aid: kitchen cupboard

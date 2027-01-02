@@ -149,7 +149,112 @@ def _no_person(e, text: str) -> bool:
     return len(words) > 1 and _all_known(value) and not re.search(r"[a-z][A-Z]", value) and not names.is_name(words[-1].capitalize()) and not _WHO.search(before)
 
 
+# Names of fields and roles, when they are the whole find: "Subscriber", "CAS Number", "Zip Code"
+_FIELDS = frozenset("""price|cas number|subscriber|plaintiff|defendant|policyholder|parts|pickup|waybill|debtor|creditor|lessee|pass|departure|departing|intern|count|panel|lessor|bride|groom|borrower|lender|identifier|cookie|cookies|honorable|cheque|vessel|bulletin|sales|omitted|redeem|read|
+farmer|officer|foi officer|citizenship|credits|swot analysis|gantt|iris scan|cross-section|cross-certificate|machined parts|bill to|ship to|sold to|bill summary|dob|ssn|ssns|ip|ipv4|ipv6|zip|zip code|postal code|code|date|street|street address|city|state|
+county|country|root|no.|number|unit|unit price|data|port|superior court|supreme court|capital city|border crossing|instructions|hazard|goggles|payload|flagged|nominees|add|radius|firstname|lastname|first name|last name|username|user name|full name|
+my current street|the county|the city|the state|held in contempt of court""".replace("\n", "").split("|"))
+_NO_USER = re.compile(r"(?:\d+(?:ft|fps|mp|mm|cm|km|kg|lb|lbs|nd|rd|th|st|k|p)|(?:IC|LD|LC|EC)\d{2}|[HP]\d{3}|[PBCU]0\d{3}|\d{1,3}MP|SKU-?\d{2,8}|(?i:up-to|lithium-ion|iris_scan)|[A-Z]{2}256|(?i:e\.g|i\.e)|(?i:\w+\.(?:pdf|docx?|xlsx?|csv|json|xml|html?|png|jpe?g|txt|zip|py|js))|(?:self|requests|response|request|json|math|window|document|console)\.\w+)")
+_SNAKE = re.compile(r"[a-z]+(?:_[a-z]+){1,4}|[a-z]+(?:[A-Z][a-z]+){1,3}|(?:[A-Z][a-z]+){2,4}|[A-Z]?[a-z]+(?:-[a-z]+){1,3}")
+# "500.00", "92/100": a sum or a score. "3000", "1001-2000", "1st of each month": no date
+_AMOUNT = re.compile(r"\d{1,7}\.\d{1,2}|\d{1,3}/(?:\d0{1,2}|\d{1,2})|\d{1,3}(?:,\d{3})+(?:\.\d\d)?")
+_NO_DATE = re.compile(r"(?!(?:19|20)\d\d\b)\d{1,7}(?:[\-–](?!(?:19|20)\d\d\b)\d{1,7})?|(?:19|20)\d\d[\-–](?!(?:19|20)\d\d\b)\d{4}|(?!(?:19|20)\d\d\b)\d{4}[\-–](?:19|20)\d\d|\d{1,2}(?:st|nd|rd|th)(?: day)? of (?:each|every|the) month")
+_HELD_BY = re.compile(r"(?:user ?(?:name|id)?|login|handle|alias|nick(?:name)?|screen ?name)\W{0,6}(?:is|was)?\W{0,4}$", re.IGNORECASE)
+
+
+# "3-5 business days": how long, not when
+_HOW_LONG = re.compile(r"\d{1,3}(?: ?(?:-|–|to) ?\d{1,3})? (?:business |working |calendar )?(?:days?|hours?|weeks?|minutes?)(?: from [a-z ]{3,30})?", re.IGNORECASE)
+_BORN = re.compile(r"\b(?:born|birth|dob|time)\b|\b(?:at|by|around|until|till|since|from) $", re.IGNORECASE)        # "at 1930" is a time
+# "Annual Report 2034", "fiscal year 2034", "| 2034 | $1,000": nobody's year. A year without such a word may be a year of birth
+_A_REPORT = re.compile(r"\b(?:reports?|fiscal|annual|budget|tax|quarter|Q[1-4]|semester|trends|profits?|revenue|sales|forecast|target year|edition|conference|season|campaign|references)\b|\bet al\b|\(\d{4}\)\.|\d{4} *\| *[$€£]?\d[\d,.]*", re.IGNORECASE)
+_A_STANDARD = re.compile(r"\b(?:NIST SP|SP|FIPS|ISO|IEC|IEEE|RFC|FY|ASTM|EN|DIN|ANSI|ports?|port_range)[\"' :]{1,5}$")
+# A sentence, not a place: "ECG showed ST", "submitted by Dr"
+_IN_A_PLACE = frozenset("of the and on upon in at near by de la le les du des del der den van von y e el al da do dos das am an im st".split())
+
+
+def clear_mistake(kind: str, value: str, text: str, start: int, source: str = "") -> bool:
+    """A form's own word, a unit, a file name or a name in code. It says nothing about anybody."""
+    value = value.strip(" \t\n*\"':,|[]")
+    if kind == "DATE_TIME" and (_HOW_LONG.fullmatch(value) or source == "word_model" and re.fullmatch(r"(?:19|20)\d\d(?:[\-–](?:19|20)\d\d)?", value) and _A_REPORT.search(text[max(0, start - 30):start + len(value) + 25]) and not _BORN.search(text[max(0, start - 30):start])):
+        return True
+    if kind == "ID" and source == "word_model" and _A_STANDARD.search(text[max(0, start - 20):start]):
+        return True
+    if kind in ("PERSON", "LOCATION", "COMPANY", "USERNAME", "MEDICAL", "ID") and value.lower() in _FIELDS:
+        if kind != "PERSON":
+            return True
+        # "Ms. Price", "Price, Ola", "Jonas Farmer", "Price said": a label stands before a colon, or alone in a cell or on a line
+        from .name_evidence import get_names_database
+        at = text.find(value, start)
+        before, after = text[max(0, at - 20):at], text[at + len(value):at + len(value) + 20]
+        if re.search(r"(?:\b(?:Mrs?|Ms|Dr|Prof|Sir|Dear|Judge)\.? |[A-Z][a-z]+ |[A-Z]\. )$", before) or re.match(r", [A-Z]", after):
+            return False
+        return not get_names_database().is_name(value.capitalize()) or bool(re.match(r"[*\"' \t]*(?:[:|(\n]|$)", after))
+    if kind == "ID" and (_AMOUNT.fullmatch(value) or source in ("column_unique", "column_device") and re.fullmatch(r"\d{1,3}", value)):
+        return True
+    if kind == "IP_ADDRESS" and re.fullmatch(r"255\.255\.\d{1,3}\.\d{1,3}|0\.0\.0\.0|127\.0\.0\.1", value):      # a mask, or "this computer"
+        return True
+    if kind == "DATE_TIME" and source == "word_model" and _NO_DATE.fullmatch(value) and not re.fullmatch(r"(?:[01]\d|2[0-3])[0-5]\d", value):       # "1730" is a time
+        return True
+    if kind == "CREDENTIAL" and re.fullmatch(r"[A-Z]?[a-z]{2,}(?:[\-/][A-Z]?[a-z]{2,})+|[a-z]+(?:_[a-z]+)+", value):
+        # "password: click-through" may be one
+        return _all_known(value) and not re.search(r"[:=][\s\"'*`]*$|\b(?:is|was) [\"'*`]*$", text[max(0, start - 12):start])
+    if kind == "USERNAME" and not _HELD_BY.search(text[max(0, start - 30):start]):
+        if _NO_USER.fullmatch(value):
+            return True
+        if _SNAKE.fullmatch(value) and value.lower() not in ("self-employed", "born-again") and not re.search(r":[\s*\"']{1,4}$", text[max(0, start - 6):start]):
+            words = [w.lower() for w in re.findall(r"[A-Z]?[a-z]+", value)]
+            from .name_evidence import get_names_database
+            return all(w in _known() or w in ("id", "ip", "mac", "jwt", "vlan", "uuid", "api", "url", "eco", "pre", "post", "anti", "non", "ttl", "csrf") for w in words) and not any(get_names_database().is_first_name(w.capitalize()) for w in words)
+    return False
+
+
+_MONTH = re.compile(r"January|February|March|April|May|June|July|August|September|October|November|December", re.IGNORECASE)
+_SHORT_FORMS = frozenset("TBD TBA TBC USD EUR GBP CAD AUD JPY CHF INR N/A NA CTA CTAS KPI KPIS FAQ FAQS SKU SKUS API APIS HR PPE SDS MSDS ETA ETD ASAP PDF CSV ROI SLA SLAS HVAC LED LCD GPS EPA FDA OSHA HIPAA GDPR EMS HCP EIA DMP CI CIS NDA RFP".split())
+_NO_NAME = re.compile(r"Help ?[Dd]esk|Mon|Tue|Wed|Thu|Fri|Sat|Podcast|Waybill|Mileage|Tardy|Blu-ray")
+_METRES_BEFORE = re.compile(r"(?:\d\.| [x×] ?|[x×] \d\.)$|(?:dimension|height|length|width|depth|distance|radius|diameter)\w*\W{0,20}$", re.IGNORECASE)
+_METRES_AFTER = re.compile(r" ?(?:(?:x|by|wide|long|high|tall|deep|thick|above|below|from|radius|height|length)\b|[x×])")
+_COUNTED = re.compile(r"\b(?:weeks?|days?|months?|chapters?|pages?|pp\.?|steps?|questions?|sections?|items?|grades?|ages?|lines?|slides?|minutes|hours)[* ]{1,3}$", re.IGNORECASE)
+_WITH_UNIT = re.compile(r"\d+(?:\.\d+)?-\d+(?:\.\d+)? ?(?:mm|cm|kg|km|mg|ml|gb|tb|mb|kw|hz|ghz|mhz|nm|psi|rpm|v|w|%)", re.IGNORECASE)
+
+
+def _substance(value: str) -> bool:
+    """A CAS number, such as 7664-41-7: the last digit is a checksum."""
+    digits = value.replace("-", "")
+    return bool(re.fullmatch(r"\d{2,7}-\d\d-\d", value)) and sum(int(c) * (i + 1) for i, c in enumerate(reversed(digits[:-1]))) % 10 == int(digits[-1])
+
+
+def _plain_mistake(e, text: str) -> bool:
+    """Metres taken for months of age, a month for a medicine, "TBD" for a place."""
+    value, before, after = text[e.start:e.end], text[max(0, e.start - 40):e.start], text[e.end:e.end + 30]
+    if e.entity_type == "AGE":
+        metres = re.fullmatch(r"\d{1,3} ?m", value) and (_METRES_AFTER.match(after) or _METRES_BEFORE.search(before))
+        return bool(metres or value == "18" and re.search(r"\b(?:at least|over|under|minimum age(?: of)?|older than|younger than|above|below) $", before, re.IGNORECASE) or re.match(r" ?(?:-|–|to) ?\d{1,3}\b(?!-\d)", after) or re.search(r"(?<![\d\-/])\d{1,3} ?(?:-|–|to) ?$", before))
+    if e.entity_type == "MEDICAL":
+        return _MONTH.fullmatch(value) is not None
+    if e.entity_type == "USERNAME":     # "Low-angle"
+        from .name_evidence import get_names_database
+        words = value.split("-")
+        return (len(words) > 1 and all(w.isalpha() for w in words) and not _ACCOUNT.search(before) and value.lower() != "self-employed" and any(w.lower() in _known() or len(w) < 4 for w in words)
+                and not any(get_names_database().is_name(w.capitalize()) for w in words))
+    if e.entity_type == "ID" and (_WITH_UNIT.fullmatch(value) or _substance(value) or re.fullmatch(r"\d{1,3} ?[-–] ?\d{1,3}", value) and _COUNTED.search(before)
+                                  or re.fullmatch(r"\d{3}-\d{1,3}", value) and re.search(r"\d,$", before) and re.match(r",\d{3}", after)):
+        return True
+    return e.entity_type in ("LOCATION", "PERSON", "COMPANY", "ID") and (value.strip(" .:*") in _SHORT_FORMS or _NO_NAME.fullmatch(value) is not None)
+
+
+def _a_sentence(value: str) -> bool:
+    words = re.findall(r"[^\W\d_]+", value)
+    small = [w for w in words if w.islower() and w not in _IN_A_PLACE]
+    if not small or any(_STREET_WORD.fullmatch(w) for w in words) or not all(w in _known() for w in small):
+        return False
+    from hush_engine.data.countries_database import get_countries_database
+    big = [w for w in words if w[:1].isupper() and len(w) > 2]
+    return not any(get_cities_db().is_city(" ".join(p)) or get_countries_database().is_country(" ".join(p)) for n in (1, 2) for p in zip(*(big[i:] for i in range(n))))
+
+
 def _needless(e, text: str) -> bool:
+    if _plain_mistake(e, text) or clear_mistake(e.entity_type, e.text, text, e.start, e.pattern_name or ""):
+        return True
     about = e.recognition_metadata or {}
     after = text[e.end:e.end + 20]
     if e.entity_type == "PERSON":
@@ -171,6 +276,8 @@ def _needless(e, text: str) -> bool:
         return _a_label(e, text)
     if about.get("recognizer_name") not in ("PatternRecognizer", None):
         return False
+    if e.entity_type == "LOCATION" and not re.search(r"\d", e.text) and _a_sentence(e.text):
+        return True
     if e.entity_type == "COMPANY" and e.text.endswith(" Medical") and after.startswith(" Record"):
         return True
     if e.entity_type in ("LOCATION", "COMPANY"):

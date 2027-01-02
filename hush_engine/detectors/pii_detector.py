@@ -7,7 +7,7 @@ Supports locale-aware detection for international documents.
 import re
 import threading
 from dataclasses import dataclass, replace
-from typing import Dict, List, Optional, Sequence, Set
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import pandas as pd
 from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
@@ -16,9 +16,12 @@ from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
 from .address_runs import address_runs
 from .addresses import whole_addresses
+from .bent_values import bent
 from .context_evidence import find_by_context, places_again, rest_of_addresses
 from .free_codes import find_free_codes, rest_of_codes, same_again
+from .known_words import known
 from .labelled_ids import find_columns, find_labelled_ids, whole_code
+from .labels_abroad import find_labelled_columns, labels_abroad
 from .last_gaps import gaps
 from .lower_case import lower_case_names, lower_case_places
 from .name_evidence import (
@@ -41,13 +44,19 @@ from .ordinary_text import (
     respect_capitals,
     without_labels,
 )
-from .other_scripts import other_scripts
+from .other_scripts import in_another_script, other_scripts
 from .own_words import find_in_own_language, language_of, ordinary_here
 from .place_parts import find_place_columns, find_place_parts
+from .rare_misses import rare
+from .same_again import again as said_again
 from .same_person import last_names_alone
+from .second_reader import CERTAIN_KIND, read_again, still_readable, takes_back
+from .secrets_and_handles import secrets_and_handles
+from .short_texts import without_own_words
 from .spoken_values import find_spoken_values
 from .structured import find_structured
-from .tidy_finds import tidy
+from .tidy_finds import clear_mistake, tidy
+from .titles_beside_names import with_titles
 from .told_addresses import told_addresses
 from .whole_names import whole_names
 from .word_model import find_unseen, mere_guesses, read
@@ -1759,6 +1768,8 @@ class PIIDetector:
                     re.compile(r'\b\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[.,]?\s*\d{2,4}?\b', re.IGNORECASE),
                 ]
 
+                NO_WHOLE_DATE = re.compile(r'[\d:]+\s*(?:[ap]\.?m\.?)?|[a-z]+[.,]?\s+(?:19|20)\d\d', re.IGNORECASE)
+
                 def __init__(self):
                     super().__init__(
                         supported_entities=self.ENTITIES,
@@ -1780,6 +1791,11 @@ class PIIDetector:
 
                             # Skip if we've already processed this span
                             if (start, end) in seen_spans:
+                                continue
+
+                            # A time or a month with a year is never a whole date, and to find that out
+                            # dateparser would try two hundred languages
+                            if self.NO_WHOLE_DATE.fullmatch(candidate):
                                 continue
 
                             # Validate with dateparser
@@ -3696,6 +3712,8 @@ class PIIDetector:
         # Regional phone recognizer using Google's phonenumbers library
         # Provides comprehensive validation for international phone formats
         if PHONENUMBERS_AVAILABLE:
+            # Presidio's own one knows eight of these regions: everything it finds, this one finds
+            self.analyzer.registry.remove_recognizer("PhoneRecognizer")
             regional_phone = PhoneRecognizer(
                 supported_regions=["US", "CA", "GB", "AU", "DE", "FR", "IN", "JP", "BR", "MX",
                                    "IT", "ES", "NL", "BE", "CH", "AT", "PL", "SE", "NO", "DK",
@@ -9301,14 +9319,32 @@ class PIIDetector:
                 e.start, e.end = whole_code(text, e.start, e.end, e.entity_type)
                 e.text = text[e.start:e.end]
 
+        entities = self._second_look(text, entities, spoken_for, left_alone, lower)
+        with_titles(text, entities, language_of(text))
+
+        # Detection ran on normalized text. Report positions in the caller's text,
+        # otherwise every redaction after a collapsed space or removed zero-width
+        # character lands on the wrong characters.
+        if offsets is not None:
+            for e in entities:
+                e.start, e.end = offsets.to_original(e.start, e.end)
+                if not (e.pattern_name or "").startswith("encoded_"):
+                    e.text = original_text[e.start:e.end]
+
+        return entities
+
+    def _second_look(self, text: str, entities: List[PIIEntity], spoken_for: List[PIIEntity], left_alone: List[Tuple[int, int]], lower) -> List[PIIEntity]:
+        """Reads the text again with what the rules found: drops mere guesses and adds what is still readable."""
+        settings = get_config()
         switches = settings.get_enabled_integrations()
         # The model learned English only. In Spanish or German text it takes ordinary words for private ones
         # One Chinese or Korean letter says as much as three Latin ones
-        english = not language_of(text)
+        english = not language_of(text, short=False)
         if english and not text.isascii():
             letters = [1 if ord(c) < 0x250 else -3 if ord(c) > 0x3000 else -1 for c in text if c.isalpha()]
             english = -sum(x for x in letters if x < 0) * 3 <= sum(x for x in letters if x > 0)
         reading = read(text) if english and (switches.get("word_model") or switches.get("word_model_cuts")) else None
+        again = read_again(text, self._for_the_second_reader(entities, spoken_for)) if reading and switches.get("second_reader", True) else None
         # The learned model drops guesses that only one weak source made, if it is certain they are ordinary English
         if english and switches.get("word_model_cuts"):
             weak = [e for e in entities if self._only_a_guess(e, spoken_for)]
@@ -9321,27 +9357,31 @@ class PIIDetector:
             seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
             more = [PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score,
                               pattern_name=m.kind, recognition_metadata={"recognizer_name": "WordModel"})
-                    for m in find_unseen(text, seen, reading=reading)]
+                    for m in [*find_unseen(text, seen, reading=reading), *(still_readable(text, seen, again) if again else [])]]
             entities.extend(e for e in tidy(text, more, self._is_ours) if settings.is_enabled(e.entity_type) and e.confidence >= (settings.user_threshold(e.entity_type) or 0)
                             and not any(a < e.end and e.start < b for a, b in left_alone)
-                            and not implausible(e, text, lower) and not only_ordinary_words(e, text) and not not_a_name(e, text))
+                            and (e.pattern_name == CERTAIN_KIND or not implausible(e, text, lower) and not only_ordinary_words(e, text) and not not_a_name(e, text)))
 
         seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
+        found = [*gaps(text, seen), *known(text, seen, english)]
+        found += rare(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
+        found += bent(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
+        if english:
+            found += secrets_and_handles(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
+        found += said_again(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
                                   recognition_metadata={"recognizer_name": "LastGaps"})
-                        for m in gaps(text, seen) if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
-                        and not any(x < m.end and m.start < y for x, y in left_alone))
+                        for m in found if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
+                        and not any(x < m.end and m.start < y for x, y in left_alone) and not clear_mistake(m.entity_type, text[m.start:m.end], text, m.start, m.kind))
+        if again and switches.get("word_model_cuts"):
+            # It learned English only: what it says about Korean or Arabic letters inside an English text is chance
+            ours = [e for e in entities if self._is_ours(e) and not in_another_script(e.text)]
+            back = {id(e) for e, gone in zip(ours, takes_back(text, [(e.start, e.end, e.entity_type) for e in ours], again)) if gone}
+            entities = [e for e in entities if id(e) not in back]
+        return without_own_words(text, entities) if english else entities
 
-        # Detection ran on normalized text. Report positions in the caller's text,
-        # otherwise every redaction after a collapsed space or removed zero-width
-        # character lands on the wrong characters.
-        if offsets is not None:
-            for e in entities:
-                e.start, e.end = offsets.to_original(e.start, e.end)
-                if not (e.pattern_name or "").startswith("encoded_"):
-                    e.text = original_text[e.start:e.end]
-
-        return entities
+    def _for_the_second_reader(self, entities: List[PIIEntity], spoken_for: List[PIIEntity]) -> List[Tuple[int, int, str, bool]]:
+        return [(e.start, e.end, e.entity_type, self._only_a_guess(e, spoken_for)) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
 
     def _is_ours(self, e: PIIEntity) -> bool:
         """Not from a recognizer that a user added, nor from encoded text, where the positions are not those of the words."""
@@ -9367,7 +9407,7 @@ class PIIDetector:
     @staticmethod
     def _column_matches(original_text: str, offsets) -> List:
         # Tabs and rows of spaces are gone from the normalized text, and they hold a table together
-        found = find_columns(original_text) + find_place_columns(original_text) + find_word_columns(original_text) + find_people_columns(original_text)
+        found = find_columns(original_text) + find_place_columns(original_text) + find_word_columns(original_text) + find_people_columns(original_text) + find_labelled_columns(original_text)
         if offsets is None:
             return found
         spans = [(m, *offsets.to_normalized(m.start, m.end)) for m in found]
@@ -9386,6 +9426,7 @@ class PIIDetector:
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
         known += written_facts(text)
+        known += labels_abroad(text)
         known += numbers_by_place(text, [*entities, *exact, *known])
         known += other_scripts(text, [(x.start, x.end) for x in [*people, *known]])
         known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])

@@ -1,0 +1,191 @@
+# Whole documents, divided by a line of equal signs. [[kind:value]] is private. All invented. Counts only: do not read the misses.
+=====
+[[user:tinroofdan]] > did [[last:Calloway]] pay you back?
+[[user:lo.ren.za]] > half. says rest on friday
+[[user:tinroofdan]] > classic. tell him to drop it at mine, [[address:6 Basin Street]]
+[[user:lo.ren.za]] > k. his number is [[phone:555 0127]]
+=====
+Phone notes
+Mon: [[last:Sigurdsson]], boiler, call back [[phone:555-0138]]
+Mon: [[last:Achebe]], wants a visit, not before 2
+Tue: sales call, ignore
+Wed: [[last:Sigurdsson]] again. Angry. Passed to [[first:Lavinia]].
+=====
+Library card form
+Surname [[last:Przybylski]]
+Forename [[first:Ewa]]
+Known as [[nick:Evie]]
+Home address [[address:71 Cobbler's Rise, Denholm]]
+Mobile [[phone:07700 900 655]]
+Tick if under 16 [ ]
+=====
+[[last:Haugen]] [[first:Signe]] [[born:12/04/1988]] [[phone:555 0101]]
+[[last:Mbatha]] [[first:Sipho]] [[born:30/11/1979]] [[phone:555 0102]]
+[[last:Corrigan]] [[first:Nuala]] [[born:07/01/1992]] [[phone:555 0103]]
+=====
+Feb 11 07:01:10 gw dhcpd: lease [[ip:192.168.8.77]] to [[id:3c:5a:b4:10:9e:22]] (phone-of-[[first:matilda]])
+Feb 11 07:01:12 gw dhcpd: lease [[ip:192.168.8.78]] to [[id:3c:5a:b4:11:0f:07]] (printer)
+Feb 11 07:02:00 gw cron: rotate logs
+Feb 11 07:04:31 gw sshd: accepted key for [[user:orsolya]] from [[ip:198.51.100.90]]
+=====
+smtp:
+  host: [[ip:10.5.0.25]]
+  port: 587
+  username: [[user:alerts-bot]]
+  password: [[password:tangerine]]
+  from: [[email:noreply@northquay.example]]
+debug: false
+=====
+RECE1PT
+Cust0mer [[name:Wilfred Anstey]]
+[[address:4O2 Ho1ly Lane, Stanb0urne]]
+Ph0ne [[phone:555 OI33]]
+Repair of c1ock     65.00
+Pa1d in cash
+=====
+From: [[name:Beatrix Oduya]]
+Sent: Thursday
+To: [[name:Kwabena Loft]]
+Cc: [[last:Ostrowski]]
+Subject: FW: plumbing
+
+See below. [[last:Ostrowski]] has the drawings.
+B.
+
+--
+[[name:Beatrix Oduya]]
+Facilities, Northquay
+[[address:Quay House, 2 Ropewalk, Selby Bay]]
+T [[phone:555 0114]] ext 9
+=====
+Packing list for the trip
+tent, stove, rope
+[[first:Ignacio]], [[first:Maeve]] and [[last:Thorburn]] in car one
+[[name:Delphine Ruiz]] on the train
+maps, torch, tape
+=====
+pt [[last:hollingsworth]], f, 72, fell in kitchen
+daughter [[first:annika]] present, says mum is confused since tuesday
+address on file [[address:9 vicarage gdns]] is old
+gp is dr [[last:mukherjee]]
+plan: bloods, xray
+=====
+To protect her, the witness is named [[nick:Saffron]] here. [[nick:Saffron]] met the man twice. He called himself [[nick:Captain]].
+Later her neighbour, [[name:Orla Pendry]], saw him outside number 12.
+=====
+Ship to
+[[name:Lucinda
+Ferreira-Boyd]]
+[[address:1409 Old Mill
+Turnpike, Apt 6]]
+Tel [[phone:(555)
+010-0188]]
+Handle with care
+=====
+Board call
+On the line: [[last:Nakamura]], [[last:Delgado]], [[last:McIlroy]]
+Apologies: [[last:Ashworth]]
+Budget agreed. [[last:Delgado]] against.
+New dial-in code [[password:771 204]]
+[[last:McIlroy]] to send the slides.
+=====
+IT request
+User: [[name:Evangeline Strauss]], prefers [[nick:Evan]]
+Employee id [[employee:AX-20931]]
+Access card [[badge:00917]]
+Needs: laptop, second screen
+[[nick:Evan]] starts on the 3rd.
+=====
+Accounts to follow
+[[user:the.tinker.shed]] - Instagram
+[[user:granitegirl_77]] - YouTube
+[[user:peatbogpaul]] - X
+Keep posts short. No politics.
+=====
+STATEMENT
+I, [[last:KOWALSKI]], WAS DRIVING NORTH WHEN A RED CAR HIT ME
+DRIVER GAVE NAME AS [[name:DARNELL PRIDEAUX]] OF [[address:33 TILLER CT]]
+OFFICER [[last:GREENHALGH]], NO [[badge:2281]], TOOK PHOTOS
+=====
+{"id": "[[employee:90-118]]", "sn": "[[last:Vasquez-Holm]]", "gn": "[[first:Paloma]]", "pref": "[[nick:Pal]]", "last_ip": "[[ip:10.66.3.21]]", "active": true, "floor": 3}
+=====
+Guests arriving
+[[name:Takumi Brandt]] [[passport:TZ1182039]] JPN 2 nights
+[[name:Rosalind Achebe]] [[passport:B 4410 7728]] GBR 1 night
+[[name:Milos Dragic]] [[passport:009182773]] SRB 5 nights
+Breakfast for four
+=====
+Bot: Hi! What is your order number?
+You: [[id:OR-55192-8]]
+Bot: Thanks. And your name?
+You: [[first:giulietta]]
+Bot: What is the best number to reach you?
+You: [[phone:555 0190]]
+You: or dm me, [[user:giuli.etta.b]]
+=====
+POST ROOM
+pigeonhole 1 [[last:Abbott-Lane]]
+pigeonhole 2 [[last:Igwe]]
+pigeonhole 3 unused
+pigeonhole 4 [[last:Rosenthal]]
+pigeonhole 5 [[last:Dubois]], collects on Mondays
+=====
+[[name:Mrs Agatha Runcorn]]
+[[address:The Lodge
+Marsh End
+Little Tarring TA3 9PL]]
+
+Dear [[last:Runcorn]] family,
+Your membership [[customer:FM/0091/24]] ends on 1 June.
+Regards, [[first:Casimir]]
+=====
+transcript 00:00 to 00:31
+speaker 1 thank you for calling who am i speaking to
+speaker 2 this is [[name:leticia barrow]] my account is [[customer:four four one seven two]]
+speaker 1 and the first line of your address
+speaker 2 [[address:twelve orchard close]]
+=====
+setting;value
+printer_ip;[[ip:192.168.9.40]]
+admin_user;[[user:jwhitlock]]
+admin_pw;[[password:Custard!]]
+paper;A4
+contact;[[last:Whitlock]]
+=====
+The club met on Friday. [[name:Dr. Isolde Venter]] spoke about owls. [[last:Radcliffe]] asked about barn owls, and [[last:Venter]] showed a film. Tea was made by [[first:Gunther]]. The next walk starts at the old bridge.
+=====
+WELCOME TO THE COTTAGE
+Wi-Fi  Cottage5G
+Password  [[password:bluebell]]
+Key safe  [[password:C2294]]
+Your host is [[name:Morwenna Tait]]
+Bins go out on Thursday
+=====
+Q1 Full name: [[name:jacoba van rensburg]]
+Q2 Name you like to use: [[nick:Koba]]
+Q3 Street and number: [[address:14 Elandsdrift]]
+Q4 Instagram: [[user:koba_bakes_bread]]
+Q5 Diet: vegetarian
+=====
+Asset moved
+From [[last:Birtwhistle]] (desk 9) to [[last:Nassar]] (desk 22)
+Serial [[id:PF3XK90L]]
+Fixed address [[ip:10.14.14.203]] stays the same
+Moved by [[user:tgorman]]
+=====
+LOAN BOOK
+saw      [[last:Pettigrew]]    back
+jigsaw   [[last:Oyelowo]]      out
+clamps   [[first:Sunniva]]       out
+sander   nobody
+=====
+Consent
+My child [[name:Barnaby Ostler]] may join the swim class. He is called [[nick:Bear]] at home.
+In an emergency ring [[name:Constance Ostler]], [[phone:555 0149]], or his uncle [[first:Desmond]].
+Signed [[name:C. Ostler]]
+=====
+Duty roster
+Ward 3: [[last:Espinosa]], [[last:Tully]]
+Ward 4: [[last:Bhattacharya]]
+Ward 5: closed
+Standby: [[name:Ingrid Sallow]], pager [[phone:4410]]
