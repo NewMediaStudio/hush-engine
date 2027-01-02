@@ -197,6 +197,10 @@ _LATIN_FIRST = re.compile(rf"(?<!\w)(?P<latin>{_LATIN_NAME})(?:[ ]?[(/|,\-–\[]
 _LATIN_LAST = re.compile(rf"{_OWN}(?:[ ]?[(/|,\-–\[][ ]?|[ ])(?P<latin>{_LATIN_NAME})(?!\w)")
 
 
+def in_another_script(text: str) -> bool:
+    return bool(_ANY.search(text))
+
+
 def _sentence(run: str) -> bool:
     """Too long for a name, or with the small words of a sentence."""
     if re.match(f"[{_HAN}{_KANA}]", run):

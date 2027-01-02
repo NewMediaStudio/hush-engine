@@ -20,6 +20,7 @@ The next version, after 1.15.0.
 - Web addresses with a space in them, coordinates without a comma, short numbers to call, user names after a role ("your supervisor, rholt"), and the rest of a code that was hidden only in part
 
 ### Changed
+- The second reader, which learned English only, no longer uncovers names and addresses in other writing systems inside an English text
 - Years of a report or a budget, "3-5 business days", numbers of standards and trouble codes are no longer hidden
 - Metres ("3m x 1m"), age ranges, CAS numbers, months and short forms such as "TBD" are no longer taken for private values
 - PDF pages too large for 400 DPI, such as A0, get a lower resolution and keep their size on paper. They used to stop with an error (#5)

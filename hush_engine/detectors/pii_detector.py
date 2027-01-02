@@ -42,7 +42,7 @@ from .ordinary_text import (
     respect_capitals,
     without_labels,
 )
-from .other_scripts import other_scripts
+from .other_scripts import in_another_script, other_scripts
 from .own_words import find_in_own_language, language_of, ordinary_here
 from .place_parts import find_place_columns, find_place_parts
 from .rare_misses import rare
@@ -9356,7 +9356,8 @@ class PIIDetector:
                         for m in found if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)
                         and not any(x < m.end and m.start < y for x, y in left_alone) and not clear_mistake(m.entity_type, text[m.start:m.end], text, m.start, m.kind))
         if again and switches.get("word_model_cuts"):
-            ours = [e for e in entities if self._is_ours(e)]
+            # It learned English only: what it says about Korean or Arabic letters inside an English text is chance
+            ours = [e for e in entities if self._is_ours(e) and not in_another_script(e.text)]
             back = {id(e) for e, gone in zip(ours, takes_back(text, [(e.start, e.end, e.entity_type) for e in ours], again)) if gone}
             entities = [e for e in entities if id(e) not in back]
         return entities
