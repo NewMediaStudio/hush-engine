@@ -14,6 +14,13 @@ Aim: leave less showing than GPT-6.2 Sol, which runs online. New: `detectors/kno
 The gap to GPT on the 1,633 is 0.2 points (27 documents against 24), between -0.5 and 0.9, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
 Tried without gain: still lower limits, and training the word model for four rounds on all documents. More than half of what is left on the Nemotron practice documents is labelled wrongly.
 
+### Wider training documents (`tools/write_documents.py`), started 2 January 2027
+Written before the first run. Why: on the 534 harder outside documents, 56 show something with this engine and 38 with GPT-6.2 Sol. By type (counts only, no text was read) the gap is nicknames (10 of 63 missed, GPT 0),
+staff numbers (18 of 324, GPT 7) and first or last names alone (9, GPT 1); on full names this engine is ahead (3, GPT 11). So these types guided the work, and a gain on those documents is an estimate and no clean test.
+The page reader learned from 89,904 documents of one source: half have 102 words or fewer, and 59 in all mention a nickname.
+What is new: a language model on this computer writes documents of many kinds around invented people, so every private value is known. One model (Qwen 3.5 9B) writes what is trained on, another (Gemma 4 12B) what is tested on.
+**Counts as a gain:** at least 15% fewer of the documents by Gemma still showing something, no more ordinary text covered there than +0.1 points, and a pass of the usual gate. Then one measurement on the outside documents, whatever it says.
+
 ### The round of 1 and 2 January 2027: four times smaller, as accurate
 Five pieces of work at the same time, each measured by one gate against the start of the round.
 
