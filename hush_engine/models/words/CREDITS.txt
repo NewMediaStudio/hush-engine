@@ -3,5 +3,5 @@ weights.npz was trained by tools/train_word_model.py on texts from Nemotron-PII 
 (https://creativecommons.org/licenses/by/4.0/). Names, addresses, user names and codes in the
 texts were changed, and texts of our own were added. NVIDIA does not endorse this model.
 
-half0.npz and half1.npz were trained in the same way, each on one half of the same texts. second.npz was trained by
-tools/train_second_reader.py on the other halves. No other texts were used.
+page.npz was trained by tools/train_page_reader.py on the same texts, and on copies of them with ordinary words as names.
+No other texts were used.
