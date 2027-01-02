@@ -1,0 +1,188 @@
+# One text a line, \n is a line break. [[kind:value]] is private. All invented.
+ok so [[last:Brannigan]] never turned up and i had to lock up alone
+can u fwd this to [[last:Okonjo]] before 5? thx
+[[last:Halloran]] signed off on the scaffold but not on the ramp.
+Spoke w/ [[last:Petrossian]] re: late fee, will pay half now half in march
+The lease is in [[last:Vandermolen]]'s name, not hers.
+per [[last:Quigley]], hold the shipment till further notice
+Passed to [[last:Adeyemi]] for a second look; he agrees.
+Interview 3 was with [[last:Lindqvist]], who had seen the van twice.
+Neither [[last:Castellano]] nor his brother would say who opened the gate.
+[[last:Marchetti]] v. the housing board was settled in June.
+Carried by [[last:Osei]], seconded by [[last:Tremblay]].
+Goals: [[last:Duquesne]] 12', [[last:Ferreira]] 41', own goal 77'.
+Bay 4 is still [[last:Kowalczyk]]. Bay 5 is empty.
+Shift lead tonight: [[last:Abernathy]]
+Return the key to [[last:Nakagawa]] or leave it in the box.
+[[last:Thackeray]] (kitchen) and [[last:Bui]] (front) are both off sick.
+Told [[last:Zielinski]] no. Told him again on Friday.
+That was before the [[last:Haverford]] family sold the farm.
+Inspector [[last:Dunleavy]] took the statement at the scene.
+Nurse [[last:Ibarra]] changed the dressing at noon.
+sgt [[last:mccready]] says no cameras on that side
+coach [[last:delacroix]] wants the forms by friday
+Officer [[last:PELLETIER]] ADVISED SUBJECT OF HIS RIGHTS
+cc [[last:Whitcombe]], [[last:Rao]], [[last:Steiner]]
+Parcel for [[last:MCALLISTER]] left behind the bins
+Room 12 - [[last:Fitzwilliam]] - no nuts, no dairy
+Pls remind [[last:Cavanaugh]] that the blue folder is mine
+Row 3 seat 9 [[last:Oyelaran]]
+Assigned: [[last:Bjornstad]]; reviewed: [[last:Chaudhry]]; closed: no
+The defendant [[last:Ravenscroft]] did not appear.
+Everyone calls him [[nick:Sparky]], even his own mother.
+She goes by [[nick:Dot]] at work.
+Hi, I'm Bartholomew but please use [[nick:Barty]].
+Preferred name: [[nick:Teddy]]
+preferred name [[nick:jojo]], legal name on file
+Legal first name [[first:Margaretha]], known as [[nick:Greet]]
+Name to use on the badge: [[nick:Kit]]
+[[first:Alejandro]] ("[[nick:Jandro]]") will run the stall
+On stage she is [[nick:Velvet Thorn]]; do not use her real name.
+He writes under the name [[nick:Silas Crowe]].
+aka [[nick:Big Tam]], last seen near the harbour
+Likes to be called [[nick:Nell]] rather than [[first:Eleanora]].
+pronouns they/them, nickname [[nick:Moss]]
+Student prefers [[nick:AJ]].
+Please address the patient as [[nick:Bunny]], not Mrs. [[last:Ostrander]].
+Known on the forum as [[user:rustbucket77]]
+what name should be on the cake? [[nick:Pip]]
+In the interview we call her "[[nick:Marigold]]", her real name is [[name:Henrike Solbakken]].
+Preferred first name [[nick:Xan]] Pronouns he/him Dept Stores
+chosen name: [[nick:River]] / name in records: [[first:Douglas]]
+met [[first:anneliese]] and [[first:tobias]] outside the chemist
+[[first:imani]] said shed bring the charger
+ok [[first:mireille]] but who has the keys
+Ask [[first:Thandiwe]], she was there.
+[[first:Yusuf]] is picking up the kids today
+my daughter [[first:Saoirse]] starts on monday
+Her son, [[first:Lorcan]], is allergic to eggs.
+[[first:Ximena]] + 1 for saturday
+Did [[first:Ottilie]] ever get her deposit back?
+dad ([[first:Ignatius]]) had the stroke in may
+Lunch order: [[first:Priyanka]] soup, [[first:Dmitri]] no onions, me the usual
+birthday list - [[first:Oluwaseun]] 4th, [[first:Brigid]] 11th, [[first:Casper]] 30th
+i live at [[address:14 tamarisk close]] the one with the red door
+drop it at [[address:229B Old Quarry Rd]], ring twice
+moved from [[address:7 Heron Mews, Tarnbrook]] to [[address:81 Saltmarsh Lane, Eddlesby]] last year
+Unit 6 is at [[address:1180 Cottonwood Pkwy, Ste 6, Brasher Falls 13613]]
+the house on the corner, [[address:502 w 11th st]], has a dog
+[[address:3½ Bellwether Alley]] is round the back
+Deliver to [[address:77 1/2 Mulberry Ter]] before noon.
+pls send to [[address:PO Box 4418, Dunmore Flats]]
+Address as written on the envelope: [[address:Flat 2, The Old Granary, Mill Row, Uxby UX7 4RD]]
+He gave his address as [[address:c/o 19 Lantern Hill, Cray]].
+site address [[address:Plot 9 Fennel Drift]] no signage yet
+we r at [[address:#12-04 Pinewood Court]] buzz 1204
+Home [[address:6021 N Larkspur Ave Apt 3]] Work same as above
+The flat above the bakery at [[address:45 Cinder Street]] is hers.
+Pickup [[address:1300 BLOCK OF E HOLLIS AVE]]
+turn left, it is [[address:number 8, Weavers Yard]]
+[[address:940 Route 29, Lot 17]] trailer at the end
+Mail returned: [[address:2215 Kestrl Brook Dr., Ashvile, NC 288O3]]
+bldg C rm 210, [[address:4400 University Hgts Blvd]]
+she's staying at her mum's, [[address:31 Plover Crescent]], till sunday
+host [[ip:10.44.7.19]] stopped answering at 03:12
+the printer has a fixed ip, its [[ip:192.168.40.221]] i think
+allow [[ip:203.0.113.87/32]] only
+ssh in from [[ip:198.51.100.14]]:2222 and restart it
+static address [[ip:172.20.5.130]] gateway [[ip:172.20.5.1]]
+Blocked [[ip:203-0-113-45]] after 5 tries
+last login from [[ip:2001:db8:4f1a::9c02]]
+ping [[ip:10.8.0.6]] / [[ip:10.8.0.7]] both time out
+camera 3 > [[ip:192.168.1.63]] > no picture
+X-Forwarded-For: [[ip:198.51.100.77]], [[ip:10.1.2.3]]
+IP Address (static) [[ip:192.0.2.146]] Subnet 255.255.255.0
+His home ip is [[ip:203.0.113 .9]], please whitelist
+follow me im [[user:thelma.bakes]] on insta
+tiktok [[user:marsh_wiggle04]] has the clip
+add me on discord, [[user:quietfox#4471]]
+her insta is [[user:nadia_outside]] (private)
+snap: [[user:lukey.b0y]]
+LinkedIn: in/[[user:corinne-abelard-72b]]
+twitter handle [[user:OldTownCyclist]] no at sign
+reddit user [[user:throwaway_plumber9]] posted it first
+find us under [[user:hollowaykilns]] on Etsy
+skype [[user:live:petra.voss81]] or phone
+Telegram - [[user:gregor_m_k]] - evenings only
+My PSN is [[user:DuskRaven88]], add me
+posted by [[user:mamabear_of_3]] 2 hrs ago
+github [[user:tjoelker-dev]], same on gitlab
+password is [[password:butterscotch]], all lower case
+the wifi pw is [[password:sunflower2019]]
+login [[user:mkessler]] pass [[password:Tr0ut&Chips]]
+Password for the shared drive: [[password:marmalade]] (change it!)
+pwd [[password:qwerty]] until IT resets it
+my old password was [[password:fluffy]] and the new one is [[password:fluffy!22]]
+u can use my netflix, pw [[password:correct horse staple]]
+temp password [[password:Welcome-Autumn]] expires tonight
+The passcode to the gate is [[password:2580#]].
+pass phrase = "[[password:seven brown hens walk home]]"
+admin / [[password:letmein]]
+Its [[password:Grandma's_Pie7]] with a capital G, thats the password
+Unlock code [[password:0719]] then press star
+Customer ref [[customer:HX-20817-B]] says he was billed twice
+acct ending 4471, cust no [[customer:0093318]]
+your reference: [[customer:KLM/8842/07]], our reference: [[customer:TT-119]]
+He quoted customer number [[customer:55-901-3]] and hung up.
+ref no. [[customer:QP7 3319 T]] - chased twice
+client [[customer:C00418]] wants a refund
+Loyalty member [[customer:LM 4410 9925 01]] upgraded
+in reply please quote [[customer:VDN-5510-22]]
+complaint from customer [[customer:#77120]] about noise
+staff no [[employee:30418]] swapped with [[employee:30577]]
+emp id [[employee:E-7745]], contractor
+Employee [[employee:00291]] clocked out at 4:02
+payroll [[employee:PR/5518]] missing from run
+worker id: [[employee:wk-88-031]] no show
+I am [[name:Lennox Arbuthnot]], employee number [[employee:61 220]]
+badge [[badge:4471]] opened door B at 02:10
+Ofc. [[last:Renner]], badge no. [[badge:B-2093]]
+security badge ([[badge:77-310-A]]) was lost on the train
+warrant card [[badge:PC 4418]]
+shield [[badge:#20917]]
+passport [[passport:K8840217]] expires next year
+pp no. [[passport:533 902 118]] (old one)
+travelling on passport [[passport:XN441 7702]]
+Passport/ID shown: [[passport:C03917745]], photo matches
+She read the number out: passport [[passport:P-7719-0036]].
+Txt me [[phone:07700 900 418]]
+ring him on [[phone:555.0147]] after 6
+call back # [[phone:(606) 555 0192]] ask for [[first:Dell]]
+mob [[phone:0 4 1 2 5 5 5 0 1 8]]
+desk [[phone:x4410]], cell [[phone:917-555-0133]]
+phone: five five five, [[phone:555 - 01 77]]
+office is at [[phone:11 54 9 11 5550-4418]] weekdays
+mail me: [[email:joss.ardley at fernmail dot example]]
+email is [[email:k.tolliver(at)oakbarn.example]]
+her mail [[email:rosalind.peakeoakbarn.example]] bounced
+write to [[email:dwyer_family @ postbox.example]]
+E-mail [[email:h.montoya@brindle\n.example]]
+[[email:TOMASZ.K@NORTHQUAY.EXAMPLE]] IS THE ONE THAT WORKS
+paid by [[name:Ingeborg Falk-Winther]], cash
+[[name:desmond okafor-pryce]] owes me 40 quid
+MISSING: [[name:THEODORA MACKLIN]], AGE 71
+The boat belongs to [[name:Anselm Dreyfus]] and two others.
+guests are [[name:Lowell Tran]], [[name:Mei-Ling Hart]], 2 kids
+[[name:J. R. Pemberley]] countersigned
+[[name:Hollis, Genevieve A.]] 3rd floor
+signed [[name:M.K. Dunaway]]
+[[nick:T.B.]] asked that only initials be used
+Witness A ([[name:Corwin Teale]]) saw the truck
+Buyer = [[name:Salome Achterberg]], seller = bank
+S/O [[name:Harbhajan Uppal]], r/o [[address:House 118, Lane 4, Model Basti]]
+my ex ([[name:gareth lonsdale]]) still has a key
+spoke to a [[name:Mrs Winifred Scully]] in accounts
+Contact is [[name:Ruaridh Mackinnon]] not [[name:Rory McKinnon]]
+Work Order Number | [[id:604118275]]
+ticket [[id:INC0044817]] reopened
+case no [[id:24-CV-01187]] moved to May
+policy [[id:PLC 889 410 2]] lapsed
+DL [[id:D4471-9082-5513]] class C
+plate [[id:KRV 8841]] parked across my drive
+ssn on file [[id:900-44-1180]]
+member # [[id:W 2207 51893 01]]
+token=[[token:f81a_99Qe7-Lm20.zzT4]]; path=/
+Set-Cookie: sid=[[token:9f3bd8e1c07a4c5e]]; HttpOnly
+Authorization: Bearer [[token:hk_live_7Qm2Xr9Tb4Vn8Ls1]]
+api key [[token:4d1f-77aa-90ce-b3e2]] for the map widget
+_sess=[[token:GX1.2.77410933.1719480021]]
