@@ -40,6 +40,15 @@ A small net that sees the whole page counts half, beside the two nets that see s
 Four documents fixed, none newly showing on these. The limit of 1.0 was chosen on them after reading what was missed, so they flatter it.
 A second net from another start, and the mean of both, gave 47 to 49 documents instead of 47: no gain, so there is one. Many of the documents left are empty form labels ("STATE OF", "[STATE]") that count as private in the set.
 
+### One net in place of three, 1 January 2027
+The page reader now does the second reading alone. The two nets that see single words, with a word model each (18 MB), are gone. Nothing was trained for this; the page reader is the same file.
+Counted as a gain before the first run: at least 10 MB less, in no row more documents newly showing than fixed, ordinary text at most +0.05 points, false alarms at most +0.02.
+
+RESULTS
+
+The page reader may not take back people: alone it uncovered 135 of 1,603 invented people called Glen, Price or Long, which the documents did not show. Its scores and those of the word model do not tell
+these from real mistakes at any limit. Now it uncovers none, for about 0.02 more false alarms per document than with it.
+
 ### Rare shapes (`detectors/rare_misses.py`) and plain mistakes (`detectors/tidy_finds.py`)
 Rules for web addresses with a space, coordinates without a comma, short numbers to call, user names after a role, half-hidden codes and a few more. Metres taken for an age, CAS numbers, "TBD" and the like are no longer hidden.
 The rules were written after reading the misses in the first three rows and in 9,071 more Nemotron training documents, so those rows flatter them. The 1,586 documents of the fourth row were among them too: we first wrote that their texts had not been read, which was wrong. Only the last row is a fair check.

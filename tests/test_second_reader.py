@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from hush_engine.detection_config import get_config
-from hush_engine.detectors import PIIDetector, second_reader
+from hush_engine.detectors import PIIDetector, page_reader, second_reader
 from hush_engine.detectors.word_model import describe
 
 AROUND = ("The boxes had to be carried up the stairs by hand, which took the whole morning. Please close the windows in the meeting room until the paint is dry.\n\n",
@@ -40,8 +40,9 @@ def taken_back(text, value, kind, private=()):
 
 
 @pytest.mark.parametrize("line,value,kind,gone", [
-    ("The Voucher Overview is on page two.", "Voucher Overview", "PERSON", True),
-    ("Ask the Packing Desk about it.", "Packing Desk", "COMPANY", True),
+    ("The Voucher Overview is on page two.", "Voucher Overview", "COMPANY", True),
+    ("Ask the Packing Desk about it.", "Packing Desk", "LOCATION", True),
+    ("Our Packing Desk is closed.", "Packing Desk", "PERSON", False),              # it may be somebody
     ("Send it with Grace Tilbury.", "Grace Tilbury", "PERSON", False),              # a name we know
     ("Religious belief: Stonekeeper", "Stonekeeper", "PERSON", False),              # about somebody
     ("He left Norway by train.", "Norway", "LOCATION", False),                      # a country
@@ -56,11 +57,11 @@ def test_what_it_may_take_back(line, value, kind, gone):
 
 
 def test_one_private_word_keeps_the_find():
-    assert not taken_back("The Voucher Overview is on page two.".join(AROUND), "Voucher Overview", "PERSON", {"Overview"})
+    assert not taken_back("The Voucher Overview is on page two.".join(AROUND), "Voucher Overview", "COMPANY", {"Overview"})
 
 
 def test_it_takes_nothing_back_in_a_short_text():
-    assert not taken_back("The Voucher Overview is on page two.", "Voucher Overview", "PERSON")
+    assert not taken_back("The Voucher Overview is on page two.", "Voucher Overview", "COMPANY")
 
 
 @pytest.mark.parametrize("text", ["", "482913", "Oak Desk", "Warehouse B", "Total due"])
@@ -82,21 +83,19 @@ def test_without_its_files_or_switched_off_the_engine_works_as_before(detector, 
     switch(False)
     off = spans()
     switch(True)
-    monkeypatch.setattr(second_reader, "_readers", lambda: [])
+    monkeypatch.setattr(second_reader, "_page_reader", lambda: None)
     assert spans() == off
 
 
-def test_the_same_word_elsewhere():
-    x, group = np.array([[1.0], [5.0], [3.0], [5.0], [2.0]], np.float32), np.array([0, 1, 1, 1, 2])
-    assert second_reader._others(x, group, -12)[:, 0].tolist() == [-12, 5, 5, 5, -12]
-    x[3] = 4
-    assert second_reader._others(x, group, -12)[:, 0].tolist() == [-12, 4, 5, 5, -12]
-
-
-def test_a_long_text_in_parts_reads_the_same():
-    _, net = second_reader._readers()[0]
-    x = np.random.default_rng(1).normal(size=(9000, len(net.mean))).astype(np.float32)
-    assert np.allclose(net(x), net._some(x), atol=1e-3)
+def test_a_long_text_in_pieces_reads_as_in_one(monkeypatch):
+    net, text = second_reader._page_reader(), "Please send the blue folder to Ines Okafor before noon. ".join(AROUND) * 12
+    places = describe(text).places
+    page, flags = page_reader.describe_page(text, places), page_reader.hidden_by_rules(places, [])
+    assert len(places) > page_reader.SIZE
+    pieces = net.scores(page, flags)
+    monkeypatch.setattr(page_reader, "SIZE", len(places))
+    private = [s[:, 1:].max(1) > s[:, 0] for s in (pieces, net.scores(page, flags))]
+    assert private[0].any() and (private[0] == private[1]).mean() > 0.99
 
 
 @pytest.mark.parametrize("text", [
