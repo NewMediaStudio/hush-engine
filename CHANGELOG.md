@@ -18,6 +18,7 @@ The next version, after 1.15.0.
 - A reader that sees the whole page, as part of the second reading (13 MB)
 - A user name, code, number or last name that was hidden once is hidden again where it stands without its label. Nicknames, extensions and "LAST NAME ... FIRST NAME ..."
 - Web addresses with a space in them, coordinates without a comma, short numbers to call, user names after a role ("your supervisor, rholt"), and the rest of a code that was hidden only in part
+- `python -m evaluation.label_check`: a second count beside the plain one, without labels of a test set that cannot be right. The engine itself does not change
 - Nicknames, badge numbers and staff numbers after a label, under the heading of a column or after "call me" in fourteen languages
 
 ### Changed
