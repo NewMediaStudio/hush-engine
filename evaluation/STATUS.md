@@ -1,17 +1,44 @@
 # Status of the engine work
 
-## Next version (branch engine-1.16-beat-gpt, 1 January 2027, not released)
+## Next version (branch engine-1.16-beat-gpt, 2 January 2027, not released)
 Aim: leave less showing than GPT-6.2 Sol, which runs online. New: `detectors/known_words.py` (countries, regions, cities, known names, values after one label), and the word model decides sooner in texts of 30 words or more.
 
 | | 1.15.0 | Now | GPT-6.2 Sol |
 |---|---|---|---|
 | 1,633 documents: still showing something | 2.83% | 1.66% | 1.48% |
-| Ordinary text covered | 1.48% | 1.45% | 2.20% |
+| Ordinary text covered | 1.48% | 1.44% | 2.20% |
 | False alarms per document | 0.72 | 0.70 | 1.14 |
-| 534 harder documents: still showing something | 11.95% | 10.82% | 7.21% |
+| 534 harder documents: still showing something | 11.95% | 10.63% | 7.21% |
+| Model files | 8.6 MB | 10.9 MB | online |
 
 The gap to GPT on the 1,633 is 0.2 points (27 documents against 24), between -0.5 and 0.9, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
 Tried without gain: still lower limits, and training the word model for four rounds on all documents. More than half of what is left on the Nemotron practice documents is labelled wrongly.
+
+### The round of 1 and 2 January 2027: four times smaller, as accurate
+Five pieces of work at the same time, each measured by one gate against the start of the round.
+
+| | Start of the round | End |
+|---|---|---|
+| Model files | 40.0 MB | 10.9 MB |
+| Processor time per document | 50 ms | 42 ms |
+| Practice documents still showing something (9,571) | 107 | 95 |
+| Languages, never read (713) | 132 | 122 |
+| **1,633 outside documents** | 27 = 1.66% | 27 = 1.66% |
+| **534 harder outside documents** | 10.82% | 10.63% |
+
+**The gain on practice documents did not carry over to the outside documents.** The rules for harder documents were written after reading what was missed on practice documents, and fit those. What the round brought is size, speed and
+other languages. More rules of this kind are not the way to GPT's 7.21% on the harder documents.
+
+The outside documents were measured twice: after the three nets became one (1.72% and 10.25%), and at the end. Nothing was chosen by them.
+
+Without labels that cannot be right (`label_check`), the same rule for every model:
+
+| 1,633 outside documents still showing something | All labels | Without doubtful labels |
+|---|---|---|
+| Hush Engine, this version | 27 | 22 |
+| GPT-6.2 Sol | 24 | 20 |
+| Gemma 4 12B | 98 | 94 |
+| Qwen 3.5 9B | 245 | 242 |
 
 ### Names told by their place alone: not taken, 1 January 2027
 "fwd this to Okonjo", "Room 12 - Fitzwilliam": a rule that takes an unknown word in the place of a name (branch `team-shapes-names`). On our own unread lines it finds 8 more of 24 that still show something, but ordinary
