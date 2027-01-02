@@ -40,8 +40,9 @@ class TextDetection:
 
 # Longest side, in pixels, of a picture that is also read at twice its size
 SMALL_PICTURE = 2500
-# A larger picture is also read in parts of this size, which share a strip wide enough for most lines
-PART, SHARED = 5000, 1500
+# A very large picture is also read in parts of this size, which share a strip wide enough for most lines. macOS 15 and 26
+# garble small text in parts of 5,000, and find next to nothing in the whole picture
+PART, SHARED = 4000, 1500
 
 
 def _covered(inner, outer) -> bool:
@@ -50,6 +51,22 @@ def _covered(inner, outer) -> bool:
     h = min(inner[3], outer[3]) - max(inner[1], outer[1])
     area = (inner[2] - inner[0]) * (inner[3] - inner[1])
     return w > 0 and h > 0 and w * h >= 0.5 * area
+
+
+def _joined(pieces) -> list:
+    """Pieces of the same line, with the box around them."""
+    groups = []
+    for piece in sorted(pieces, key=lambda d: d.bbox[0]):
+        x1, y1, x2, y2 = piece.bbox
+        for group in groups:
+            left, top, right, bottom = group[0]
+            if x1 <= right and min(y2, bottom) - max(y1, top) >= 0.5 * min(y2 - y1, bottom - top):
+                group[0] = (left, min(y1, top), max(x2, right), max(y2, bottom))
+                group[1].append(piece)
+                break
+        else:
+            groups.append([piece.bbox, [piece]])
+    return [(box, lines) for box, lines in groups]
 
 
 # Text recognition likes to add a space after a full stop: "sarah. mitchell@example. com"
@@ -267,7 +284,7 @@ class VisionOCR:
     def _with_parts(self, whole, ci_image, width, height) -> List[TextDetection]:
         """A very large picture is also read piece by piece at its full size, because perform() shows Vision a smaller one.
 
-        The pieces spell small text better. Only a line that the edge of a piece cuts is better in the whole picture.
+        The pieces spell small text better, but their edges cut long lines.
         """
         found, cut = [], []
         for top in range(0, max(1, height - SHARED), PART - SHARED):
@@ -281,11 +298,13 @@ class VisionOCR:
                     if line.confidence >= 0.3:
                         (cut if at_edge else found).append(line)
         kept = []
-        for line in found + whole + cut:
-            if any(_covered(line.bbox, d.bbox) for d in kept):
-                continue
-            # Apple drops some lines in the pieces. By itself and at full size, such a line gets a better box and spelling
-            kept += self._read_again(ci_image, line.bbox, width, height) or [line] if line in whole else [line]
+        for line in found:
+            if not any(_covered(line.bbox, d.bbox) for d in kept):
+                kept.append(line)
+        # Anything else is read again by itself, at full size: lines that only the whole picture shows, and cut lines once joined
+        for box, lines in [(d.bbox, [d]) for d in whole] + _joined(cut):
+            if not any(_covered(box, d.bbox) for d in kept):
+                kept += self._read_again(ci_image, box, width, height) or lines
         return kept
 
     def _read_area(self, ci_image, area, height) -> List[TextDetection]:

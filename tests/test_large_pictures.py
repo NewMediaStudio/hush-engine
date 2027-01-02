@@ -29,6 +29,20 @@ def test_text_is_read_where_it_stands(size):
 
 
 
+
+def test_a_line_longer_than_a_part():
+    """It is cut twice, and read in one piece all the same."""
+    from hush_engine.ocr import VisionOCR
+    image, font = Image.new("RGB", (14557, 10298), "white"), ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 90)
+    text, place = "North wing, drawn by the office in Leeds, second floor. " * 3 + "Key held by Marta Lindqvist", (300, 5100)
+    ImageDraw.Draw(image).text(place, text, fill="black", font=font)
+    box = ImageDraw.Draw(image).textbbox(place, text, font=font)
+    assert box[2] - box[0] > 7000
+    lines = VisionOCR().extract_text_from_image(image)
+    assert any("held by Marta Lindqvist" in line.text for line in lines), lines
+    for x in range(int(box[0]) + 10, int(box[2]) - 10, 50):
+        assert any(line.bbox[0] <= x <= line.bbox[2] and line.bbox[1] <= box[1] + 8 and line.bbox[3] >= box[3] - 8 for line in lines), x
+
 def test_a_line_the_parts_miss_is_still_covered(monkeypatch):
     """macOS 26 drops some lines in the parts. The smaller whole picture has them, with a box a little too narrow."""
     from hush_engine.ocr import VisionOCR
