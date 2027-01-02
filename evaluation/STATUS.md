@@ -6,12 +6,16 @@ Aim: leave less showing than GPT-6.2 Sol, which runs online. New: `detectors/kno
 | | 1.15.0 | Now | GPT-6.2 Sol |
 |---|---|---|---|
 | 1,633 documents: still showing something | 2.83% | 1.66% | 1.48% |
-| Ordinary text covered | 1.48% | 1.46% | 2.20% |
-| False alarms per document | 0.72 | 0.71 | 1.14 |
-| 534 harder documents: still showing something | 11.95% | 11.20% | 7.21% |
+| Ordinary text covered | 1.48% | 1.45% | 2.20% |
+| False alarms per document | 0.72 | 0.70 | 1.14 |
+| 534 harder documents: still showing something | 11.95% | 10.82% | 7.21% |
 
 The gap to GPT on the 1,633 is 0.2 points (27 documents against 24), between -0.5 and 0.9, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
 Tried without gain: still lower limits, and training the word model for four rounds on all documents. More than half of what is left on the Nemotron practice documents is labelled wrongly.
+
+### Repeated values (`detectors/same_again.py`) and years
+A user name, code, number or last name that was hidden once is hidden again where it stands without its label. New shapes: nicknames, extensions, "LAST NAME ... FIRST NAME ...". Years of reports and budgets, and "3-5 business days", stay readable.
+On the 534 harder documents, 57 show something instead of 59 (GPT: 38). In 12 of the 57 only words of a label are left. Qwen has fewer false alarms (0.52). Without amounts of money, which we hide on purpose, we have 0.51 and Qwen 0.31; many of ours are dates, sample names and numbers that the test set does not mark.
 
 ### The second reader (`detectors/second_reader.py`)
 The same documents before and after, each row with the real engine. None of them was used to train it. Its limits were chosen on 8,000 other Nemotron documents and on the 2,500 by Gretel; the last three rows were not used for that.

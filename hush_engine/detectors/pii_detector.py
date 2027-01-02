@@ -46,6 +46,7 @@ from .other_scripts import other_scripts
 from .own_words import find_in_own_language, language_of, ordinary_here
 from .place_parts import find_place_columns, find_place_parts
 from .rare_misses import rare
+from .same_again import again as said_again
 from .same_person import last_names_alone
 from .second_reader import CERTAIN_KIND, read_again, still_readable, takes_back
 from .spoken_values import find_spoken_values
@@ -9349,6 +9350,7 @@ class PIIDetector:
         seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
         found = [*gaps(text, seen), *known(text, seen, english)]
         found += rare(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
+        found += said_again(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
                                   recognition_metadata={"recognizer_name": "LastGaps"})
                         for m in found if settings.is_enabled(m.entity_type) and m.score >= (settings.user_threshold(m.entity_type) or 0)

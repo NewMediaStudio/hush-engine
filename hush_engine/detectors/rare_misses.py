@@ -41,6 +41,13 @@ _SHAPES: List[Tuple[re.Pattern, str, str]] = [(re.compile(p, f), t, n) for p, f,
     (r"\b(?:I am|I'm|[Mm]eet|name is|named) (?P<v>[A-Z][a-zà-ÿ]{2,20}), (?:an? )?\d{1,3}[ \-]years?[ \-]old", 0, "PERSON", "name_age"),
     (r"(?P<v>(?<![\w.])[A-Z][a-zà-ÿ]{1,20}), an? (?:\d{1,3}[ \-]year[ \-]old|employee (?:with|at|of))", 0, "PERSON", "name_age"),
     (r"\b(?:shipper|consignee|consignor|sender|recipient|notify party)[*]{0,2}:[* ]{1,4}(?P<v>(?-i:[A-Z][a-z]{2,20} [A-Z][a-zA-Z'’\-]{2,20}))(?=[*]{0,2}\s*(?:\n|$|\|))", _I, "PERSON", "shipper"),
+    (r"\b(?:nick ?name|preferred (?:first )?name|known as|goes by|go by|aka|a\.k\.a\.)[*\"']{0,3}(?: is| -|:| \|)?[ *\"'“]{1,4}(?P<v>(?-i:[A-Z][A-Za-zà-ÿ]{1,20}))(?![\w])", _I, "PERSON", "nickname"),
+    (r"\bsigns? [\w' ]{2,40}? as [*\"'“]{1,3}(?P<v>[A-Z][A-Za-zà-ÿ]{1,20})(?=[*\"'”])", 0, "PERSON", "nickname"),
+    (r"(?:^|[,.\n] ?)(?:hi|hey|hello)?[\w ]{0,15},? ?(?:it's|its|it is|this is) (?P<v>(?-i:[A-Z][a-zà-ÿ]{1,20}))(?= from\b)", _I, "PERSON", "nickname"),
+    (r"\b(?:ask for|speak (?:to|with)|talk to) (?P<v>[A-Z][A-Z])(?= (?:at|in|from|on)\b)", 0, "PERSON", "nickname"),
+    (r"\b(?:spoke|talked|met|chatted) (?:w/|with|to) (?P<v>[a-z]{3,15} [a-z]{3,20})(?= (?:re|about|on|regarding|at|today|yesterday)\b)", 0, "PERSON", "lower_name"),
+    (r"\b(?:LAST NAME|LN|SURNAME|FAMILY NAME)[: ]{1,3}(?P<v>[A-Z][A-Z'\-]{1,24})(?= +(?:FIRST NAME|FN|GIVEN NAME)\b)", 0, "PERSON", "last_then_first"),
+    (r"\b(?:ext|extension|internal line|desk line)(?:\.|:)?(?: is)?[ :]{1,2}(?P<v>x?\d{3,6})(?![\w\-/%]|[.,]\d)", _I, "PHONE_NUMBER", "extension"),
     (r"(?<![\w.\-@/])(?P<v>[A-Z][a-z]{2,20}\.[A-Z][a-z]{3,20})(?![\w@/]|\.\w)", 0, "USERNAME", "dotted"),
 )]
 
@@ -89,7 +96,9 @@ def rare(text: str, seen: Sequence[Tuple[int, int, str]]) -> List[Match]:
             a, b = m.span("v") if "v" in pattern.groupindex else m.span()
             value = text[a:b]
             words = re.split(r"[. ]", value)
-            if (name in ("name_age", "shipper") and words[0].lower() in known and not names.is_first_name(words[0])
+            if (name == "lower_name" and not all(names.is_name(w.capitalize()) or w not in known for w in words)
+                    or name == "nickname" and words[0].lower() in known and not names.is_first_name(words[0].capitalize())
+                    or name in ("name_age", "shipper") and words[0].lower() in known and not names.is_first_name(words[0])
                     or name == "dotted" and not all(names.is_name(w) or w.lower() not in known for w in words)
                     or name == "long_address" and (value.count(":") < 5 or sum(c.isdigit() for c in value) < 4)):
                 continue
