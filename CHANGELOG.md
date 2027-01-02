@@ -17,8 +17,12 @@ The next version, after 1.15.0.
 - A second look at small pictures at twice their size, for small, faint text (#12)
 - A user name, code, number or last name that was hidden once is hidden again where it stands without its label. Nicknames, extensions and "LAST NAME ... FIRST NAME ..."
 - Web addresses with a space in them, coordinates without a comma, short numbers to call, user names after a role ("your supervisor, rholt"), and the rest of a code that was hidden only in part
-- Nicknames, badge numbers and staff numbers after a label, under the heading of a column or after "call me" in fourteen languages
+- Exact values written loosely or bent by a scan: "joss at fernmail dot example", an e-mail address that lost its @, a web address with a space in it, a phone number digit by digit or in words, the second of two network addresses or staff numbers, work order numbers, and a house number such as 451/4
 - `python -m evaluation.label_check`: a second count beside the plain one, without labels of a test set that cannot be right. The engine itself does not change
+- Nicknames, badge numbers and staff numbers after a label, under the heading of a column or after "call me" in fourteen languages
+- Passwords that are ordinary words ("the password is marmalade", "admin / letmein", a key on a Wi-Fi card), door codes, and user names without an @: beside the name of a site, after "opened by", in chat lines and in paths of home folders
+- A title or a rank before a hidden name is hidden with it in every language, as in English
+- Short Spanish, French, German, Dutch, Italian and Portuguese texts are no longer covered as if they were English
 
 ### Changed
 - The learned models take 11 MB on disk instead of 22 (`detectors/packed_table.py`, `tools/pack_models.py`). Files with whole tables still load

@@ -1,0 +1,188 @@
+# One text a line, \n is a line break. [[kind:value]] is private. All invented. Counts only: do not read the misses.
+told you [[last:Sorrentino]] wouldnt pay
+Handed over to [[last:Mbeki]] at 7, all quiet.
+[[last:Gallagher]] has the van until Thursday
+Is [[last:Novotny]] still on leave?
+minutes taken by [[last:Hargreave]]
+Waiting on [[last:Espinoza]] for the paint colours.
+I saw [[last:Lundgren]] leave with a blue bag.
+According to [[last:Khoury]] the alarm was off.
+[[last:Blackwood]]'s dog got out again
+Complaint upheld. [[last:Rasmussen]] to write the letter.
+It was either [[last:Drummond]] or [[last:Iwasaki]] who rang.
+Batting: [[last:Pereira]] 44, [[last:Nkosi]] 12, [[last:Tillman]] not out 9
+Keys: [[last:Oduya]] (1), [[last:Brandvold]] (2), office (1)
+Landlord is a Mr [[last:Papadakis]], never met him
+Trooper [[last:Callahan]] ran the plate
+Sister [[last:Fairweather]] is on nights this week
+judge [[last:moriarty]] moved it to the 9th
+principal [[last:Szymanski]] called me in
+DR [[last:VILLANUEVA]] WILL SEE YOU IN ROOM 4
+bcc: [[last:Hendricks]]; [[last:Pham]]
+locker 31 [[last:Grimaldi]], locker 32 free
+Table for [[last:Lafontaine]], 4 people, 19:30
+The [[last:Ashdown]]s are away till the 12th.
+invoice went to the wrong [[last:Sandoval]]
+Tenant in 2B: [[last:Mwangi]]
+Plaintiff [[last:Loughlin]] seeks costs.
+[[last:Trevelyan]] - absent\n[[last:Nowak]] - present\n[[last:Diallo]] - late
+Approved ([[last:Winterbourne]], 3 May)
+Thank [[last:Kapoor]] from me
+next up: [[last:Eriksen]]
+friends call me [[nick:Woody]]
+Answers to [[nick:Lolly]]
+His name is Christopher but he only answers to [[nick:Topher]].
+What do you like to be called? [[nick:Gigi]]
+PREFERRED NAME [[nick:BEX]] DOB ON FILE
+Nickname(s): [[nick:Tink]], [[nick:Tinkerbell]]
+Goes by the name of [[nick:Duke Mallory]] online
+first name [[first:Wilhelmina]], use [[nick:Billie]] please
+Registered as [[name:Frederick Nyland]]; prefers [[nick:Fritz]]
+Alias: [[nick:The Ferret]]
+she signs her paintings [[nick:Odalys]]
+In this report the boy is called [[nick:Jonah]] (not his real name).
+Tag name should read [[nick:Coco]]
+everyone knows her as [[nick:Auntie Bea]]
+He asked us to call him [[nick:Mac]].
+Name you go by: [[nick:Ash]]
+performs as [[nick:Lady Cobalt]]
+Display name [[nick:Sunny Jim]] / real name withheld
+Preferred: [[nick:Cass]]  Legal: [[first:Cassiopeia]]
+call sign [[nick:Magpie]]
+saw [[first:henrietta]] at the pool w/ her new bf
+[[first:kofi]] can you check the boiler pls
+ill ask [[first:bronwyn]] tmrw
+[[first:Anouk]] has the baby monitor
+Tell [[first:Zbigniew]] the plumber came.
+our eldest, [[first:Caoimhe]], broke her wrist
+Grandson [[first:Emeka]] to collect
+Is [[first:Solveig]] coming or not?
+both [[first:Rafferty]] and [[first:Tamsin]] have chickenpox
+in the car: me, [[first:Ludovic]], [[first:Ines]], the dog
+Rota: Mon [[first:Gwendolyn]], Tue [[first:Hamza]], Wed nobody
+sister is called [[first:Philippa]]
+im at [[address:88 juniper walk]] come over
+Leave parcels at [[address:16A Tannery Lane]].
+used to live on [[address:Corporation Street, no. 40]]
+Ship to [[address:5507 S Magnolia Blvd Unit 12, Tarrant Creek 77491]]
+we bought [[address:9 1/2 Copper Row]] in 1988
+her new place is [[address:211 e 4th ave apt 9]]
+[[address:12¼ Dovecote Path]] does not exist on the map
+send the cheque to [[address:P.O. Box 77, Little Marden]]
+Residence: [[address:Cottage 3, Glebe Farm, Nether Wick NW9 8ZZ]]
+Incident at [[address:2400 BLK W GARNET ST]]
+fixed abode: none. last abode: [[address:63 Albion Terrace]]
+correspondence to [[address:c/o Flat 7, 120 Harbour Parade]]
+Go to [[address:700 Ironwood Cir]], gate code on the app
+Home is [[address:18 rue des Tilleuls, Marsanne]]
+[[address:3390 Hwy 61 N, Trlr 22]]
+ADDR [[address:418 WlLLOW BR0OK CT, DAYT0N OH 454O9]]
+billing addr same, shipping [[address:2 Chandlers Wharf]]
+The party is at ours: [[address:55 Osprey Gardens]]
+Warehouse at [[address:Shed 4, North Quay Road]]
+parents live at [[address:1016 Thistledown Dr]]
+server moved to [[ip:10.12.33.8]] last night
+its ip never changes: [[ip:192.168.77.5]]
+deny from [[ip:198.51.100.201]]
+http://[[ip:203.0.113.19]]:8080/status is down
+Fixed IP [[ip:203.0.113.150]] Mask 255.255.255.248
+banned ([[ip:198.51.100.66]]) for 24h
+route add [[ip:10.60.0.0/16]] via [[ip:10.60.0.1]]
+IPv6 [[ip:2001:db8:0:77::1a]]
+connect to [[ip:172.16.9.44]] not [[ip:172.16.9.45]]
+NAS = [[ip:192.168.2.200]]
+remote_addr="[[ip:192.0.2.58]]" status=403
+from [[ip:10,4,18,77]] according to the scan
+im [[user:ellie.draws.birds]] on there
+IG [[user:tomas.on.wheels]]
+Discord: [[user:mudlark_9]]
+facebook.com/[[user:wendell.krast]]
+Mastodon [[user:fern@ponds.example]]
+X account [[user:GlassEelNews]]
+on youtube hes [[user:CaptainSprocket]]
+Steam name [[user:xX_toastlord_Xx]]
+pinterest [[user:hazelandpine88]] has my boards
+bluesky: [[user:ivo.skies.example]]
+kik me [[user:sk8ermum2]]
+Twitch ID [[user:frostbyte_ine]]
+the account [[user:real_norbert_k]] is fake
+strava, search [[user:hillclimb_hanna]]
+password is [[password:pineapple]]
+pw: [[password:mybirthday]]
+The password's [[password:Dragonfly]] with a big D
+alarm is [[password:4417]] then enter
+router login admin, password [[password:swordfish]]
+user [[user:bhollis]] password [[password:Xk9-lemon]]
+Use [[password:snowdrop55]] as the password.
+passwd=[[password:hunter2]]
+Your one-time password: [[password:violin]]
+the pin for the card is [[password:6620]], dont lose it
+wifi: BarnGuest / [[password:happycow]]
+secret answer: [[password:Mr Whiskers]]
+new pass [[password:blue teapot 9]]
+customer no [[customer:118-4402]] rang again
+Ref: [[customer:DW/2207/c]]
+Client ref [[customer:AB 77 190]] not found
+acc. no. [[customer:60021847]], in arrears
+Quote ref [[customer:ZT4419]] when you call
+order for cust [[customer:88 1043]]
+subscriber [[customer:SB-00917-3]] cancelled
+reference number [[customer:9-4471-02]]
+your ref [[customer:JT.5519]]
+employee no. [[employee:7710]] has no locker
+Staff ID [[employee:S04418]] reset
+personnel number [[employee:0044 871]]
+timesheet [[employee:T-3390]] unsigned
+submitted by emp [[employee:#2217]]
+EMPLID [[employee:10077342]]
+badge # [[badge:0913]]
+Officer [[last:Strand]] ([[badge:5520]])
+visitor badge [[badge:V-118]] not returned
+Badge ID [[badge:00:4F:91]]
+constable [[badge:C/8891]]
+passport number is [[passport:L44 018 77]]
+Pass. No [[passport:AB7719034]]
+ppt [[passport:09KT51188]]
+passport ([[passport:M 2290417]]) handed in
+doc type P, number [[passport:77HD20183]]
+text [[phone:07700-900-733]] not email
+home [[phone:555 0166]] work [[phone:555 0170]]
+Tel/Fax [[phone:0044 20 7946 0 331]]
+ph [[phone:(02) 5550 1180]]
+whatsapp [[phone:+27 00 555 01 18]]
+her number ends 0188, full is [[phone:313 555 0188]]
+call [[phone:54 9 341 555-0199]]
+[[email:bram dot teague at oakbarn dot example]]
+email [[email:info.marlow [at] fernmail.example]]
+mailed [[email:petulafernmail.example]] no answer
+[[email:c.lindholm@ northquay.example]]
+Email: [[email:ROWAN.PIKE@0AKBARN.EXAMPLE]]
+Recipient [[email:jules+bills@postbox.example]]
+bill to [[name:Octavia Blenkinsop]]
+[[name:marguerite sowande]] is my carer
+DECEASED: [[name:AUGUSTIN PELL]]
+driver was [[name:Ndidi Farrow]] i think
+with [[name:Cormac Bayle]], [[name:Su-Jin Moreland]] and a dog
+[[name:A. Thorne-Whitley]] (treasurer)
+[[name:Quimby, Rosamund]]
+[[name:L J Hathersage]]
+initials [[nick:R.V.K.]] on the form
+Informant 2 is [[name:Evander Poole]]
+payee [[name:Zuleika Brandt]], amount 300
+D/O [[name:Surinder Gill]], age 24
+her boyfriend [[name:callum reddaway]] drove
+Message from [[name:Ms Perpetua Onslow]]
+NOT [[name:Steven Marsh]] but [[name:Stephen Marsh]]
+WO# | [[id:771802264]]
+REQ-[[id:5518204]] is waiting
+docket [[id:CR-2031-00418]]
+policy no [[id:77/1180/PX]]
+licence [[id:HOLL9 712045 JK]]
+reg [[id:LT21 WQX]]
+SS# [[id:900 51 2290]]
+Medicare [[id:1XY4-ZZ5-QP72]]
+csrf=[[token:b77Qa-31_xLm.09]]
+cookie: session=[[token:e4c1a7f09b2d]]
+secret: [[token:sk-demo-88Ab20ZxQw71]]
+API_KEY=[[token:71ce-0b4d-a29f]]
+uid=[[token:GA9.8.551820417.1700011822]]

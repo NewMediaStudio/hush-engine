@@ -1,0 +1,50 @@
+# Whole documents with nothing private, divided by a line of equal signs.
+=====
+Agenda
+Opening: 10 minutes
+Lunch: one hour
+Workshop A: Tools
+Workshop B: Paint
+Closing: Main Hall
+=====
+[server]
+listen = 0.0.0.0
+port = 8080
+workers = 4
+netmask = 255.255.255.0
+password_policy = strong
+version = 3.11.2.1
+=====
+STOCK
+bolts     Red     120
+nuts      Blue    80
+washers   empty   0
+Reorder when below 50
+=====
+Things to buy
+- Charcoal
+- Folding chairs
+- Ice
+- Paper plates
+- Basil and Rosemary
+=====
+How to reset your password
+1. Open Settings and choose Security.
+2. Your password must have eight letters or more.
+3. Never share a password. Support will not ask for it.
+=====
+Ward 3: Full
+Ward 4: Closed
+Ward 5: Cleaning
+Standby: Night team
+Please wash your hands
+=====
+2031-02-11 03:13:02 INFO Scheduler started
+2031-02-11 03:13:04 WARN Cache miss for key Products
+2031-02-11 03:14:00 INFO Backup finished in 48 s
+=====
+Agent: how can I help?
+Visitor: the page is blank
+Agent: Please clear the cache. Does Firefox work?
+Visitor: yes. thanks
+Agent: Great. Have a nice day

@@ -1,0 +1,111 @@
+AR
+محضر اجتماع قسم المشتريات\nالحاضرون: ⟦لمى القضاة⟧، ⟦وسام الخطيب⟧، ⟦جمانة عبيدات⟧\nقالت ⟦لمى⟧ إن المورد تأخر، ووافق ⟦وسام⟧ على تمديد المهلة أسبوعا.\nالإجراء: تتابع ⟦جمانة⟧ الموضوع.
+[09:14] الرقيب ⟦مازن⟧: وصلنا إلى الموقع.\n[09:16] الملازم ⟦غيث الرواشدة⟧: هل يوجد شهود؟\n[09:17] الرقيب ⟦مازن⟧: نعم، الجارة ⟦أم سامر⟧ رأت السيارة.
+{"employee": "⟦شهد العموري⟧", "manager": "⟦نضال بركات⟧", "badge_no": "⟦BDG-40718⟧", "status": "active", "note": "تم تجديد العقد"}
+أهلا ⟦رزان⟧،\nوصلني طلبك رقم ⟦ORD-771820⟧ وسيخرج للتوصيل غدا.\nإذا احتجت شيئا اتصلي بي على ⟦0791234417⟧.\nتحياتي،\n⟦عمرو⟧ من خدمة العملاء
+رقم الموظف: ⟦٤٤٧١٩٢⟧\nالاسم المفضل: ⟦سوسو⟧\nرقم البطاقة: ⟦BC-20931⟧\nعنوان الجهاز: ⟦١٠٫٤٫٢٢٫١٧⟧\nالقسم: الموارد البشرية
+Ticket update: customer ⟦هبة⟧ called again. She said "أنا ⟦هبة السقا⟧ وما وصلني الراوتر". Agent ⟦بهاء⟧ opened a new case.
+الممرضة ⟦ضحى⟧: المريض ⟦نعيم الحلواني⟧ في الغرفة ٣ يشكو من ألم في الصدر.\nد. ⟦لبيب⟧: اعملوا له تخطيط قلب الآن.
+مكان العمل: ⟦مبنى السنابل، الطابق الرابع، شارع المدينة المنورة، عمّان⟧\nالهاتف: ⟦+962 6 555 0142⟧
+يا ⟦فرح⟧ لا تنسي أن ترسلي الملف إلى ⟦قصي⟧ قبل الخميس، و⟦ليث⟧ سيراجعه.
+شهادة المعلم ⟦مهيب الدباس⟧: الطالبة ⟦تالا⟧ ممتازة في الرياضيات، وأخوها ⟦كنان⟧ في الصف الثالث.
+--
+KO
+[14:02] 상담원 ⟦유하린⟧: 무엇을 도와드릴까요?\n[14:03] 고객: 안녕하세요, ⟦도재윤⟧이라고 합니다. 환불이 아직 안 됐어요.\n[14:04] 상담원 ⟦유하린⟧: ⟦재윤⟧ 님, 확인해 보겠습니다.
+{"nurse": "⟦천아람⟧", "patient": "⟦복지환⟧", "ward": "7B", "memo": "⟦지환⟧ 씨가 두통을 호소함"}
+2031-02-11 08:30 INFO shift change: ⟦육성재⟧ -> ⟦나은채⟧, note="인수인계 완료"
+별명: ⟦콩이⟧\n이름: ⟦석가온⟧\n사번: ⟦A-20418⟧\n출입증 번호: ⟦CARD-88123⟧
+⟦가온⟧아, 오늘 저녁에 ⟦슬기⟧랑 같이 밥 먹을래? ⟦민호⟧ 오빠도 온대.
+회의록\n참석: ⟦방준서⟧ 과장, ⟦탁유리⟧ 대리, ⟦편도윤⟧ 사원\n- ⟦준서⟧: 일정 조율 필요\n- ⟦유리⟧ 대리가 견적서를 다시 보내기로 함
+Customer said her name is ⟦마소연⟧ and the order is ⟦KR-5527-0091⟧. 배송 기사 ⟦노태식⟧ 님이 경비실에 맡겼습니다.
+담임 ⟦기세찬⟧입니다. ⟦다온⟧이 어머님, ⟦다온⟧이가 오늘 열이 나서 조퇴했습니다.
+근무지: ⟦서울특별시 성동구 왕십리로 83, 누리빌딩 6층⟧\n대표전화: ⟦02-555-0173⟧
+피의자 ⟦봉만수⟧는 2월 3일 피해자 ⟦제윤아⟧의 집 앞에서 발견되었다. 목격자 ⟦표정훈⟧의 진술에 따르면 차량은 흰색이었다.
+카카오톡 아이디 ⟦haneul_0312⟧로 연락 주세요. 닉네임은 ⟦구름빵⟧이에요.
+--
+ZH_TW
+【值班紀錄】\n09:10 護理師⟦詹詠晴⟧：三床病人⟦塗金水⟧血壓偏高。\n09:15 主治醫師⟦游承恩⟧：先觀察半小時。\n09:40 ⟦詠晴⟧回報血壓已下降。
+Hi team, 客戶⟦卓欣妤⟧說她的訂單⟦TW-88120-3⟧還沒到。請⟦阿凱⟧幫忙查一下，thanks!
+小名：⟦豆豆⟧\n姓名：⟦巫柏翰⟧\n員工編號：⟦E20977⟧\n識別證號碼：⟦ID-55031⟧
+{"applicant": "⟦藍予安⟧", "referee": "⟦簡志豪⟧", "remark": "⟦予安⟧已補件", "ip": "⟦10.44.7.19⟧"}
+媽，我跟⟦宥蓁⟧今天會晚一點回家，阿嬤的藥在冰箱上面。⟦柏宇⟧說他會去接⟦小凡⟧。
+公司地址：⟦新竹市東區光復路二段88號6樓之2⟧\n聯絡電話：⟦(03) 555-0164⟧
+警員⟦連士傑⟧詢問證人⟦粘麗珠⟧，證人稱當晚看見⟦蕭文彬⟧離開現場。⟦麗珠⟧並表示車牌沒看清楚。
+各位家長好，我是三年二班導師⟦尤雅筑⟧。⟦冠廷⟧和⟦品妍⟧明天代表班上比賽。
+IG帳號：⟦mochi.daily_77⟧，Line ID 是 ⟦chen0921x⟧，有問題都可以問我。
+結帳人員：⟦溫淑惠⟧　收據抬頭：⟦鄞國樑⟧　金額：1,280元
+--
+ZH_CN
+群聊记录\n⟦小雨⟧：明天几点集合？\n⟦冉子墨⟧：八点，⟦老周⟧开车。\n⟦小雨⟧：好的
+投诉编号⟦TS-90217⟧：住户⟦屠建军⟧反映楼上漏水，物业⟦丛丽娜⟧已上门。⟦建军⟧表示满意。
+{"courier": "⟦隋大勇⟧", "receiver": "⟦伊美琪⟧", "addr": "⟦青岛市市南区闽江路19号2单元401⟧"}
+本店店长⟦闫晓旭⟧，微信号⟦xiaoxu_yan88⟧，抖音号⟦dy5583012⟧。
+⟦梓涵⟧妈妈您好，⟦梓涵⟧今天在幼儿园摔了一跤，⟦郎老师⟧已经处理了伤口。
+2031/03/04 10:22:31 operator=⟦亓国强⟧ action=approve target=⟦苟小燕⟧ result=ok
+--
+JA
+[10:05] ⟦柏木⟧: おはようございます。\n[10:06] ⟦玲奈⟧: ⟦柏木⟧さん、昨日の資料を送ってください。\n[10:08] ⟦柏木⟧: 了解です。
+看護師の⟦榊原⟧です。⟦折原 千鶴⟧様のご家族、⟦悠斗⟧さんにお電話しました。
+{"担当": "⟦真鍋 隆⟧", "顧客": "⟦瀬戸 彩乃⟧", "備考": "⟦瀬戸⟧様へ折り返し済み"}
+ニックネーム：⟦もちこ⟧\n社員番号：⟦S-77120⟧\n入館証番号：⟦NK-00418⟧
+被害者の⟦久我 正人⟧は、隣人の⟦蓮見⟧に鍵を渡していた。⟦正人⟧の妹⟦詩織⟧が通報した。
+Hi, this is ⟦Kanade⟧ from Osaka. 本名は⟦堂島 奏⟧です。インスタは @⟦kanade_dj⟧ です。
+--
+RU
+[11:20] Капитан ⟦Брагин⟧: свидетель опрошен.\n[11:22] Лейтенант ⟦Тихая⟧: ⟦Брагин⟧, где протокол?\n[11:23] Капитан ⟦Брагин⟧: у следователя ⟦Лосевой⟧.
+Привет, ⟦Ксюша⟧! Передай ⟦Антону⟧, что ⟦Гуля⟧ приедет в субботу с ⟦Мишей⟧.
+{"оператор": "⟦Рустам Гафуров⟧", "клиент": "⟦Жанна Бриль⟧", "пропуск": "⟦П-30817⟧"}
+Учительница ⟦Нелли Аркадьевна⟧ сообщила, что ⟦Дамир⟧ не был в школе. Мать ⟦Дамира⟧ работает в больнице.
+Табельный номер: ⟦004518⟧\nФамилия: ⟦Черных⟧\nИмя: ⟦Инна⟧\nРабочий адрес: ⟦г. Пермь, ул. Ленская, д. 7, оф. 12⟧
+Подсудимый ⟦Коваль⟧ признал вину. Защитник ⟦Шульц Р. А.⟧ просил учесть, что ⟦Коваль⟧ воспитывает двоих детей.
+--
+HI
+[10:12] नर्स ⟦सरोज⟧: मरीज़ ⟦हरिराम मीणा⟧ को बुखार है।\n[10:14] डॉ. ⟦बिस्वास⟧: दवा दे दीजिए, ⟦सरोज⟧ जी।
+नमस्ते ⟦पल्लवी⟧ जी, आपका ऑर्डर ⟦IN-44871⟧ निकल चुका है। ड्राइवर ⟦इकबाल⟧ आपको कॉल करेंगे।
+{"ग्राहक": "⟦नंदिनी कुलकर्णी⟧", "एजेंट": "⟦फ़रहान शेख⟧", "टिप्पणी": "⟦नंदिनी⟧ ने शिकायत वापस ली"}
+Student ⟦तन्मय⟧ was absent today. उसकी माँ ⟦शकुंतला⟧ ने फ़ोन किया था।
+कर्मचारी संख्या: ⟦EMP-7731⟧\nउपनाम: ⟦गुड्डू⟧\nकार्यालय का पता: ⟦42, राजेंद्र नगर, इंदौर 452001⟧
+गवाह ⟦बलवंत सोलंकी⟧ ने पुलिस को बताया कि ⟦चेतन⟧ रात को घर पर नहीं था।
+--
+ES
+[16:40] Agente ⟦Iriarte⟧: ¿me confirma su nombre?\n[16:41] Cliente: ⟦Maite Zubizarreta⟧, pero dígame ⟦Mai⟧.\n[16:42] Agente ⟦Iriarte⟧: Gracias, ⟦Mai⟧.
+Nombre preferido: ⟦Pacho⟧\nNúmero de legajo: ⟦L-20417⟧\nLicencia de conducir: ⟦B 7714 2093⟧\nDomicilio laboral: ⟦Av. Corrientes 2210, 4.º B, Buenos Aires⟧
+El inspector ⟦Calatrava⟧ entrevistó a la vecina, ⟦Remedios⟧, quien vio salir a ⟦Onofre Belmonte⟧. ⟦Onofre⟧ niega los hechos.
+Entregar en ⟦Calle de la Fuente 14, bajo izquierda, 28012 Madrid⟧. Si no estoy, dejar el paquete con ⟦Chelo⟧, la portera.
+{"alumno": "⟦Iker Ansorena⟧", "tutora": "⟦Begoña Lasa⟧", "apodo": "⟦Chispa⟧", "curso": "3B"}
+La oficina se encuentra en el ⟦Polígono Las Marismas, nave 22, 41011 Sevilla⟧ y el teléfono es ⟦955 55 01 42⟧.
+--
+NL
+[08:31] Verpleegkundige ⟦Roos⟧: meneer ⟦Terpstra⟧ heeft slecht geslapen.\n[08:33] Arts ⟦Hoekema⟧: dank je, ⟦Roos⟧.
+Roepnaam: ⟦Puck⟧\nAchternaam: ⟦van der Giessen⟧\nPersoneelsnummer: ⟦P-50933⟧\nToegangspas: ⟦TP-11872⟧
+Hoi ⟦Sjoerd⟧, kun jij ⟦Fenna⟧ even bellen? Ze zit bij ⟦opa Gerrit⟧ in Zwolle.
+Wijkagent ⟦De Boer⟧ sprak met getuige ⟦Wietske Hamstra⟧. ⟦Wietske⟧ zag de verdachte, ⟦R. Oosterhof⟧, wegrennen.
+Ons kantoor: ⟦Keizersgracht 812-B, 1017 EE Amsterdam⟧. Vraag naar ⟦Jorrit⟧ van de balie.
+usr=⟦jhamstra⟧ actie=login resultaat=ok opmerking="⟦Jelle⟧ vergat zijn wachtwoord"
+--
+IT
+[17:02] Operatrice ⟦Ornella⟧: con chi parlo?\n[17:03] Cliente: sono ⟦Duilio Scarpa⟧, chiamo per la bolletta ⟦FT-99120⟧.
+Soprannome: ⟦Ciccio⟧\nMatricola: ⟦M-31877⟧\nNumero badge: ⟦0044-871⟧\nSede di lavoro: ⟦Via dei Mille 27, 10123 Torino⟧
+Ciao ⟦Nives⟧, domani passo a prendere ⟦Tommaso⟧ da scuola. Avvisa la maestra ⟦Piera⟧.
+Il maresciallo ⟦Santoro⟧ ha sentito la testimone ⟦Ilaria Bonfanti⟧. La ⟦Bonfanti⟧ ha riconosciuto ⟦Egidio⟧.
+{"paziente": "⟦Loredana Fusco⟧", "medico": "⟦Attilio Greppi⟧", "nota": "⟦Loredana⟧ allergica alla penicillina"}
+--
+PT
+[15:20] Atendente ⟦Jussara⟧: bom dia, com quem falo?\n[15:21] Cliente: aqui é o ⟦Valdemir Queiroz⟧, mas todos me chamam de ⟦Mirim⟧.
+Nome social: ⟦Dandara⟧\nMatrícula: ⟦70-4481⟧\nCNH: ⟦04417720913⟧\nLocal de trabalho: ⟦Rua das Acácias, 310, sala 5, Curitiba - PR⟧
+Olá ⟦Quitéria⟧, a ⟦Benedita⟧ entregou a chave ao senhor ⟦Abílio⟧. Diz ao ⟦Zeca⟧ que pode ir.
+O agente ⟦Falcão⟧ ouviu a testemunha ⟦Deolinda Sequeira⟧. Segundo ⟦Deolinda⟧, o carro era azul.
+{"aluno": "⟦Kauã Bittencourt⟧", "professora": "⟦Iracema⟧", "obs": "⟦Kauã⟧ faltou"}
+--
+FR
+[09:50] Conseillère ⟦Maëlys⟧ : bonjour, à qui ai-je l'honneur ?\n[09:51] Client : ⟦Gaspard Lhermitte⟧, dossier ⟦FR-77103⟧.
+Prénom usuel : ⟦Titi⟧\nMatricule : ⟦M-22071⟧\nNuméro de badge : ⟦BG-5519⟧\nAdresse du bureau : ⟦18 bis, rue des Tanneurs, 2e étage, 67000 Strasbourg⟧
+Salut ⟦Anouk⟧, tu peux prévenir ⟦Loïc⟧ que ⟦mamie Odette⟧ est rentrée ?
+Le brigadier ⟦Marchetti⟧ a entendu le témoin ⟦Solange Perrot⟧. ⟦Solange⟧ a vu ⟦Kévin⟧ près de la gare.
+Mon adresse au Québec : ⟦4410, rue Saint-Denis, app. 3, Montréal (QC) H2J 2L1⟧. Demandez ⟦Ginette⟧.
+--
+DE
+[13:12] Sachbearbeiter ⟦Nowak⟧: Wie ist Ihr Name?\n[13:13] Kunde: ⟦Ottokar Brinkmann⟧, aber sagen Sie ruhig ⟦Otti⟧.
+Rufname: ⟦Mimi⟧\nPersonalnummer: ⟦60-22187⟧\nAusweisnummer: ⟦WK-7781⟧\nDienstanschrift: ⟦Lange Reihe 41, 20099 Hamburg⟧
+Hallo ⟦Wiebke⟧, sag bitte ⟦Henrik⟧, dass ⟦Oma Trude⟧ morgen kommt.
+Kommissar ⟦Ziegler⟧ befragte die Zeugin ⟦Roswitha Kehl⟧. ⟦Kehl⟧ erkannte den Täter nicht, ihr Sohn ⟦Jannik⟧ schon.
