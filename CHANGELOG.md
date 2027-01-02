@@ -19,6 +19,7 @@ The next version, after 1.15.0.
 - A user name, code, number or last name that was hidden once is hidden again where it stands without its label. Nicknames, extensions and "LAST NAME ... FIRST NAME ..."
 - Web addresses with a space in them, coordinates without a comma, short numbers to call, user names after a role ("your supervisor, rholt"), and the rest of a code that was hidden only in part
 - Nicknames, badge numbers and staff numbers after a label, under the heading of a column or after "call me" in fourteen languages
+- A title or a rank before a hidden name is hidden with it in every language, as in English
 
 ### Changed
 - Limits for model size, file size and local paths are tested, and GitHub runs all checks for pull requests into `engine-*` branches too

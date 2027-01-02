@@ -83,6 +83,16 @@ The labels were written by hand, without the study. A nickname may be any word a
 Ordinary text covered did not change in any language. Headings of columns and sentences such as "alle nennen mich Fritzi" are covered too, but changed nothing on the study.
 Left out on purpose: labels that ask how to address somebody (稱呼, 호칭, "Anrede"), because "Mr" or a job title stands there most of the time, and 通称, Italian "detto" and Spanish "alias", which things have as well.
 
+### Titles and ranks before a hidden name (`detectors/titles_beside_names.py`), 1 January 2027
+English hides "Dr. Karen Whitfield" and "Sergeant Whitfield" whole, while "النقيب", "Капитан" and "श्रीमती" stayed before a black bar. They now go with the name. English text takes no part.
+On the outside study, against the branch this one starts from: "read" 63 to 55 of 723 documents still showing something (Arabic 10 to 5), "check" 124 to 123 of 713 (Arabic 20 to 19, only counts seen). Ordinary text covered on "check" 8.44% to 8.46%.
+The kind of miss was seen on "read" and the gain is mostly there, so on new documents expect the small number.
+Tried and dropped: titles after the name (씨, 교수, 先生, さん). No document gained, and ordinary text covered rose by another 0.02 points.
+
+### People beside a role, not merged, 1 January 2027
+Rules for rarer last names beside a role in six languages gained one document of 713 on "check" for 252 lines, which is within chance.
+A list of 34,000 names from Wikidata added nothing there either. The branch is `team-languages-roles`.
+
 ## 1.15.0: the release test (1 January 2027)
 1,000 more of the held-back Nemotron-PII documents that nobody had used, one run each of 1.13.1 and of the code to be released, with the rules fixed before it: 58.1% (54.9 to 61.0) still showing something before,
 3.0% (2.0 to 4.2) now. 551 documents fixed, one newly showing. Values missed: 44 of 5,183. Counts per document: `results/1.15.0.csv.gz`, read by `python -m evaluation.published`. 1,900 documents of that half stay unused.
