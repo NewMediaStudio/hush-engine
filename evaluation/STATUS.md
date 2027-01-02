@@ -445,3 +445,18 @@ It was written after reading the misses of the practice documents and of the hal
 | `evaluation.harder`, documents, counts only (30) | 11 | 10 |
 
 Most of what the practice documents still show are wrong marks (empty fields, "cookies", "via email"). Left alone, because only one document had them: a password with a mark at both ends, a street of one word before a line end.
+
+## Passwords and user names in short notes (1 January 2027)
+`detectors/secrets_and_handles.py`, for English texts. A list of what people say about a password ("required", "in the vault", "too short") keeps those sentences readable, the rest after "password is" is hidden.
+A user name needs a site, a verb such as "opened by", a chat line or a home folder beside it, and a form that no ordinary word has. 37 lines were added to the half that may be read after the first rules: 17 of the 34 with one value or more were missed at first, 5 are still.
+A gain meant: fewer texts of the unread half show something, no practice document newly showing, no more ordinary text covered.
+
+| `evaluation.harder`, texts that still show something | Before | Now |
+|---|---|---|
+| lines, counts only (187) | 29 | 24 |
+| documents, counts only (30) | 10 | 10 |
+| lines, read while writing the rules (226) | 52 | 29 |
+| ordinary lines with a find, counts only (81) | 10 | 10 |
+
+Did not work: the word "password" followed directly by an ordinary word ("Password Reset", "password resets" are headings and forms; only "pw qwerty" and words that English does not know count there), and "handle" and "signal" as signs of a user name ("handle sulfuric acid").
+Still open: a password that is not announced ("use guest_east and raincoat"), two words as a user name.

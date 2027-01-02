@@ -51,6 +51,7 @@ from .rare_misses import rare
 from .same_again import again as said_again
 from .same_person import last_names_alone
 from .second_reader import CERTAIN_KIND, read_again, still_readable, takes_back
+from .secrets_and_handles import secrets_and_handles
 from .spoken_values import find_spoken_values
 from .structured import find_structured
 from .tidy_finds import clear_mistake, tidy
@@ -9353,6 +9354,8 @@ class PIIDetector:
         found = [*gaps(text, seen), *known(text, seen, english)]
         found += rare(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         found += bent(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
+        if english:
+            found += secrets_and_handles(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         found += said_again(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
                                   recognition_metadata={"recognizer_name": "LastGaps"})

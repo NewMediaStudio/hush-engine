@@ -186,3 +186,43 @@ Set-Cookie: sid=[[token:9f3bd8e1c07a4c5e]]; HttpOnly
 Authorization: Bearer [[token:hk_live_7Qm2Xr9Tb4Vn8Ls1]]
 api key [[token:4d1f-77aa-90ce-b3e2]] for the map widget
 _sess=[[token:GX1.2.77410933.1719480021]]
+# Passwords and user names, added after the first rules for them were written
+pw for the cabin wifi = [[password:bramblebush]]
+Our guest password this month is [[password:lighthouse]]
+the old pass was [[password:cheesecake]], new one [[password:cheesecake2]]
+type [[password:moonlight]] when it asks for the password
+password?? its [[password:dumpling]] lol
+Password [[password:sandcastle]]
+Username [[user:tbeckford]] Password [[password:kingfisher]]
+U: [[user:rosta.p]] P: [[password:wintertime]]
+my pin is [[password:8841]]
+safe combination [[password:14-32-7]]
+the secret word is [[password:periwinkle]]
+mother's maiden name? [[password:Ashgrove]]
+voicemail pin [[password:3391]]
+alarm code is [[password:60615]] ok?
+To log in use [[user:guest_east]] and [[password:raincoat]]
+passcode: [[password:tulip-tulip-9]]
+add me: [[user:wanda_wild]]
+my ig is [[user:petrichor.pics]]
+[[user:smallbatchben]] on insta sells these
+she blocked [[user:moth.and.rust]]
+dm [[user:hexagonal_hal]] for the address
+comment by [[user:greyhoundgreta]]: lovely
+Followers: [[user:noor.knits]], [[user:old_salty_dog]], [[user:bikebert]]
+User [[user:dkirwan]] was locked out
+signed in as [[user:akowalska]]
+who is [[user:lunar_lou]]?
+Reply to [[user:ferncliffe99]]
+profile [[user:benji-b]]
+gamertag: [[user:Frostfang Ninety]]
+Facebook: [[name:Hettie Marlowe]]
+vinted seller [[user:thriftythea]]
+he is [[user:mister.pickle]] everywhere
+Wechat ID: [[user:wx_halvard3]]
+<[[user:nils_h]]> brb
+[[[user:cassiew]]] online
+[10:44] [[user:gorgonzolagus]]: hi
+~[[user:jsorrel]]/notes.txt
+/home/[[user:mpetrov]]/reports
+C:\\Users\[[user:hkarlsen]]\Desktop
