@@ -186,3 +186,54 @@ Set-Cookie: sid=[[token:9f3bd8e1c07a4c5e]]; HttpOnly
 Authorization: Bearer [[token:hk_live_7Qm2Xr9Tb4Vn8Ls1]]
 api key [[token:4d1f-77aa-90ce-b3e2]] for the map widget
 _sess=[[token:GX1.2.77410933.1719480021]]
+# Lone last names and preferred names, added after the first rules were written
+Rooney-type mess again, ask [[last:Skarsgard]] how it happened
+no reply from [[last:Uzun]] yet
+I think [[last:Petridis]] wants out.
+[[last:Alvarsson]], please bring the keys.
+Same story as with [[last:Quillfeather]] last year
+[[last:Obafemi]]: two boxes, [[last:Kristoff]]: none
+This one is for [[last:Dragomir]].
+Picked up by [[last:Salvatori]] 14/3
+The widow [[last:Ostergaard]] sold it in 1990.
+Mrs [[last:Abiodun]] next door has a key
+[[last:Hollowell]] & sons were here on tuesday
+Driver [[last:Mazurek]], truck 9
+Owes: [[last:Fenwright]] 20, [[last:Diop]] 15
+letter to [[last:Cartmell]], not sent
+Where was [[last:Ibrahimovic]] on the night?
+Crew: [[last:Solano]], [[last:Breckinridge]], [[last:Pak]]
+Dr. [[last:Vasilenko]]'s patient in bed 4
+[[last:Montefiore]] (retired) came by
+talked w [[last:Oduya]] he is fine with it
+subject: [[last:Lachlan]] file
+[[last:Underhill]], [[first:Jessamy]], absent
+The [[last:Delacroix]] file is missing.
+Your neighbour [[last:Kaczmarek]] complained.
+His boss, [[last:Tremont]], knew.
+from [[last:Sundaram]] to [[last:Weatherby]], 3 boxes
+spare key = [[last:Lindgren]]
+@front desk: [[last:Nwosu]] is on his way up
+Reported by: [[last:Haldane]]
+Tutor [[last:Ekholm]] / group B
+It's [[last:Bassett]] again, same noise as last night
+We call her [[nick:Bee]] because she never sits still.
+known to everybody as [[nick:Smudge]]
+Everyone here knows me as [[nick:Lonzo]]
+his mates call him [[nick:Chippy]]
+just [[nick:Zee]] is fine
+Name: [[name:Aloysius Bright]] ([[nick:Al]])
+[[name:Persephone Vale]] "[[nick:Percy]]"
+Legal name: [[name:Joaquina Salter]]. Preferred: [[nick:Quin]]
+Preferred Name ([[nick:Dax]])
+What name do you prefer? [[nick:Lottie]]
+First name [[first:Evangelina]] Preferred [[nick:Evie]] Middle none
+nickname is [[nick:Peanut]]
+her nickname, [[nick:Bambi]], stuck
+Call me [[nick:Ishmael]].
+everybody calls [[first:Rosamund]] [[nick:Roz]]
+answers only to "[[nick:Doc]]"
+I go by [[nick:Wes]] these days
+pls use [[nick:Lexi]] not [[first:Alexandra]]
+Name on badge [[nick:Coop]]
+I prefer [[nick:Nate]], thanks

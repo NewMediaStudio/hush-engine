@@ -32,6 +32,7 @@ from .name_evidence import (
 )
 from .names_abroad import find_people_columns, names_abroad
 from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
+from .names_by_slot import names_by_slot
 from .national_numbers import find_national_numbers
 from .numbers_by_place import numbers_by_place, ordinary_code_here
 from .ordinary_text import (
@@ -9350,6 +9351,8 @@ class PIIDetector:
         seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
         found = [*gaps(text, seen), *known(text, seen, english)]
         found += rare(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
+        if english:
+            found += names_by_slot(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         found += said_again(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
                                   recognition_metadata={"recognizer_name": "LastGaps"})
