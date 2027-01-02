@@ -122,7 +122,7 @@ None of their texts or values are in this repository. `python -m evaluation.stud
 It hides more words that were missed, and takes back names, firms and places when it is certain that every word of them is ordinary. It never takes back a code, a user name, a number, a date, money, health,
 a country, a word in our lists of names, or a word near "religion", "ethnicity" and the like. Texts of fewer than 12 words are left alone, and below 40 words nothing is taken back.
 
-- It is two small nets, each with a word model of its own that had not seen the documents the net learned from. They add 18 MB. `enabled_integrations["second_reader"] = False` switches it off.
+- It is two small nets, each with a word model of its own that had not seen the documents the net learned from. With the page reader they add 13 MB. `enabled_integrations["second_reader"] = False` switches it off.
 - Trained on Nemotron-PII only. Not on student essays: the rules of that Kaggle competition allow no commercial use of its texts. None of Gretel's documents: with them in training the limits looked safer than they were for a kind of document it had not seen.
 - Check `python -m evaluation.names_that_are_words` after any change. The first nets scored well on documents, and uncovered 146 of 1,600 people called Glen, Price or Will Black.
 
@@ -130,6 +130,7 @@ a country, a word in our lists of names, or a word near "religion", "ethnicity" 
 python tools/train_word_model.py TRAIN.jsonl --held-out FOLDER      # write the held-out part
 python tools/train_word_model.py TRAIN.jsonl --documents 90000 --mix 0.75 1.0 0.7     # about 20 minutes, 8 GB of disk space for a while
 python tools/train_second_reader.py TRAIN.jsonl                       # both halves, takes an hour or more
+python tools/pack_models.py TRAIN.jsonl WHOLE PACKED                   # from the files that training wrote to the small ones that ship
 python -m evaluation.word_model DOCS.jsonl --without-model --save rules.json          # with and without the model
 python -m evaluation.word_model DOCS.jsonl --compare rules.json
 python -m evaluation.needless DOCS.jsonl                            # which rules hide text that protects nobody

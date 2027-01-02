@@ -13,8 +13,9 @@ PARTS = ("group", "step", "levels")
 
 def pack_table(table: np.ndarray, group: np.ndarray, step: np.ndarray) -> dict:
     """`group` [row]: 0 leaves the row out, so that it reads as zeros, k uses the steps of `step[k - 1]` [group, column]."""
+    table, step = table.astype(np.float32), np.asarray(step, np.float32)
     levels = [np.clip(np.rint(table[group == k + 1] / s), -127, 127).astype(np.int8).T.ravel() for k, s in enumerate(step)]
-    return {"group": group.astype(np.uint8), "step": step.astype(np.float32), "levels": np.concatenate(levels)}
+    return {"group": group.astype(np.uint8), "step": step, "levels": np.concatenate(levels)}
 
 
 def unpack_table(group: np.ndarray, step: np.ndarray, levels: np.ndarray) -> np.ndarray:

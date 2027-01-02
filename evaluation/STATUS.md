@@ -42,6 +42,39 @@ A small net that sees the whole page counts half, beside the two nets that see s
 Four documents fixed, none newly showing on these. The limit of 1.0 was chosen on them after reading what was missed, so they flatter it.
 A second net from another start, and the mean of both, gave 47 to 49 documents instead of 47: no gain, so there is one. Many of the documents left are empty form labels ("STATE OF", "[STATE]") that count as private in the set.
 
+### Smaller model files (`detectors/packed_table.py`), 1 January 2027
+40.0 MB to 16.1 MB. What counted as a gain: under 20 MB, no practice document newly showing something, no slower. Where the room was:
+- 12 or 13 of the 32 mixtures of each word model stopped answering early in training and still hold their starting noise. They answer to fewer than 1 word in 2,000, so they are left out. This alone changes nothing measurable.
+- A third of the rows of the page reader's table were never met in training and hold starting noise as well. They read as zeros now.
+- Rows met less often get coarser steps: 1.23 times for every four times rarer. How often was counted on the training texts.
+
+On the real engine, 9,571 practice documents. The step was chosen on these, so they flatter it a little.
+
+| Files | Nemotron, 3,071 | Gretel, 2,500 | Nemotron, 4,000 |
+|---|---|---|---|
+| Whole, 40.0 MB | 47 show something | 10 | 50 |
+| 4 bits for every value, 18.9 MB | 46 | 12 | 52 |
+| 3 bits for every value, 14.8 MB | 48 | 14 | 50 |
+| Packed, steps 3 and 0.04, 14.0 MB | 47 | 10 | 51 |
+| **Packed, steps 2 and 0.025, 16.1 MB** | 47 | 10 | 49 |
+
+Other ways, by the second reading alone on 1,960 of the documents (loss: lower is better; changed: words that would be hidden now and not before, or the other way round):
+
+| | Size of the tables | Loss | Changed |
+|---|---|---|---|
+| Whole files | 39.6 MB | 41.2 | |
+| Packed as above | 15.7 MB | 40.5 | 11 |
+| One half left out | 12.9 MB | 40.8 to 41.5 | 47 |
+| The page reader left out | 8.7 MB | 43.6 | 436 |
+| The two halves share their mean | 12.9 MB | 40.9 | 12 |
+| The halves replaced by the first word model | 10.1 MB | 39.8 | 59 |
+| Half the rows, folded | | 76.0 | 123 |
+| The smallest 25% / 50% of rows dropped | | 41.2 / 41.3 | 7 / 13 |
+| A book of 256 entries for every 2 / 4 columns | 25.9 / 14.5 MB before zip | 40.9 / 38.2 | 36 / 88 |
+| The page reader's starting noise taken out everywhere | | page reader alone 48.6 to 70.6 | 579 |
+
+To train again, or to pack again with other steps, take the whole files from the commit before the packed ones. Starting the tables at zero instead of noise in the next training would save this room from the start.
+
 ### Rare shapes (`detectors/rare_misses.py`) and plain mistakes (`detectors/tidy_finds.py`)
 Rules for web addresses with a space, coordinates without a comma, short numbers to call, user names after a role, half-hidden codes and a few more. Metres taken for an age, CAS numbers, "TBD" and the like are no longer hidden.
 The rules were written after reading the misses in the first three rows and in 9,071 more Nemotron training documents, so those rows flatter them. The 1,586 documents of the fourth row were among them too: we first wrote that their texts had not been read, which was wrong. Only the last row is a fair check.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the files of the learned models small: hush_engine/detectors/packed_table.py says how.
 
-    python tools/pack_models.py TRAIN.jsonl WHOLE PACKED [--documents 20000] [--words 3] [--page 0.04]
+    python tools/pack_models.py TRAIN.jsonl WHOLE PACKED [--documents 99999] [--words 2] [--page 0.025]
 
 WHOLE is a folder with what tools/train_word_model.py, train_second_reader.py and train_page_reader.py wrote (after
 `page_reader.pack`), PACKED the folder for the small files. TRAIN.jsonl is the file the models learned from. It is read only to count
@@ -79,9 +79,9 @@ def main():
     ap.add_argument("train", type=Path)
     ap.add_argument("whole", type=Path)
     ap.add_argument("packed", type=Path)
-    ap.add_argument("--documents", type=int, default=20000)
-    ap.add_argument("--words", type=float, default=3.0)
-    ap.add_argument("--page", type=float, default=0.04)
+    ap.add_argument("--documents", type=int, default=99999)
+    ap.add_argument("--words", type=float, default=2.0)
+    ap.add_argument("--page", type=float, default=0.025)
     args = ap.parse_args()
     models = {n: WordModel(args.whole / f"{n}.npz") for n in ("weights", "half0", "half1")}
     if args.packed.resolve() == args.whole.resolve():
