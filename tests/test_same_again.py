@@ -2,6 +2,7 @@
 import pytest
 
 from hush_engine.detectors import PIIDetector
+from hush_engine.detectors.tidy_finds import clear_mistake
 
 BETWEEN = "\n\nThe team met in the morning and went through the open points. Nobody raised new ones.\n\n"
 
@@ -53,3 +54,12 @@ def test_rare_places_of_names_and_numbers(detector, text, value):
 ])
 def test_ordinary_text_stays_readable(detector, text, value):
     assert readable(detector, text, value)
+
+
+@pytest.mark.parametrize("text,value,mistake", [
+    ("Harbour Trust Annual Report 2034", "2034", True), ("the fiscal year 2034 budget", "2034", True),
+    ("She finished school in 1987 and moved to the coast.", "1987", False), ("Graduated 1994", "1994", False),
+])
+def test_only_years_of_reports_are_dropped(text, value, mistake):
+    """The word model may hide a year in a life story, and that find has to stay."""
+    assert bool(clear_mistake("DATE_TIME", value, text, text.index(value), "word_model")) is mistake

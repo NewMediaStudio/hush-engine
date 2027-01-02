@@ -165,6 +165,8 @@ _HELD_BY = re.compile(r"(?:user ?(?:name|id)?|login|handle|alias|nick(?:name)?|s
 # "3-5 business days": how long, not when
 _HOW_LONG = re.compile(r"\d{1,3}(?: ?(?:-|–|to) ?\d{1,3})? (?:business |working |calendar )?(?:days?|hours?|weeks?|minutes?)(?: from [a-z ]{3,30})?", re.IGNORECASE)
 _BORN = re.compile(r"\b(?:born|birth|dob|time)\b|\b(?:at|by|around|until|till|since|from) $", re.IGNORECASE)        # "at 1930" is a time
+# "Annual Report 2034", "fiscal year 2034", "| 2034 | $1,000": nobody's year. A year without such a word may be a year of birth
+_A_REPORT = re.compile(r"\b(?:reports?|fiscal|annual|budget|tax|quarter|Q[1-4]|semester|trends|profits?|revenue|sales|forecast|target year|edition|conference|season|campaign|references)\b|\bet al\b|\(\d{4}\)\.|\d{4} *\| *[$€£]?\d[\d,.]*", re.IGNORECASE)
 _A_STANDARD = re.compile(r"\b(?:NIST SP|SP|FIPS|ISO|IEC|IEEE|RFC|FY|ASTM|EN|DIN|ANSI|ports?|port_range)[\"' :]{1,5}$")
 # A sentence, not a place: "ECG showed ST", "submitted by Dr"
 _IN_A_PLACE = frozenset("of the and on upon in at near by de la le les du des del der den van von y e el al da do dos das am an im st".split())
@@ -173,7 +175,7 @@ _IN_A_PLACE = frozenset("of the and on upon in at near by de la le les du des de
 def clear_mistake(kind: str, value: str, text: str, start: int, source: str = "") -> bool:
     """A form's own word, a unit, a file name or a name in code. It says nothing about anybody."""
     value = value.strip(" \t\n*\"':,|[]")
-    if kind == "DATE_TIME" and (_HOW_LONG.fullmatch(value) or source == "word_model" and re.fullmatch(r"(?:19|20)\d\d(?:[\-–](?:19|20)\d\d)?", value) and not _BORN.search(text[max(0, start - 30):start])):
+    if kind == "DATE_TIME" and (_HOW_LONG.fullmatch(value) or source == "word_model" and re.fullmatch(r"(?:19|20)\d\d(?:[\-–](?:19|20)\d\d)?", value) and _A_REPORT.search(text[max(0, start - 30):start + len(value) + 25]) and not _BORN.search(text[max(0, start - 30):start])):
         return True
     if kind == "ID" and source == "word_model" and _A_STANDARD.search(text[max(0, start - 20):start]):
         return True
