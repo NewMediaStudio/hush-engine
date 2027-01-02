@@ -183,6 +183,8 @@ def main():
         for k in range(args.times):
             for d in docs:
                 text, spans, parts = fill(d, r, args.times == 1)
+                if args.times > 1:
+                    text, spans = made.other_case(text, spans, r)
                 out.write(json.dumps({"text": text, "spans": spans, "parts": parts}, ensure_ascii=False) + "\n")
     print(len(docs), "documents,", args.times, "times")
 
