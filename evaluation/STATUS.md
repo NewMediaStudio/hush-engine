@@ -44,6 +44,29 @@ All three went on from the net in the engine for two rounds. Try 1 filled each o
 The large gain on the documents by Gemma hardly shows on practice documents or languages. Both writing models were given the same kind of instructions, so that test is close to the training.
 **Next, if this is taken up again:** documents that name nobody (menus, labels, report titles with years, log lines) next to those about people, and more different documents in place of more fillings of the same ones.
 
+**A fourth and last try, allowed by the owner on 2 January.** Written before it ran. 1,000 documents by the same model that name nobody (`write --nobody`): labels, forms, reports with years, logs. Everything else is as in try 3: same start, 2 rounds, 3e-4.
+Same goal, same gate, same limits. If it passes, the outside documents are measured once. If not, the idea is dropped.
+
+**Result: passed the gate, not taken.** The gain did not reach the outside documents, so the larger net is not worth its size. The reader that is in the engine stays, and the idea is dropped.
+
+| | Before | Try 4 | Limit |
+|---|---|---|---|
+| 400 documents by Gemma, still showing something | 154 | 44 | 130 |
+| Nicknames missed there (1,397) | 336 | 45 | |
+| Phone numbers missed there (189) | 9 | 14 | |
+| Ordinary text covered there | 1.21% | 1.14% | 1.31% |
+| Practice, Nemotron: newly showing something | | 0 (2 fixed) | 0 |
+| Practice, Gretel: ordinary text covered | 4.86% | 4.89% | 4.91% |
+| Languages, never read (713), showing something | 122 | 121 | 122 |
+| Model files | 10.9 MB | 12.0 MB | 20 MB |
+| **1,633 outside documents** | 27 = 1.66% | 29 = 1.78% | |
+| 1,633 outside documents, without doubtful labels | 22 | 24 | |
+| **534 harder outside documents** | 10.63% | 10.63% | |
+
+- On the harder documents, missed nicknames went from 10 to 4 of 63, but no fewer documents show something. Staff numbers stayed at 18 of 324.
+- The documents that name nobody did what they were for: no single ordinary words or years were covered that made a test fail.
+- The test on documents by Gemma promised far more than came true. A new test set needs to be of another kind than the training documents, and not only written by another model.
+
 ### The round of 1 and 2 January 2027: four times smaller, as accurate
 Five pieces of work at the same time, each measured by one gate against the start of the round.
 
