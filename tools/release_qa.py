@@ -76,8 +76,9 @@ def run(command, cwd, home, timeout=900, **extra):
     try:
         p = subprocess.run([str(c) for c in command], cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
         return p.returncode, p.stdout + p.stderr
-    except subprocess.TimeoutExpired:
-        return 1, f"stopped after {timeout} s"
+    except subprocess.TimeoutExpired as e:
+        said = b"".join(x if isinstance(x, bytes) else x.encode() for x in (e.stdout, e.stderr) if x).decode(errors="replace")
+        return 1, f"{said}\nstopped after {timeout} s"
 
 
 def main():

@@ -3,9 +3,11 @@
 import hashlib
 import os
 import sys
+import threading
 import time
 
 WAIT = 0.5      # seconds before the second try
+LIMIT = 180     # seconds for one try. A page takes up to 5, the first one in a new home folder about 60
 _named = False
 
 
@@ -32,20 +34,41 @@ def _own_name():
         app.infoDictionary()["CFBundleIdentifier"] = name
 
 
-def perform(make_request, ci_image, problem):
-    """The finished request. If Vision refuses, it is asked a second time.
+def _ask(request, ci_image):
+    """Whether Vision finished the request, and why not.
 
-    After a second refusal this raises RuntimeError(problem): a picture that was not checked must never pass as clean.
+    Vision can fail to answer at all, and a call to it cannot be stopped. So it runs in a thread of its own, which is left
+    behind when the time is up.
     """
+    import objc
     import Vision
+    answer = []
+
+    def run():
+        try:
+            with objc.autorelease_pool():
+                handler = Vision.VNImageRequestHandler.alloc().initWithCIImage_options_(ci_image, None)
+                success, error = handler.performRequests_error_([request], None)
+                answer.append((success, f"{error.domain()} {error.code()}: {error.localizedDescription()}" if error else "no reason given"))
+        except Exception as e:
+            answer.append((False, f"{type(e).__name__}: {e}"))
+    thread = threading.Thread(target=run, name="vision", daemon=True)
+    thread.start()
+    thread.join(LIMIT)
+    return answer[0] if answer else (False, f"no answer in {LIMIT} seconds")
+
+
+def perform(make_request, ci_image, problem):
+    """The finished request. If Vision refuses or does not answer, it is asked a second time.
+
+    After a second failure this raises RuntimeError(problem): a picture that was not checked must never pass as clean.
+    """
     _own_name()
     for attempt in (1, 2):
         request = make_request()
-        handler = Vision.VNImageRequestHandler.alloc().initWithCIImage_options_(ci_image, None)
-        success, error = handler.performRequests_error_([request], None)
+        success, reason = _ask(request, ci_image)
         if success:
             return request
-        reason = f"{error.domain()} {error.code()}: {error.localizedDescription()}" if error else "no reason given"
         sys.stderr.write(f"[Vision] {problem}, try {attempt} of 2: {reason}\n")
         if attempt == 1:
             time.sleep(WAIT)

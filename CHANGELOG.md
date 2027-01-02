@@ -34,7 +34,7 @@ Documents that still show something private, from 1.15.0 to this version: 3.0% t
 - Metres ("3m x 1m"), age ranges, CAS numbers, months and short forms such as "TBD" are no longer taken for private values
 - PDF pages too large for 400 DPI, such as A0, get a lower resolution and keep their size on paper. They used to stop with an error (#5)
 - On a Mac, a missing library for faces, QR codes or barcodes stops the scan. It used to leave one line in the log (#5)
-- Apple's text recognition gets a second try when it fails, and the error keeps Apple's reason (#5)
+- Apple's text recognition gets a second try when it fails, and the error keeps Apple's reason (#5). When it gives no answer in three minutes, that counts as a failure too. A scan used to wait forever
 
 ### Removed
 - About forty helpers that nothing called
