@@ -14,6 +14,36 @@ Aim: leave less showing than GPT-6.2 Sol, which runs online. New: `detectors/kno
 The gap to GPT on the 1,633 is 0.2 points (27 documents against 24), between -0.5 and 0.9, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
 Tried without gain: still lower limits, and training the word model for four rounds on all documents. More than half of what is left on the Nemotron practice documents is labelled wrongly.
 
+### Wider training documents (`tools/write_documents.py`), started 2 January 2027
+Written before the first run. Why: on the 534 harder outside documents, 56 show something with this engine and 38 with GPT-6.2 Sol. By type (counts only, no text was read) the gap is nicknames (10 of 63 missed, GPT 0),
+staff numbers (18 of 324, GPT 7) and first or last names alone (9, GPT 1); on full names this engine is ahead (3, GPT 11). So these types guided the work, and a gain on those documents is an estimate and no clean test.
+The page reader learned from 89,904 documents of one source: half have 102 words or fewer, and 59 in all mention a nickname.
+What is new: a language model on this computer writes documents of many kinds around invented people, so every private value is known. One model (Qwen 3.5 9B) writes what is trained on, another (Gemma 4 12B) what is tested on.
+**Counts as a gain:** at least 15% fewer of the documents by Gemma still showing something, no more ordinary text covered there than +0.1 points, and a pass of the usual gate. Then one measurement on the outside documents, whatever it says.
+
+**Result: not taken.** Three tries, the most we allow for one idea. Each passed the goal above and failed the usual gate. The outside documents were not measured, and the reader that is in the engine stays.
+
+| | Before | Try 1 | Try 2 | Try 3 | Limit |
+|---|---|---|---|---|---|
+| 400 documents by Gemma, still showing something | 154 | 36 | 47 | 45 | 130 |
+| Nicknames missed there (1,397) | 336 | 25 | 45 | 42 | |
+| Phone numbers missed there (189) | 9 | 14 | 14 | 14 | |
+| Ordinary text covered there | 1.21% | 1.12% | 1.14% | 1.14% | 1.31% |
+| Practice, Nemotron: newly showing something (fixed: none) | | 3 | 2 | 0 | 0 |
+| Practice, Gretel: ordinary text covered | 4.86% | 4.96% | 4.90% | 4.92% | 4.91% |
+| Languages, never read (713), showing something | 122 | 122 | 121 | 121 | 122 |
+| Tests failed | 0 | 1 | 0 | 1 | 0 |
+| Model files | 10.9 MB | 12.0 MB | 12.0 MB | 12.0 MB | 20 MB |
+
+All three went on from the net in the engine for two rounds. Try 1 filled each of the 2,379 documents 16 times at a rate of 4e-4, tries 2 and 3 filled them 8 times at 3e-4.
+
+- Try 1 was taught that places the writing model made up are ordinary text, and let street names through. `fill` now leaves out every name and place it did not put in itself.
+- Try 2 had seen streets almost only with a house number (all but 201 of 10,728). `fill` now drops the number from about a third.
+- Try 3 covers single words with a capital ("Save", "Bug", "MRN") and the year in a report's title. Nicknames are also single words with a capital, and the new documents hold few labels, titles and forms that name nobody.
+
+The large gain on the documents by Gemma hardly shows on practice documents or languages. Both writing models were given the same kind of instructions, so that test is close to the training.
+**Next, if this is taken up again:** documents that name nobody (menus, labels, report titles with years, log lines) next to those about people, and more different documents in place of more fillings of the same ones.
+
 ### The round of 1 and 2 January 2027: four times smaller, as accurate
 Five pieces of work at the same time, each measured by one gate against the start of the round.
 

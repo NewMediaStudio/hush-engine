@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Train hush_engine/detectors/page_reader.py on what tools/prepare_page_reader.py wrote.
 
-    python tools/train_page_reader.py PAGES OUT.npz [--check FOLDER] [--rounds 6] [--seed 1]
+    python tools/train_page_reader.py PAGES [MORE PAGES ...] OUT.npz [--check FOLDER] [--rounds 6] [--seed 1] [--start NET.npz]
 
 Needs PyTorch, which the engine itself does not. Nothing is downloaded or sent.
 """
@@ -72,12 +72,15 @@ class Reader(nn.Module):
 
 
 class Pages:
-    def __init__(self, folder):
-        self.lengths = np.load(folder / "lengths.npy")
+    def __init__(self, *folders):
+        self.lengths = np.concatenate([np.load(f / "lengths.npy") for f in folders])
         self.first = np.concatenate([[0], np.cumsum(self.lengths)])
-        self.words = np.memmap(folder / "words", np.uint16, "r").reshape(-1, SLOTS)
-        self.flags = np.memmap(folder / "flags", np.uint8, "r").reshape(len(self.words), -1)
-        self.kinds = np.memmap(folder / "kinds", np.int8, "r")
+        def read(name, kind):
+            parts = [np.memmap(f / name, kind, "r") for f in folders]
+            return parts[0] if len(parts) == 1 else np.concatenate(parts)
+        self.words = read("words", np.uint16).reshape(-1, SLOTS)
+        self.flags = read("flags", np.uint8).reshape(len(self.words), -1)
+        self.kinds = read("kinds", np.int8)
 
     def batches(self, r, size=512, words=24576):
         """Pages of about one length together, so that little is padding."""
@@ -147,7 +150,7 @@ def check(model, pages, device):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("pages", type=Path)
+    ap.add_argument("pages", type=Path, nargs="+")
     ap.add_argument("out", type=Path)
     ap.add_argument("--check", type=Path, nargs="*", default=[])
     ap.add_argument("--rounds", type=int, default=6)
@@ -156,13 +159,17 @@ def main():
     ap.add_argument("--blocks", type=int, default=4)
     ap.add_argument("--table", type=int, default=96)
     ap.add_argument("--rate", type=float, default=1.5e-3)
+    ap.add_argument("--start", type=Path, help="go on from this net, as saved by this tool, and not from nothing")
     ap.add_argument("--steps", type=int, default=0, help="stop early, to see how fast it is")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     r = np.random.default_rng(args.seed)
     device = "mps" if torch.backends.mps.is_available() else "cpu"
-    pages, tests = Pages(args.pages), [(f.name, Pages(f)) for f in args.check]
+    pages, tests = Pages(*args.pages), [(f.name, Pages(f)) for f in args.check]
     model = Reader(args.table, args.width, args.width // 32, args.blocks).to(device)
+    if args.start:
+        with np.load(args.start) as f:
+            model.load_state_dict({k: torch.from_numpy(f[k]) for k in f.files})
     print(f"{sum(p.numel() for p in model.parameters()) / 1e6:.1f} million numbers, {len(pages.words) / 1e6:.1f} million words", flush=True)
     per_round = sum(1 for _ in pages.batches(np.random.default_rng(0)))
     steps = args.rounds * per_round
