@@ -372,3 +372,15 @@ Names fully hidden by `evaluation.names_abroad`, before / now. "Unseen" was writ
 Weak spots: two-character Chinese names and rare Arabic names in the middle of a sentence. Rules by wording do not reach them; they need a word list or a model that reads these languages.
 
 Tried and dropped: any Arabic word before one that starts with ال and ends in ي (half as many needless finds again), Arabic words after any role word.
+
+## Values written loosely or covered in part (1 January 2027)
+`detectors/bent_values.py` covers the rest of a value, and exact values in a loose form. A loose form needs a word beside it that says what it is, or a find of the same kind next to it.
+It was written after reading the misses of the practice documents and of the half of `evaluation.harder` that may be read. A gain meant: fewer practice documents that show something, none newly showing, no more ordinary text covered.
+
+| Texts that still show something | Before | Now |
+|---|---|---|
+| practice documents (Nemotron-PII 7,071, Gretel 2,500) | 107 | 98 |
+| `evaluation.harder`, lines, counts only (187) | 32 | 29 |
+| `evaluation.harder`, documents, counts only (30) | 11 | 10 |
+
+Most of what the practice documents still show are wrong marks (empty fields, "cookies", "via email"). Left alone, because only one document had them: a password with a mark at both ends, a street of one word before a line end.

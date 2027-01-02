@@ -16,6 +16,7 @@ from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
 from .address_runs import address_runs
 from .addresses import whole_addresses
+from .bent_values import bent
 from .context_evidence import find_by_context, places_again, rest_of_addresses
 from .free_codes import find_free_codes, rest_of_codes, same_again
 from .known_words import known
@@ -9350,6 +9351,7 @@ class PIIDetector:
         seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
         found = [*gaps(text, seen), *known(text, seen, english)]
         found += rare(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
+        found += bent(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         found += said_again(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
                                   recognition_metadata={"recognizer_name": "LastGaps"})

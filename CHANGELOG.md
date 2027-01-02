@@ -18,6 +18,7 @@ The next version, after 1.15.0.
 - A reader that sees the whole page, as part of the second reading (13 MB)
 - A user name, code, number or last name that was hidden once is hidden again where it stands without its label. Nicknames, extensions and "LAST NAME ... FIRST NAME ..."
 - Web addresses with a space in them, coordinates without a comma, short numbers to call, user names after a role ("your supervisor, rholt"), and the rest of a code that was hidden only in part
+- Exact values written loosely or bent by a scan: "joss at fernmail dot example", an e-mail address that lost its @, a web address with a space in it, a phone number digit by digit or in words, the second of two network addresses or staff numbers, work order numbers, and a house number such as 451/4
 
 ### Changed
 - Years of a report or a budget, "3-5 business days", numbers of standards and trouble codes are no longer hidden
