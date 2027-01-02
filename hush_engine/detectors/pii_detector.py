@@ -20,6 +20,7 @@ from .context_evidence import find_by_context, places_again, rest_of_addresses
 from .free_codes import find_free_codes, rest_of_codes, same_again
 from .known_words import known
 from .labelled_ids import find_columns, find_labelled_ids, whole_code
+from .labels_abroad import find_labelled_columns, labels_abroad
 from .last_gaps import gaps
 from .lower_case import lower_case_names, lower_case_places
 from .name_evidence import (
@@ -9388,7 +9389,7 @@ class PIIDetector:
     @staticmethod
     def _column_matches(original_text: str, offsets) -> List:
         # Tabs and rows of spaces are gone from the normalized text, and they hold a table together
-        found = find_columns(original_text) + find_place_columns(original_text) + find_word_columns(original_text) + find_people_columns(original_text)
+        found = find_columns(original_text) + find_place_columns(original_text) + find_word_columns(original_text) + find_people_columns(original_text) + find_labelled_columns(original_text)
         if offsets is None:
             return found
         spans = [(m, *offsets.to_normalized(m.start, m.end)) for m in found]
@@ -9407,6 +9408,7 @@ class PIIDetector:
         people = [x for x in [*entities, *exact] if x.entity_type == "PERSON"]
         known = [*known_names(text, people), *names_by_position(text)]
         known += written_facts(text)
+        known += labels_abroad(text)
         known += numbers_by_place(text, [*entities, *exact, *known])
         known += other_scripts(text, [(x.start, x.end) for x in [*people, *known]])
         known += whole_names(text, [(x.start, x.end) for x in [*people, *known]])
