@@ -185,13 +185,13 @@ _ABOUT_SOMEBODY = re.compile(r"relig|belie[fv]|faith|worship|ethnic|\brac(?:e|ia
 
 def still_readable(text: str, covered: Sequence[Tuple], reading) -> List[Match]:
     """What the second reading finds and nothing hides yet."""
-    places, score = reading
+    places, score, _ = reading
     starts, ends = np.array(places).T
     private = (score[:, 1:].max(1) - score[:, 0]) / _model().scale
     hidden, out = np.zeros(len(text) + 1, bool), []
     for a, b, *_ in covered:
         hidden[a:b] = True
-    for m in find_unseen(text, covered, SURE, reading):
+    for m in find_unseen(text, covered, SURE, reading[:2]):
         words = [k for k in range(np.searchsorted(ends, m.start, "right"), np.searchsorted(starts, m.end, "left")) if text[starts[k]].isalnum() and not hidden[starts[k]:ends[k]].all()]
         if words and not _CONTINENT.fullmatch(text, m.start, m.end) and private[words].mean() >= (SURE_IN_SHORT if len(places) < A_LINE else SURE_OF_THE_REST):
             out.append(m)
@@ -214,28 +214,32 @@ def limit(text: str, a: int, b: int, kind: str):
 
 def takes_back(text: str, finds: Sequence[Tuple[int, int, str]], reading) -> List[bool]:
     """For each (start, end, type): is every word of it ordinary text?"""
-    places, score = reading
+    places, score, before = reading if len(reading) == 3 else (*reading, reading[1])
     if len(places) < ENOUGH:
         return [False] * len(finds)
     starts, ends = np.array(places).T
-    private = (score[:, 1:].max(1) - score[:, 0]) / _model().scale
+    private, earlier = ((s[:, 1:].max(1) - s[:, 0]) / _model().scale for s in (score, before))
     out = []
     for a, b, kind in finds:
         words = [k for k in range(np.searchsorted(ends, a, "right"), np.searchsorted(starts, b, "left")) if text[places[k][0]].isalnum()]
         least = limit(text, a, b, kind) if words else None
-        out.append(bool(least and max(private[k] for k in words) < -least))
+        # A name that is also a word (Glen, Price) goes only if the nets that see single words agree
+        sure = np.maximum(private, earlier) if kind == "PERSON" else private
+        out.append(bool(least and max(sure[k] for k in words) < -least))
     return out
 
 
 def read_again(text: str, found: Sequence[Tuple[int, int, str, bool]]):
-    """(places, scores) of every word as `word_model.read` gives them, or None for a short text or without the files. `found` as in `facts`."""
+    """(places, scores, scores without the page reader) of every word as `word_model.read` gives them, or None for a short text or without the files. `found` as in `facts`."""
     page = describe(text)
     if len(page.places) < A_SENTENCE or not _readers():
         return None
     seen = facts(text, page.places, found)
     odds = sum(_log_odds(net(features(seen, *opinion(model, page)))) for model, net in _readers()) / len(_readers())
-    whole = _page_reader()
+    before = (odds * _model().scale).astype(np.int64)
+    # It learned from whole pages: in a line or two it takes "Runway 31" for a place
+    whole = _page_reader() if len(page.places) >= A_LINE else None
     if whole:
         from .page_reader import describe_page
         odds = (1 - PAGE) * odds + PAGE * _log_odds(whole.scores(describe_page(text, page.places), seen.flags))
-    return page.places, (odds * _model().scale).astype(np.int64)
+    return page.places, (odds * _model().scale).astype(np.int64), before
