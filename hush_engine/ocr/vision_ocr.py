@@ -10,7 +10,7 @@ from typing import List, Optional, Tuple
 
 from PIL import Image
 
-from hush_engine.vision_request import perform
+from hush_engine.vision_request import LONGEST_SIDE, perform
 
 try:
     import Vision
@@ -40,6 +40,8 @@ class TextDetection:
 
 # Longest side, in pixels, of a picture that is also read at twice its size
 SMALL_PICTURE = 2500
+# A larger picture is also read in parts of this size, which share a strip wide enough for most lines
+PART, SHARED = 5000, 1500
 
 
 def _covered(inner, outer) -> bool:
@@ -249,6 +251,8 @@ class VisionOCR:
             larger = ci_image.imageByApplyingTransform_(CGAffineTransformMakeScale(2, 2))
             detections += [line for line in self._read(larger, width, height, self.vision_level)
                            if line.confidence >= 0.3 and not any(_covered(line.bbox, d.bbox) for d in detections)]
+        if max(width, height) > LONGEST_SIDE:
+            detections = self._with_parts(detections, ci_image, width, height)
         fast = Vision.VNRequestTextRecognitionLevelFast
         if self.vision_level == fast:
             return detections
@@ -260,21 +264,46 @@ class VisionOCR:
             detections.extend(again or [line])
         return detections
 
+    def _with_parts(self, whole, ci_image, width, height) -> List[TextDetection]:
+        """A very large picture is also read piece by piece at its full size, because perform() shows Vision a smaller one.
+
+        The pieces spell small text better. Only a line that the edge of a piece cuts is better in the whole picture.
+        """
+        found, cut = [], []
+        for top in range(0, max(1, height - SHARED), PART - SHARED):
+            for left in range(0, max(1, width - SHARED), PART - SHARED):
+                right, bottom = min(width, left + PART), min(height, top + PART)
+                for line in self._read_area(ci_image, (left, top, right, bottom), height):
+                    x1, y1, x2, y2 = line.bbox
+                    near = y2 - y1
+                    at_edge = (left and x1 < left + near) or (top and y1 < top + near / 2) or (
+                        right < width and x2 > right - near) or (bottom < height and y2 > bottom - near / 2)
+                    if line.confidence >= 0.3:
+                        (cut if at_edge else found).append(line)
+        kept = []
+        for line in [*found, *whole, *cut]:
+            if not any(_covered(line.bbox, d.bbox) for d in kept):
+                kept.append(line)
+        return kept
+
+    def _read_area(self, ci_image, area, height) -> List[TextDetection]:
+        """What one part of the picture says, with places in the whole picture."""
+        left, top, right, bottom = area
+        origin = ci_image.extent().origin
+        part = CGRectMake(origin.x + left, origin.y + height - bottom, right - left, bottom - top)
+
+        def move(box):
+            return (box[0] + left, box[1] + top, box[2] + left, box[3] + top)
+        return [TextDetection(d.text, d.confidence, move(d.bbox), [move(c) for c in d.char_boxes])
+                for d in self._read(ci_image.imageByCroppingToRect_(part), right - left, bottom - top, self.vision_level)]
+
     def _read_again(self, ci_image, bbox, width, height) -> List[TextDetection]:
         x1, y1, x2, y2 = bbox
         margin = y2 - y1
         left, top = max(0, int(x1 - margin)), max(0, int(y1 - margin / 2))
         right, bottom = min(width, int(x2 + margin) + 1), min(height, int(y2 + margin / 2) + 1)
-        origin = ci_image.extent().origin
-        area = CGRectMake(origin.x + left, origin.y + height - bottom, right - left, bottom - top)
-        found = []
-        for d in self._read(ci_image.imageByCroppingToRect_(area), right - left, bottom - top, self.vision_level):
-            def move(box):
-                return (box[0] + left, box[1] + top, box[2] + left, box[3] + top)
-            moved = TextDetection(d.text, d.confidence, move(d.bbox), [move(c) for c in d.char_boxes])
-            if _covered(bbox, moved.bbox) or _covered(moved.bbox, bbox):    # not a sliver of a neighbour
-                found.append(moved)
-        return found
+        return [d for d in self._read_area(ci_image, (left, top, right, bottom), height)
+                if _covered(bbox, d.bbox) or _covered(d.bbox, bbox)]    # not a sliver of a neighbour
 
     def _read(self, ci_image, width: int, height: int, level) -> List[TextDetection]:
         """One pass of Apple's text recognition."""

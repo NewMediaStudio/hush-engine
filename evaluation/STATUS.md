@@ -6,6 +6,8 @@ Values missed: 25 of 5,183 (44 before). Ordinary text covered: 0.82% and 0.77%. 
 In the other languages, 100 documents each: as many or fewer still show something in all 15, and 0.2 to 1.7 points more ordinary text is covered (most in Hindi and German).
 Counts per document: `results/1.16.0.csv.gz`, read by `python -m evaluation.published`. It also holds the counts of 1.13.1 and 1.15.0.
 
+Known gap, also in 1.15.0: in a spreadsheet, a column of bare staff or badge numbers ("Staff no", "Employee ID") is not hidden. In texts and pictures a label right beside such a number is enough. This comes first after 1.16.0.
+
 ## 1.16.0: what it was for
 Aim: leave less showing than GPT-6.2 Sol, which runs online. That is not reached; the owner decided on 2 January to release what there is and to go on from there. New: `detectors/known_words.py` (countries, regions, cities, known names, values after one label), and the word model decides sooner in texts of 30 words or more.
 

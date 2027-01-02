@@ -34,6 +34,19 @@ def _own_name():
         app.infoDictionary()["CFBundleIdentifier"] = name
 
 
+# Longest side, in pixels, that Vision gets to see. From about 12,000 it misses nearly everything on an upright page, or
+# gives a wrong place, and reports no error
+LONGEST_SIDE = 8000
+
+
+def _smaller(ci_image):
+    """A picture Vision can handle. It gives places as fractions of the picture, so they stay the same."""
+    from Quartz import CGAffineTransformMakeScale
+    size = ci_image.extent().size
+    scale = LONGEST_SIDE / max(size.width, size.height)
+    return ci_image if scale >= 1 else ci_image.imageByApplyingTransform_highQualityDownsample_(CGAffineTransformMakeScale(scale, scale), True)
+
+
 def _ask(request, ci_image):
     """Whether Vision finished the request, and why not.
 
@@ -64,6 +77,7 @@ def perform(make_request, ci_image, problem):
     After a second failure this raises RuntimeError(problem): a picture that was not checked must never pass as clean.
     """
     _own_name()
+    ci_image = _smaller(ci_image)
     for attempt in (1, 2):
         request = make_request()
         success, reason = _ask(request, ci_image)

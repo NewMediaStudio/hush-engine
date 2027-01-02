@@ -1,0 +1,47 @@
+"""Vision misses most of a very large page, or puts text in the wrong place, and gives no error."""
+
+import sys
+
+import pytest
+from PIL import Image, ImageDraw, ImageFont
+
+pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="Apple Vision")
+
+WORDS = ["Alpha", "Delta", "Echo", "Hotel", "Lima", "Oscar", "Sierra", "Victor"]
+
+
+@pytest.mark.parametrize("size", [(9360, 13240), (10298, 14557), (14557, 10298)], ids=["A1", "A0", "A0 sideways"])
+def test_text_is_read_where_it_stands(size):
+    """The last word stands across the strip where two parts of the picture meet."""
+    from hush_engine.ocr import VisionOCR
+    image, font = Image.new("RGB", size, "white"), ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 44)
+    places = [(400 + i % 3 * (size[0] - 2000) // 2, 150 + i * (size[1] - 400) // 7) for i in range(7)] + [(3300, 4980)]
+    expected = {}
+    for word, place in zip(WORDS, places, strict=True):
+        text = f"{word} station {1200 + len(expected)}, a line of ordinary length on a large plan"
+        ImageDraw.Draw(image).text(place, text, fill="black", font=font)
+        expected[text[:len(word) + 13]] = ImageDraw.Draw(image).textbbox(place, text, font=font)
+    lines = VisionOCR().extract_text_from_image(image)
+    for text, (left, top, right, bottom) in expected.items():
+        assert any(line.text.startswith(text) and line.bbox[0] <= left + 8 and line.bbox[1] <= top + 8
+                   and line.bbox[2] >= right - 8 and line.bbox[3] >= bottom - 8 and line.bbox[3] - line.bbox[1] < 150
+                   for line in lines), (text, [(line.text, line.bbox) for line in lines])
+
+
+def test_qr_code_is_found_where_it_stands():
+    from Foundation import NSData
+    from Quartz import CIContext, CIFilter
+
+    from hush_engine.detectors.qr_detector import QRDetector
+    text = b"https://example.com/ticket/48213"
+    drawn = CIFilter.filterWithName_("CIQRCodeGenerator")
+    drawn.setValue_forKey_(NSData.dataWithBytes_length_(text, len(text)), "inputMessage")
+    drawn = drawn.outputImage()
+    side, pixels = int(drawn.extent().size.width), bytearray(4 * int(drawn.extent().size.width) ** 2)
+    CIContext.context().render_toBitmap_rowBytes_bounds_format_colorSpace_(drawn, pixels, 4 * side, drawn.extent(), 264, None)
+    code = Image.frombytes("RGBA", (side, side), bytes(pixels)).convert("L").resize((620, 620), Image.NEAREST)
+    page = Image.new("RGB", (10298, 14557), "white")
+    page.paste(code, (7000, 11000))
+    (found,) = QRDetector().detect_qr_codes(page)
+    left, top = found.bbox[:2]
+    assert abs(left - 7000) < 120 and abs(top - 11000) < 120, found.bbox
