@@ -32,6 +32,7 @@ from .name_evidence import (
 )
 from .names_abroad import find_people_columns, names_abroad
 from .names_addresses import find_names_and_addresses, tidy_person_spans, tidy_place_or_firm, unwrapped
+from .names_beside_roles import names_beside_roles
 from .national_numbers import find_national_numbers
 from .numbers_by_place import numbers_by_place, ordinary_code_here
 from .ordinary_text import (
@@ -9414,6 +9415,7 @@ class PIIDetector:
         known += word_names(text, [*people, *known])
         known += complete_names(text, people + known)
         known += find_in_own_language(text, [(x.start, x.end) for x in [*people, *known]], [x.end for x in [*entities, *exact] if x.entity_type == "PHONE_NUMBER"])
+        known += names_beside_roles(text, [(x.start, x.end) for x in [*people, *known] if x.entity_type == "PERSON"])
         known += names_abroad(text, [(x.start, x.end) for x in [*people, *known] if x.entity_type == "PERSON"], [(x.start, x.end) for x in [*entities, *exact, *known] if x.entity_type == "LOCATION"])
         return exact + known + [
             *lower_case_names(text), *lower_case_places(text)]

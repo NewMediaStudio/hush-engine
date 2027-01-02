@@ -61,6 +61,20 @@ Tried and dropped:
 - Taking back people at a lower limit: it uncovered 146 of 1,600 invented people called Glen, Price or Will Black, which the document scores did not show.
 - Dates and times: what it added were opening hours and years.
 
+### People beside a role, and a list of names that did not help (`detectors/names_beside_roles.py`), 1 January 2027
+"護理師詹詠晴", "Подсудимый Коваль", "العريف حنظلة": a role is followed by a person, so rarer last names can count there without touching ordinary sentences.
+The rules were made on the "read" half of 166 invented texts (`evaluation/fresh`), which were written before the engine saw them. The texts and the rules have the same author, so the study below counts for more.
+
+| Documents still showing something | Before | After |
+|---|---|---|
+| Own texts, unread half | 37 of 80 | 20 of 80 |
+| Outside study, check, traditional Chinese (only counts seen) | 26.8% | 25.4% |
+| Outside study, check, first names missed | 38 of 380 | 35 of 380 |
+
+On the study this is one document in "check" and one Korean one in "read". Ordinary text covered in simplified Chinese rises from 9.3% to 9.4%; no other language changes.
+Tried and dropped: given and last names from Wikidata (CC0, 34,000 names, 0.5 MB) in the same places. They found nothing more on "check", one document more on "read" and one more on our own unread half.
+Most of what Arabic and Korean still show on "read" is a title or a rank before a hidden name. English hides both together.
+
 ## 1.15.0: the release test (1 January 2027)
 1,000 more of the held-back Nemotron-PII documents that nobody had used, one run each of 1.13.1 and of the code to be released, with the rules fixed before it: 58.1% (54.9 to 61.0) still showing something before,
 3.0% (2.0 to 4.2) now. 551 documents fixed, one newly showing. Values missed: 44 of 5,183. Counts per document: `results/1.15.0.csv.gz`, read by `python -m evaluation.published`. 1,900 documents of that half stay unused.
