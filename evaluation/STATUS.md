@@ -5,12 +5,12 @@ Aim: leave less showing than GPT-6.2 Sol, which runs online. New: `detectors/kno
 
 | | 1.15.0 | Now | GPT-6.2 Sol |
 |---|---|---|---|
-| 1,633 documents: still showing something | 2.83% | 1.84% | 1.48% |
-| Ordinary text covered | 1.48% | 1.51% | 2.20% |
-| False alarms per document | 0.72 | 0.74 | 1.14 |
-| 534 harder documents: still showing something | 11.95% | 11.95% | 7.21% |
+| 1,633 documents: still showing something | 2.83% | 1.66% | 1.48% |
+| Ordinary text covered | 1.48% | 1.46% | 2.20% |
+| False alarms per document | 0.72 | 0.71 | 1.14 |
+| 534 harder documents: still showing something | 11.95% | 11.20% | 7.21% |
 
-The gap to GPT on the 1,633 is 0.4 points, between -0.4 and 1.1, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
+The gap to GPT on the 1,633 is 0.2 points (27 documents against 24), between -0.5 and 0.9, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
 Tried without gain: still lower limits, and training the word model for four rounds on all documents. More than half of what is left on the Nemotron practice documents is labelled wrongly.
 
 ### The second reader (`detectors/second_reader.py`)
