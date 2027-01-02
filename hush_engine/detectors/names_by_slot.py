@@ -32,7 +32,7 @@ oct nov dec easter christmas halloween ramadan diwali jira confluence grafana je
 pinterest snapchat gmail outlook hotmail yahoo google bing chrome firefox safari android iphone ipad macbook windows linux ubuntu debian redis postgres mysql mongodb kafka salesforce zendesk hubspot shopify stripe paypal venmo quickbooks zoom
 skype dropbox onedrive sharepoint notion figma photoshop adobe netflix spotify bluetooth wifi usps fedex dhl ups hermes evri bosch makita dewalt philips siemens miele lego english french german spanish italian dutch welsh irish scottish british
 american canadian australian indian chinese japanese korean russian arabic hindi portuguese turkish polish greek swedish danish norwegian finnish european african asian christian muslim jewish catholic buddhist hindu na tbd tba tbc asap fyi eta
-hr pr qa ceo cfo cto vip faq usa uk eu uae nyc nato fbi cia nhs irs dmv ada ibuprofen paracetamol tylenol aspirin advil amoxicillin insulin lidocaine covid""".split())
+hr pr qa ceo cfo cto vip faq usa america uk eu uae nyc nato fbi cia nhs irs dmv ada ibuprofen paracetamol tylenol aspirin advil amoxicillin insulin lidocaine covid hello hi hey dear inc ltd llc congratulations sincerely regards mwh kwh corolla camry impala toyota chevrolet azure wordpress""".split())
 # After a label for a preferred name: an answer that is no name
 _NO_ANSWER = re.compile(r"(?:optional|none|no|yes|not|na|n/a|same|unknown|blank|leave|required|please|see|as|if|is|will|the|this|that|your|my|his|her|their|our|a|an|and|or|pending|tbd|change|edit|save|cancel|next|back|field|legal|first|last|"
                         r"full|name|names|date|dob|address|phone|email|e-mail|mobile|title|gender|pronouns?|sir|madam|ma'am|mother|father|mum|mom|dad|doctor|nurse|family|friend|above|below|sex|age|city|town|state|country|school|grade|class)", _I)
@@ -53,6 +53,7 @@ _PLACES = [re.compile(p) for p in (
     rf"(?m)^[ \t\-*]*(?i:(?:on[ \-](?:call|duty|leave|site|shift)|stand-?by|off sick|absent|apologies|present|minutes|minutes by|in the chair|chair|keyholder|key holder|first aider|shift lead(?: tonight)?|cover|host|landlord|tenant|collected by|signed out by))[ ]?[:\-–][ ]?{_V}(?=[ \t]*(?:[,;(\n\dx+]|$))",
     rf"\b(?i:ask(?:ed|ing)?(?: for)?|tell|told|remind(?:ed)?|thank|nobody but|neither|waiting (?:on|for)|speak to|spoke (?:to|with)|ring|phone|text|chase|according to) {_V}(?= (?i:if|whether|about|to|for|that|when|he|she|his|her|has|said|the|again|from|in)\b|[,.;!?\n]|$)",
     rf"(?i:\b{_KIN}) ?\({_V}\)",
+    rf"\b(?i:driver|tutor|tenant|widow(?:er)?|clerk|guard|porter|chef|witness|patient|client|buyer|seller|landlord|neighbou?r|pupil|student|suspect|victim|owner|cleaner|plumber|electrician|lawyer|author|boss|partner) {_V}(?= (?:{_TALK}|is|was|has|had|who|will)\b|,(?! [A-Z])|[.;!?\n]|$)",
     # "Halvorsen has my ladder", "is Halvorsen still off?", "lunch with Halvorsen"
     rf"(?:^|[\n,;:(.!?\-–] ?|\b(?:and|but|then|that|when|if|so|or|as|is|was|did|has|does|will|can) ){_V}(?= (?:{_TALK}|(?:is|was|were|are) (?:on|off|late|away|back|coming|here|out|absent|sick|still|not|now|fine|happy|angry|upset|there|at|due)\b"
     r"|(?:has|had|got|took|takes|lost|found|left|brought|wrote|signed|paid|owes|lives|lived|moved|agrees|knows|saw|heard|ran|drove|walked|fell|came|comes|went|goes|gets|never|resigned|retired|apologi[sz]ed|lent|borrowed|booked|picked|dropped|turned up|will (?:be|call|ring|pay|come|bring|send|sign|let|do|take|not))\b))",
@@ -102,7 +103,7 @@ def _unknown(word: str) -> bool:
         return False
     if re.search(r"[a-z][A-Z]", word) and not re.match(r"(?:Mc|Mac|De|Di|La|Le|Van|Von|Fitz|O)[A-Z]", word):
         return False
-    if "-" in low and all(p in _words() or p.rstrip("s") in _words() or len(p) < 3 for p in low.split("-")):
+    if "-" in low and all(p in _words() or p.rstrip("s") in _words() or len(p) < 3 or p in ("pre", "post", "non", "anti", "semi", "multi") for p in low.split("-")):
         return False
     if low.endswith("s") and (low[:-1] in _words() or low.endswith("ies") and low[:-3] + "y" in _words()):
         return False
@@ -180,16 +181,18 @@ def _rows(text: str, hidden: bytearray) -> Iterator[Span]:
 
 
 _WORDS_OF_A_NOTE = 60
+_FORM_LINE = re.compile(r"(?m)(?:^|[,;]\s?)[\-* ]{0,4}[A-Z][\w/#() ]{1,40}:[ \t]*\S")
 _LONE = re.compile(rf"(?<![\w@./#&\-'’]){_V}")
 
 
 def _lone(text: str) -> Iterator[Span]:
     """In a note of a few words, a capitalized word that nobody knows, with no other such word beside it: "no reply from Uzun"."""
-    if len(text) > _WORDS_OF_A_NOTE * 12 or len(text.split()) > _WORDS_OF_A_NOTE:
+    # Forms and reports have labels and headings, where unknown words are makes, materials and drugs
+    if len(text) > _WORDS_OF_A_NOTE * 12 or len(text.split()) > _WORDS_OF_A_NOTE or "**" in text or " | " in text or len(_FORM_LINE.findall(text)) > 1:
         return
     for m in _LONE.finditer(text):
         word = m["v"]
-        if (len(word) > 2 and not word.isupper() and _unknown(word) and not _misspelt(word.lower()) and not re.match(r" ?[&/]| [A-ZÀ-Þ]|-", text[m.end():m.end() + 3])
+        if (len(word) > 2 and not word.isupper() and _unknown(word) and not _misspelt(word.lower()) and not re.match(r" ?[&/]| [A-ZÀ-Þ]|-| (?:for|with)\b", text[m.end():m.end() + 3])
                 and not re.search(r"(?:[A-ZÀ-Þ][\w'’.]*|&|\b(?:the|a|an|our|your|new|in|at|near|using|install|open|via)) $", text[max(0, m.start() - 25):m.start()])):
             yield m.span("v")
 

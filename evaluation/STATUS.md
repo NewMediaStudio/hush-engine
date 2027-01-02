@@ -372,3 +372,21 @@ Names fully hidden by `evaluation.names_abroad`, before / now. "Unseen" was writ
 Weak spots: two-character Chinese names and rare Arabic names in the middle of a sentence. Rules by wording do not reach them; they need a word list or a model that reads these languages.
 
 Tried and dropped: any Arabic word before one that starts with ال and ends in ي (half as many needless finds again), Arabic words after any role word.
+
+## Names in loose English (1 January 2027)
+`detectors/names_by_slot.py` finds a name by its place when English does not know the word: after "fwd this to", "Room 12 -", "on call:", beside another name, in lines that begin with a code, and as the
+answer to "Preferred name". In notes of 60 words or fewer without headings or labels an unknown capitalized word is enough. `data/rare_words.txt` (made by `tools/rare_words.py`) holds 3,755 more ordinary words, so that "Charcoal" stays readable.
+A gain meant: fewer texts of the half of `evaluation.harder` that nobody read show something, and no more ordinary text covered on the practice documents.
+
+| `evaluation.harder`, texts that still show something | Before | Now |
+|---|---|---|
+| lines, read while writing the rules (237) | 64 | 31 |
+| lines, counts only (187) | 32 | 22 |
+| documents, read (30) | 11 | 8 |
+| documents, counts only (30) | 11 | 10 |
+| ordinary lines with a find, read (79) | 15 | 15 |
+| ordinary lines with a find, counts only (81) | 10 | 13 |
+
+The same hand wrote the texts and the rules, so the unread half flatters too. The large practice documents hardly hold such texts and stay the same.
+Tried and dropped: an unknown capitalized word as a name in every short text. In forms it hid makes of cars, materials and drugs (ordinary text covered 4.86% to 5.00%).
+Still open: "the Delacroix file", first names beside an unknown last name ("Persephone Vale"), firms as first names ("ask for Dell").

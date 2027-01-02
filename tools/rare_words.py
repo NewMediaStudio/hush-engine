@@ -4,7 +4,7 @@
 
 `names_by_slot.py` takes a capitalized word that nobody knows for a name, so it has to know many words. A word counts if the
 training texts of the word model (Nemotron-PII, CC BY 4.0, without our test and study sets) have it in lower case in at least
-three documents outside every private value, the old public word list "web2" has it in lower case too, and no name there holds it.
+three documents outside every private value, the old public word list "web2" has it too (or eight documents do), and no name there holds it.
 """
 
 import collections
@@ -34,7 +34,7 @@ def main():
             used.update(set(re.findall(r"(?<![\w@./\-])[a-z]{3,}(?![\w@])", "".join(rest))))
     known, names = _ordinary_words() | work_words() | set(_name_words()), get_names_database()
     words = sorted(w for w, n in used.items() if n >= 3 and w not in named and w not in known and not names.is_name(w.capitalize())
-                   and (w in dictionary or any(w.endswith(e) and w[:-len(e)] + r in dictionary for e, r in (("s", ""), ("es", ""), ("ies", "y"), ("ed", ""), ("ed", "e"), ("ing", ""), ("ing", "e")))))
+                   and (n >= 8 or w in dictionary or any(w.endswith(e) and w[:-len(e)] + r in dictionary for e, r in (("s", ""), ("es", ""), ("ies", "y"), ("ed", ""), ("ed", "e"), ("ing", ""), ("ing", "e")))))
     (ROOT / "hush_engine/data/rare_words.txt").write_text("\n".join(words) + "\n")
     print(len(words), "words")
 

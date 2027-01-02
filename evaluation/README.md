@@ -89,6 +89,8 @@ None of their texts or values are in this repository. `python -m evaluation.stud
 
 `python -m evaluation.practice_word_names` has the same names in other wordings, and the same words as words: "Mark the box", "May 2026". `--later` runs the set that was written after the rules: totals only.
 
+`python -m evaluation.harder` has 424 lines and 60 short documents of the loose kind: chats, call notes, forms copied without layout, tables without headers, logs, scans, e-mail threads, names in lower or upper case, nicknames, user names without an @, and ordinary text beside them. `--misses` shows the half that may be read, the other half gives counts only. 50 lines of the read half were added after the first rules.
+
 `python -m evaluation.names_abroad` has invented people and addresses (names from Faker) in Chinese, Japanese, Russian, Arabic, Portuguese and Dutch, in tables, lists, chats, code and sentences, and texts without a person. `--misses zh,ar` shows what stays readable in the sentences the rules were written with. "check" and "unseen" are for totals only. Once a rule is made from an unseen sentence, write new ones.
 
 - **Training texts:** Nemotron-PII, NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which is made-up text. Every document of our test and study sets, and near copies of them, were taken out first.

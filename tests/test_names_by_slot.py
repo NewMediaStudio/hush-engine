@@ -15,6 +15,7 @@ def hidden(text, seen=()):
     ("Room 7 - Hollingbrook - no nuts", "Hollingbrook"),
     ("Desk 12: Vestergard", "Vestergard"),
     ("On call: Hollingbrook x218", "Hollingbrook"),
+    ("Driver Okwuosa, truck 9", "Okwuosa"),
     ("sgt okwuosa has the log", "okwuosa"),
     ("coach vestergard wants the forms", "vestergard"),
     ("okwuosa said she would bring it", "okwuosa"),
@@ -46,6 +47,7 @@ def test_the_neighbour_of_a_name():
 
 @pytest.mark.parametrize("text", [
     "Please forward this to Accounting before noon.", "Send it to Jira or Slack.", "Return it to Reception.", "Forwarded to Amazon, as agreed.",
+    "The client Microsoft is happy.", "Owner Occupied", "Author unknown",
     "Room 7 - Kitchen - closed", "Desk 12: Empty", "On call: Nobody", "the officer approved it", "a nurse practitioner called", "coach trips run daily",
     "Support said it is fixed. Monday is fine.", "ask for help, ask questons, tell somone", "Grafana is down", "Python has lists", "my dad (retired) was there",
     "Preferred name: optional", "Preferred name will be printed", "Preferred name: Same as above", "Nickname: None", "PREFERRED NAME (OPTIONAL)", "Preferred name Address City", "known as Agile",

@@ -18,6 +18,7 @@ The next version, after 1.15.0.
 - A reader that sees the whole page, as part of the second reading (13 MB)
 - A user name, code, number or last name that was hidden once is hidden again where it stands without its label. Nicknames, extensions and "LAST NAME ... FIRST NAME ..."
 - Web addresses with a space in them, coordinates without a comma, short numbers to call, user names after a role ("your supervisor, rholt"), and the rest of a code that was hidden only in part
+- Names in chats, call notes, log books and lists without headers, told by their place: "fwd this to Okonjo", "Room 12 - Fitzwilliam", "coach delacroix", lines such as "1A Obuya late", and answers to "Preferred name"
 
 ### Changed
 - Years of a report or a budget, "3-5 business days", numbers of standards and trouble codes are no longer hidden
