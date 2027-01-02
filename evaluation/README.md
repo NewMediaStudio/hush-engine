@@ -56,6 +56,27 @@ A goals file maps types or metrics to targets, such as `{"ADDRESS": 0.85, "false
 
 `--history` compares runs only when the set, its size and the number of values per type are the same.
 
+## How the engine gets better
+The aim is the most accurate light engine that works offline. Every change goes round the same loop:
+
+1. Count what is missed and what is hidden without need, by cause. Take the largest cause that is real: many labels in the test sets are wrong.
+2. Write the test first, with ordinary text that must stay readable.
+3. Change one thing.
+4. Run the tests, the practice documents and the languages, before and after. Keep the change only if something gets better and nothing gets worse.
+5. Write the result in `STATUS.md`, also when it failed.
+
+| Measure | 1.15.0 | Goal |
+|---|---|---|
+| Outside documents (1,633) still showing something | 2.8% | under 1.5% |
+| Harder outside documents (534) | 12.0% | under 7% |
+| Other languages, each | 9% to 35% | under 10% |
+| False alarms per document | 0.72 | 0.5, without showing more |
+| Model files | 9 MB | under 20 MB |
+| Typical time per document | 0.02 s | under 0.05 s |
+| Connections to the network | none | none |
+
+The outside documents are only counted, never read, and no limit is chosen on them. They have been used several times, so a claim against another system needs documents that nobody has used.
+
 ## Release gate and changed writing
 
 ```bash
