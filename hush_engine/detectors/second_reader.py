@@ -154,6 +154,19 @@ def _readers():
         return []
 
 
+@functools.lru_cache(maxsize=1)
+def _page_reader():
+    """The net that sees the whole page, or None."""
+    from .page_reader import PageReader
+    try:
+        return PageReader(FOLDER / "page.npz")
+    except (OSError, ValueError, KeyError) as e:
+        sys.stderr.write(f"[PageReader] Not used: {e}\n")
+        return None
+
+
+PAGE = 0.5      # how much the page reader's word counts, beside the two nets that see single words
+
 # How much better a kind has to score than "nothing" before a word is hidden that nothing else found. No dates and times:
 # those it added were opening hours and years
 SURE = {"PERSON": 0.0, "STREET": -1.0, "PLACE": -1.0, "NUMBER": -1.0, "USERNAME": -2.0, "SECRET": 0.0}
@@ -220,5 +233,9 @@ def read_again(text: str, found: Sequence[Tuple[int, int, str, bool]]):
     if len(page.places) < A_SENTENCE or not _readers():
         return None
     seen = facts(text, page.places, found)
-    total = sum(_log_odds(net(features(seen, *opinion(model, page)))) for model, net in _readers())
-    return page.places, (total / len(_readers()) * _model().scale).astype(np.int64)
+    odds = sum(_log_odds(net(features(seen, *opinion(model, page)))) for model, net in _readers()) / len(_readers())
+    whole = _page_reader()
+    if whole:
+        from .page_reader import describe_page
+        odds = (1 - PAGE) * odds + PAGE * _log_odds(whole.scores(describe_page(text, page.places), seen.flags))
+    return page.places, (odds * _model().scale).astype(np.int64)
