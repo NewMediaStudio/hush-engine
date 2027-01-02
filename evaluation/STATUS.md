@@ -44,6 +44,9 @@ All three went on from the net in the engine for two rounds. Try 1 filled each o
 The large gain on the documents by Gemma hardly shows on practice documents or languages. Both writing models were given the same kind of instructions, so that test is close to the training.
 **Next, if this is taken up again:** documents that name nobody (menus, labels, report titles with years, log lines) next to those about people, and more different documents in place of more fillings of the same ones.
 
+**A fourth and last try, allowed by the owner on 2 January.** Written before it ran. 1,000 documents by the same model that name nobody (`write --nobody`): labels, forms, reports with years, logs. Everything else is as in try 3: same start, 2 rounds, 3e-4.
+Same goal, same gate, same limits. If it passes, the outside documents are measured once. If not, the idea is dropped.
+
 ### The round of 1 and 2 January 2027: four times smaller, as accurate
 Five pieces of work at the same time, each measured by one gate against the start of the round.
 
