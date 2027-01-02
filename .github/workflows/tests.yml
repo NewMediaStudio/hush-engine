@@ -4,7 +4,8 @@ on:
     branches: [probe-macos-26]
 jobs:
   probe:
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
+    strategy: {fail-fast: false, matrix: {os: [macos-26, macos-15, macos-14]}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
