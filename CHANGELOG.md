@@ -5,11 +5,12 @@ All notable changes to hush-engine will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.16.0] - 2027-01-02
 
-The next version, after 1.15.0.
+Documents that still show something private, from 1.15.0 to this version: 3.0% to 1.4% on the 1,000 documents 1.15.0 was released with, and none of them is worse. See the README.
 
 ### Added
+- Countries, states, cities and common names are known by heart, also after a single label (`detectors/known_words.py`)
 - User names made of two words with a dot, PINs inside a sentence, tracking codes written as `name=code`, long hashes, and order, invoice and ticket numbers
 - Phone numbers that a narrow column cuts short: "(212) 555-01..."
 - A second reading of English texts, built in and on by default (7 MB, no new dependency, no network). A small net sees the whole page and what the rules found in it, hides more of what was missed,
@@ -25,10 +26,10 @@ The next version, after 1.15.0.
 - Short Spanish, French, German, Dutch, Italian and Portuguese texts are no longer covered as if they were English
 
 ### Changed
-- The learned models take 11 MB on disk instead of 22 (`detectors/packed_table.py`, `tools/pack_models.py`). Files with whole tables still load
+- The word model takes 4 MB on disk instead of 9 and decides sooner in texts of 30 words or more. With the second reader, all learned models take 11 MB (`detectors/packed_table.py`). Files with whole tables still load
+- In other languages a little more ordinary text is covered than in 1.15.0, for German 14.5% instead of 13.3%, as more is hidden there
 - Less processor time for the same finds: no search for a whole date in a time or in "October 2041", and phone numbers are looked up once instead of twice
 - Limits for model size, file size and local paths are tested, and GitHub runs all checks for pull requests into `engine-*` branches too
-- The second reader, which learned English only, no longer uncovers names and addresses in other writing systems inside an English text
 - Years of a report or a budget, "3-5 business days", numbers of standards and trouble codes are no longer hidden
 - Metres ("3m x 1m"), age ranges, CAS numbers, months and short forms such as "TBD" are no longer taken for private values
 - PDF pages too large for 400 DPI, such as A0, get a lower resolution and keep their size on paper. They used to stop with an error (#5)

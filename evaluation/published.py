@@ -2,7 +2,7 @@
 
     python -m evaluation.published
 
-`results/1.15.0.csv.gz` has one line per document and system: the document's id in the public data set (Gretel's `uid`, Nemotron-PII's `uid`), how many
+`results/1.16.0.csv.gz` has one line per document and system: the document's id in the public data set (Gretel's `uid`, Nemotron-PII's `uid`), how many
 private values it has and how many of them still show something, its letters that are not private and how many of those are covered, and the false
 alarms. No text and no value is in it. The brackets are 95% intervals from drawing the documents again 1,000 times.
 """
@@ -14,7 +14,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Dict, List, Tuple
 
-FILE = Path(__file__).parent / "results" / "1.15.0.csv.gz"
+FILE = Path(__file__).parent / "results" / "1.16.0.csv.gz"
 Row = Tuple[int, int, int, int, int]        # values, missed, ordinary, covered, alarms
 
 
