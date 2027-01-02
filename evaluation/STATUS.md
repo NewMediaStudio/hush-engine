@@ -48,7 +48,7 @@ Counted as a gain before the first run: at least 10 MB less, in no row more docu
 |---|---|---|---|---|
 | 3,071 Nemotron-PII, practice | 1.53% to 1.50% | 2 / 1 | 0.87% to 0.87% | 0.638 to 0.637 |
 | 4,000 Nemotron-PII, practice | 1.25% to 1.25% | 1 / 1 | 0.93% to 0.93% | 0.722 to 0.721 |
-| 2,500 practice documents by Gretel | 0.40% to 0.32% | 3 / 1 | 4.86% to 4.85% | 0.596 to 0.607 |
+| 2,500 practice documents by Gretel | 0.40% to 0.32% | 3 / 1 | 4.86% to 4.85% | 0.596 to 0.606 |
 | 4,521 single lines of 12 to 29 words from them | 0.51% to 0.31% | not paired | | |
 
 Model files 40.0 to 21.8 MB. The differences in the first three rows are too small to call it more accurate: it is as good, and smaller. The first 3,071 were used to choose limits of the page reader before.
