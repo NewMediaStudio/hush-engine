@@ -6,7 +6,8 @@ the last name of a full name in lower case.
 """
 
 import re
-from typing import List, Sequence, Tuple
+from functools import lru_cache
+from typing import FrozenSet, List, Sequence, Tuple
 
 from hush_engine.data.names_database import get_names_database
 
@@ -20,9 +21,24 @@ _AMOUNT_BEFORE = re.compile(r"[$€£¥₹#] ?$|[\d.,]$")
 _AMOUNT_AFTER = re.compile(r"[.,]\d|%| ?(?:units?|pcs|pieces|USD|EUR|GBP|dollars|euros|miles|km|people|records|rows|bytes)\b")
 
 
+# Last names that are everyday words, and that the lists of ordinary words leave out because they are names
+_ALSO_WORDS = frozenset("""woods wood hill hills banks bank brooks brook rivers river waters water fields field stone stones wren wolf fox bird birds fish swan crane drake hawk nightingale partridge bush rose flowers flower berry cherry
+moss reed reeds heath marsh moor moore forest lake pond pool poole well wells spring springs summers winters winter summer snow frost rain day days weeks may march noon sharp short long little small large strong young old white
+black brown green gray grey silver gold golden steel iron cook cooks baker butler carter carver cooper farmer fisher gardener hunter mason miller painter parker porter potter sawyer shepherd singer skinner smith tailor taylor
+turner walker weaver king kings queen prince duke knight pope bishop abbot church chapel temple house houses hall halls barn barnes mill mills bridge bridges street streets lane way gate gates park parks castle tower towers
+ford port love joy hope grace best good goodman power powers price prices rich money cash penny major sergeant case cases cross bell bells ball book books page pages paper pen penn read reader story sweet sugar salt pepper rice
+bean beans corn lamb bacon ham beer wine drinkwater head hand hands foot legg bone bones blood heart face hair beard shaw shields shield sword spear arrow bow archer battle war peace noble savage wild wise swift quick rush
+speed race chase chance luck fortune bright light lamb moon sun starr star stars north south east west english french german welsh irish scott holland ireland england""".split())
+
+
+@lru_cache(maxsize=1)
+def _words() -> FrozenSet[str]:
+    return _ordinary_words() | work_words() | frozenset(_name_words()) | _ALSO_WORDS
+
+
 def _worth(value: str, kind: str) -> bool:
     if kind == "USERNAME":
-        return bool(re.fullmatch(r"@?[\w.\-]{5,40}", value)) and not value.lstrip("@").isdigit() and value.lstrip("@").lower() not in _ordinary_words() | work_words() and not re.fullmatch(r"[a-z]+(?:[\-_][a-z]+)+|[A-Z][a-z]+|[A-Z]{1,5}-?\d{1,4}", value)
+        return bool(re.fullmatch(r"@?[\w.\-]{5,40}", value)) and not value.lstrip("@").isdigit() and value.lstrip("@").lower() not in _words() and not re.fullmatch(r"[a-z]+(?:[\-_][a-z]+)+|[A-Z][a-z]+|[A-Z]{1,5}-?\d{1,4}", value)
     return (kind in _NUMBERS and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9\-/]{4,30}", value) is not None
             and sum(c.isdigit() for c in value) >= _LEAST_DIGITS and not _ROUND.fullmatch(value))
 
@@ -37,7 +53,7 @@ def again(text: str, seen: Sequence[Tuple[int, int, str]]) -> List[Match]:
             kinds.setdefault(value.lstrip("@").lower(), kind)
         elif kind == "PERSON" and re.fullmatch(r"[A-Z][\w'’\-]+(?: \S+){0,2} [A-Z][\w'’\-]{3,}", value):
             last = value.split()[-1].lower()
-            if last not in _ordinary_words() | work_words() | _name_words() and any(get_names_database().is_name(w) for w in (value.split()[0], last.capitalize())):
+            if last not in _words() and any(get_names_database().is_name(w) for w in (value.split()[0], last.capitalize())):
                 kinds.setdefault(last, kind)
     out = []
     if not kinds:
