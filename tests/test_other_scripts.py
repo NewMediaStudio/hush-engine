@@ -192,3 +192,30 @@ def test_assistant_and_years_are_no_names_or_numbers(detector):
     text = "在设定中启用Siri。"
     assert hidden(detector, text) == text
     assert "1992-2005" in hidden(detector, "저작권 1992-2005 모든 권리 보유")
+
+
+_ATTENDANCE = ("ATTENDANCE REVIEW\n[2031-02-15 08:41:07 KST] INFO: Terminal 3 online. Nightly sync finished without errors.\n"
+               "[2031-02-15 08:45:30 KST] NOTE: {} requested schedule change for next week and the supervisor approved it.\n"
+               "[2031-02-15 09:10:45 KST] INFO: {} — partial pay period, adjusted hours loaded and pro-rated calculation applied.\n"
+               "[2031-02-15 09:12:02 KST] ALERT: Auto-generated absence notification sent to manager {} by the payroll service.\n"
+               "[2031-02-15 09:15:00 KST] INFO: Report saved to archive. End of log.")
+_QUEUE = ("FOLLOW_UP_SCHEDULED queue=outpatient status=pending provider={} room=4 retry=0 channel=sms\nREMINDER_SENT queue=outpatient status=done provider={} room=2 retry=1 channel=mail\n"
+          "FOLLOW_UP_CLOSED queue=inpatient status=done provider={} room=7 retry=0 channel=phone\nEXPORT finished for all departments, no further action is required by the staff today.")
+
+
+@pytest.mark.parametrize("form, names", [
+    (_ATTENDANCE, ("이수진", "김민수", "박소영")), (_ATTENDANCE, ("최지훈", "정민재", "윤서현")), (_ATTENDANCE, ("王美麗", "林志明", "陳怡君")), (_QUEUE, ("محمد الحربي", "فاطمة الزهراني", "خالد العتيبي")),
+])
+def test_the_english_reader_leaves_other_scripts_hidden(form, names):
+    """It learned English only, and took back Korean, Chinese and Arabic names inside English logs."""
+    text = form.format(*names)
+    found = PIIDetector().analyze_text(text)
+    for name in names:
+        a = text.index(name)
+        assert {*range(a, a + len(name))} - {text.index(" ", a)} <= {i for e in found for i in range(e.start, e.end)}, name
+
+
+def test_korean_button_labels_in_an_english_text_stay_readable():
+    text = "RELEASE NOTES\nThe first screen now shows 로그인 and 비밀번호 in Korean. The second screen shows 확인 and 취소. We tested both pages on three phones, and nothing else changed in this version."
+    found = PIIDetector().analyze_text(text)
+    assert not any(e.start < text.index(w) + len(w) and text.index(w) < e.end for e in found for w in ("로그인", "비밀번호", "확인", "취소"))
