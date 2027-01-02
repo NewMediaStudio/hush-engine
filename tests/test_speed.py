@@ -6,6 +6,8 @@ import time
 
 import pytest
 
+from hush_engine.detectors.bent_values import bent
+from hush_engine.detectors.secrets_and_handles import secrets_and_handles
 from hush_engine.detectors import PIIDetector
 from hush_engine.detectors.address_runs import address_runs
 from hush_engine.detectors.addresses import whole_addresses
@@ -52,6 +54,7 @@ FUNCTIONS = {
     "whole_addresses": lambda t: whole_addresses(t, t), "whole_code": _widen_every_code, "find_unseen": lambda t: find_unseen("a " + t, []),
     "own_languages": lambda t: [(list(_addresses(t, x)), find_in_own_language(f"{x.sample} {t}", [(i, i + 3) for i in range(0, len(t), 40)])) for x in _languages().values()],
     "numbers_by_place": lambda t: [list(f(t, w, c, bytearray(len(t) + 1))) for c, w in _context().items() for f in (_find, lambda t, w, c, _: _user_names(t, w, c), lambda t, w, c, _: _arabic_codes(t, w))],
+    "bent": lambda t: bent(t, []), "secrets_and_handles": lambda t: secrets_and_handles(t, []),
     "national_numbers": lambda t: find_national_numbers("дело 案件 " + t),
     "address_runs": lambda t: list(address_runs(t, [Match(i, i + 9, "LOCATION", 0.9, "street") for i in range(0, len(t), 40)])),
     **{f.__name__: (lambda t, f=f: list(f(t))) for f in (

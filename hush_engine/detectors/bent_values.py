@@ -94,7 +94,9 @@ def bent(text: str, seen: Sequence[Tuple[int, int, str]]) -> List[Match]:
             if (name == "loose_phone" and not (7 <= digits <= 15 and not re.fullmatch(r"(?:(?:19|20)\d\d\W*)+|(?:19|20)\d\d ?[\-–.] ?\d\d ?[\-–.] ?\d\d|\d\d?[.\-]\d\d?[.\-](?:19|20)?\d\d", value))
                     or name == "scanned_phone" and not re.search(r"[OIl]", value)
                     or name == "spoken_number" and _COUNTING.search(value)
-                    or name == "loose_ip" and (value.count(",") not in (0, 3) or ", " in value or re.match(r"(?:127|0)\.|255", value))
+                    or name == "loose_ip" and (value.count(",") not in (0, 3) or ", " in value or re.match(r"(?:127|0)\.|255", value)
+                                              or re.search(r"(?i)\b(?:version|update[ds]?|upgrade[ds]?|release[ds]?|v\d[\d.]*|build)\b[^\n]{0,30}$", text[max(0, a - 45):a]))
+                    or name == "extension" and re.match(r" (?:zoom|magnif|times|faster|optical|speed)", text[b:b + 10])
                     or name == "extension" and not re.search(r"(?i)(?:\b(?:desk|ext|extension|phone|call|ring|office|on call)\b[^\n]{0,20}|[,:)] ?)$", text[max(0, a - 30):a]) and not any(k == "PERSON" and 0 <= a - e <= 2 for _, e, k in seen)):
                 continue
             out.append(Match(a, b, kind, 0.8, name))

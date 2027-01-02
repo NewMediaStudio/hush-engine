@@ -58,3 +58,8 @@ def test_the_rest_of_a_find(text, seen, rest):
 ])
 def test_ordinary_text_stays(text, seen):
     assert hidden(text, seen) == set()
+
+
+@pytest.mark.parametrize("text", ["Version 4.10.2.1 fixes the crash, update from 4.9.0.3 first.", "x200 zoom, x1000 magnification on the microscope."])
+def test_versions_and_zoom_stay(text):
+    assert not bent(text, [])

@@ -66,6 +66,8 @@ def _ordinary(word: str) -> bool:
 def _a_handle(value: str) -> bool:
     """"gregor_m_k", "tjoelker-dev", "OldTownCyclist", "cmaddox"; not "follow-up", "iPhone" or "account"."""
     value = value.lstrip("@")
+    if value.lower() in ("runners", "snake_case", "camel_case", "kebab-case"):
+        return False
     parts = [p for p in re.split(r"[._\-\d]+", value) if p]
     if value.startswith("live:") or re.search(r"[#_]", value) and len(value) > 4:
         return True
@@ -119,7 +121,9 @@ def _secrets(text: str) -> Iterator[Match]:
         if known_user and not _ABOUT.fullmatch(m["v"]) and m["v"].lower() not in ("guest", "admin", "root", "user", "administrator", "operator", "editor", "viewer", "owner", "member", "group"):
             yield Match(*m.span("v"), "CREDENTIAL", 0.8, "plain_password")
     for m in _ROOM_CODE.finditer(text):
-        if re.search(r"\d{4}|\d \d", m["v"]) and not re.fullmatch(r"(?:19|20)\d\d", m["v"]):
+        # "the safe 1200 dpi setting", "Alarm 2400 models": without a word between them, the number has to end the phrase
+        bare = re.fullmatch(r"(?i)(?:key ?safe|door|gate|alarm|entry|lock ?box|safe|garage|access|locker) *", m.group()[:m.start("v") - m.start()])
+        if re.search(r"\d{4}|\d \d", m["v"]) and not re.fullmatch(r"(?:19|20)\d\d", m["v"]) and not (bare and re.match(r"[ \-]+\w", text[m.end("v"):])):
             yield Match(*m.span("v"), "CREDENTIAL", 0.8, "door_code")
     if re.search(r"(?i)\bwi-?fi\b|\bssid\b", text):
         for m in _NETWORK_CARD.finditer(text):
@@ -133,7 +137,7 @@ def _handles(text: str) -> Iterator[Match]:
             yield Match(*m.span("v"), "USERNAME", 0.8, "home_folder")
     if len(text) < 1500 and _SOCIAL.search(text) and not re.search(r"[{};]\s*\n|</\w+>", text):
         for m in _BARE_HANDLE.finditer(text):
-            if "." not in m["v"] or _a_handle(m["v"]):
+            if _a_handle(m["v"]):
                 yield Match(*m.span("v"), "USERNAME", 0.8, "handle")
     for pattern in _HANDLES:
         for m in pattern.finditer(text):

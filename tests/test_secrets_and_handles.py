@@ -34,3 +34,11 @@ def test_found(text, value):
 ])
 def test_ordinary_text_stays(text):
     assert hidden(text) == set()
+
+
+@pytest.mark.parametrize("text", [
+    "The safe 1200 dpi setting prints faster than the gate 4410 sensor.", "Alarm 2400 models were recalled in spring.", "Use github actions or gitlab runners for the build.",
+    "snake_case names are used on github, not camelCase.",
+])
+def test_numbers_and_words_that_only_look_like_it(text):
+    assert not hidden(text)
