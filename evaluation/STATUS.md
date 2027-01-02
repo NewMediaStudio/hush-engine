@@ -42,6 +42,13 @@ A small net that sees the whole page counts half, beside the two nets that see s
 Four documents fixed, none newly showing on these. The limit of 1.0 was chosen on them after reading what was missed, so they flatter it.
 A second net from another start, and the mean of both, gave 47 to 49 documents instead of 47: no gain, so there is one. Many of the documents left are empty form labels ("STATE OF", "[STATE]") that count as private in the set.
 
+### Needless work, 1 January 2027
+What counted as a gain: at least a tenth less processor time, and the same finds. On 9,571 practice documents every find is the same. On 325 of them, measured twice in turn on a busy computer, processor time per document went from 69 to 76 ms down to 57 to 58 ms on average, and from 177 to 194 ms down to 146 to 155 ms for the slowest twentieth.
+- dateparser was asked about every "9:05 PM" and "October 2041". It has to find day, month and year, so it tried two hundred languages for nothing. About 7,000 such texts were given to it, every month with two thirds of the years from 1900 to 2099 and most times of a day: it took none for a date.
+- Presidio's own phone recognizer ran beside ours. Ours knows all its regions.
+- The second reading described every word again.
+What is left is spread out: about 160 patterns for each text (a tenth), the phone numbers of thirty regions (a tenth), the page reader (7%), Apple's name finder (6%).
+
 ### Rare shapes (`detectors/rare_misses.py`) and plain mistakes (`detectors/tidy_finds.py`)
 Rules for web addresses with a space, coordinates without a comma, short numbers to call, user names after a role, half-hidden codes and a few more. Metres taken for an age, CAS numbers, "TBD" and the like are no longer hidden.
 The rules were written after reading the misses in the first three rows and in 9,071 more Nemotron training documents, so those rows flatter them. The 1,586 documents of the fourth row were among them too: we first wrote that their texts had not been read, which was wrong. Only the last row is a fair check.

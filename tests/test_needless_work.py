@@ -28,7 +28,7 @@ def dates(detector, text):
     return [text[r.start:r.end] for r in recognizer.analyze(text, ["DATE_TIME"])]
 
 
-@pytest.mark.parametrize("text", ["Doors open at 14:30", "Call before 9:05 PM", "at 11:20 a.m. sharp", "Report of October 2024", "since Mar. 1998"])
+@pytest.mark.parametrize("text", ["Doors open at 14:30", "Call before 9:05 PM", "at 11:20 a.m. sharp", "Report of October 2041", "since Mar. 1998"])
 def test_what_is_no_whole_date_is_not_looked_up(detector, asked, text):
     assert dates(detector, text) == [] and asked == []
 
