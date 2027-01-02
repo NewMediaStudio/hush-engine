@@ -21,6 +21,7 @@ The next version, after 1.15.0.
 
 ### Changed
 - Limits for model size, file size and local paths are tested, and GitHub runs all checks for pull requests into `engine-*` branches too
+- The second reader, which learned English only, no longer uncovers names and addresses in other writing systems inside an English text
 - Years of a report or a budget, "3-5 business days", numbers of standards and trouble codes are no longer hidden
 - Metres ("3m x 1m"), age ranges, CAS numbers, months and short forms such as "TBD" are no longer taken for private values
 - PDF pages too large for 400 DPI, such as A0, get a lower resolution and keep their size on paper. They used to stop with an error (#5)
