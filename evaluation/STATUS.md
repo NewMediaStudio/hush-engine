@@ -448,7 +448,7 @@ Most of what the practice documents still show are wrong marks (empty fields, "c
 
 ## Passwords and user names in short notes (1 January 2027)
 `detectors/secrets_and_handles.py`, for English texts. A list of what people say about a password ("required", "in the vault", "too short") keeps those sentences readable, the rest after "password is" is hidden.
-A user name needs a site, a verb such as "opened by", a chat line or a home folder beside it, and a form that no ordinary word has. 37 lines were added to the half that may be read after the first rules: 17 of the 34 with one value or more were missed at first, 5 are still.
+A user name needs a site, a verb such as "opened by", a chat line or a home folder beside it, and a form that no ordinary word has. 39 lines were added to the half that may be read after the first rules: 17 of them still showed something then, 5 do now.
 A gain meant: fewer texts of the unread half show something, no practice document newly showing, no more ordinary text covered.
 
 | `evaluation.harder`, texts that still show something | Before | Now |
