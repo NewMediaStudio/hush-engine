@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parents[1]
-MODELS_MB = 40          # 20 when 1.16 is released
+MODELS_MB = 20
 FILE_MB = 15
 
 
