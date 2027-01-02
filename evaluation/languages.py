@@ -59,7 +59,7 @@ def main():
         p.error("the check part is not for reading")
     with open(args.file, encoding="utf-8") as f:
         rows = [r for r in map(json.loads, f) if r["part"] == args.part and (not args.only or r["language"] in args.only.split(","))]
-    found = dict(runner.in_workers(rows, _run, runner._start, args.workers, (False, (), None)))
+    found = dict(runner.in_workers(rows, _run, runner._start, args.workers, (False, ())))
     totals, kinds = defaultdict(lambda: [0] * 6), defaultdict(lambda: [0, 0])
     missed, covered = defaultdict(set), defaultdict(Counter)
     for row in rows:
