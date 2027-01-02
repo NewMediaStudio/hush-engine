@@ -16,7 +16,7 @@ from hush_engine.data.countries_database import get_countries_database
 
 from .page_reader import PageReader, describe_page, hidden_by_rules
 from .structured import Match
-from .word_model import A_LINE, ENOUGH, FOLDER, WORD, _model, find_unseen
+from .word_model import A_LINE, ENOUGH, FOLDER, WORD, _model, describe, find_unseen
 
 _LOWEST = -12.0
 
@@ -42,6 +42,9 @@ SURE = {"PERSON": -0.5, "STREET": -1.5, "PLACE": -1.5, "NUMBER": -1.5, "USERNAME
 # The same for the words of it that are not hidden yet: in "Timestamp 2031-04-02" the date says nothing about "Timestamp"
 SURE_OF_THE_REST = -2.0
 SURE_IN_SHORT = 0.0     # in a text of fewer than 30 words, where there is less to go by
+# The net learned from whole pages. In a line or two it takes "Runway 31" for a place, so there the word model may object to names and places,
+# if "nothing" wins by this much in one of the words. Countries stay: the word model takes them for ordinary
+OBJECTS = 4.5
 # How much better "nothing" has to score, in every word of a find, before the find is taken back: without a digit in it, and with one.
 # Only firms and places. Not people: the net took 135 of 1,600 invented people called Glen, Price or Long for words, and no limit told
 # them from real mistakes. Codes and user names stay: in documents of a kind it had not learned from it took too many of
@@ -55,6 +58,15 @@ _CONTINENT = re.compile(r"(?:North |South |Latin )?America|Africa|Asia|Europe|Oc
 _ABOUT_SOMEBODY = re.compile(r"relig|belie[fv]|faith|worship|ethnic|\brac(?:e|ial)\b|politic|\bvot(?:e|ing)|ideolog|national|citizen|descent|heritage|origin|language|speak|fluent|gender|sexual|orientation|identif(?:y|ies)", re.IGNORECASE)
 
 
+def _objects(text: str, words: Sequence[int], m: Match) -> bool:
+    if m.entity_type not in ("PERSON", "LOCATION"):
+        return False
+    page = describe(text)
+    places, score = page.places, _model().scores(page)[words]
+    against = (score[:, 0] - score[:, 1:].max(1)) / _model().scale
+    return any(x > OBJECTS and not get_countries_database().is_country(text[slice(*places[k])]) for k, x in zip(words, against))
+
+
 def still_readable(text: str, covered: Sequence[Tuple], reading) -> List[Match]:
     """What the second reading finds and nothing hides yet."""
     places, score = reading
@@ -66,6 +78,8 @@ def still_readable(text: str, covered: Sequence[Tuple], reading) -> List[Match]:
     for m in find_unseen(text, covered, SURE, reading):
         words = [k for k in range(np.searchsorted(ends, m.start, "right"), np.searchsorted(starts, m.end, "left")) if text[starts[k]].isalnum() and not hidden[starts[k]:ends[k]].all()]
         if words and not _CONTINENT.fullmatch(text, m.start, m.end) and (sure := private[words].mean()) >= (SURE_IN_SHORT if len(places) < A_LINE else SURE_OF_THE_REST):
+            if len(places) < A_LINE and _objects(text, words, m):
+                continue
             certain = sure >= CERTAIN and len(places) >= A_LINE and m.entity_type in ("PERSON", "USERNAME")
             out.append(m._replace(kind=CERTAIN_KIND) if certain else m)
     return out
