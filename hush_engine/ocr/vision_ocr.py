@@ -281,9 +281,11 @@ class VisionOCR:
                     if line.confidence >= 0.3:
                         (cut if at_edge else found).append(line)
         kept = []
-        for line in [*found, *whole, *cut]:
-            if not any(_covered(line.bbox, d.bbox) for d in kept):
-                kept.append(line)
+        for line in found + whole + cut:
+            if any(_covered(line.bbox, d.bbox) for d in kept):
+                continue
+            # Apple drops some lines in the pieces. By itself and at full size, such a line gets a better box and spelling
+            kept += self._read_again(ci_image, line.bbox, width, height) or [line] if line in whole else [line]
         return kept
 
     def _read_area(self, ci_image, area, height) -> List[TextDetection]:

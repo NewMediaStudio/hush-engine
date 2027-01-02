@@ -28,6 +28,18 @@ def test_text_is_read_where_it_stands(size):
                    for line in lines), (text, [(line.text, line.bbox) for line in lines])
 
 
+
+def test_a_line_the_parts_miss_is_still_covered(monkeypatch):
+    """macOS 26 drops some lines in the parts. The smaller whole picture has them, with a box a little too narrow."""
+    from hush_engine.ocr import VisionOCR
+    read = VisionOCR._read_area
+
+    def forgetful(self, picture, area, height):
+        lines = read(self, picture, area, height)
+        return lines if area[2] - area[0] < 4000 else [d for d in lines if not d.text.startswith(("Hotel", "Lima"))]
+    monkeypatch.setattr(VisionOCR, "_read_area", forgetful)
+    test_text_is_read_where_it_stands((10298, 14557))
+
 def test_qr_code_is_found_where_it_stands():
     from Foundation import NSData
     from Quartz import CIContext, CIFilter
