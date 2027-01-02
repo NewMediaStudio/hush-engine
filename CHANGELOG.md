@@ -26,6 +26,7 @@ The next version, after 1.15.0.
 
 ### Changed
 - The learned models take 11 MB on disk instead of 22 (`detectors/packed_table.py`, `tools/pack_models.py`). Files with whole tables still load
+- Less processor time for the same finds: no search for a whole date in a time or in "October 2041", and phone numbers are looked up once instead of twice
 - Limits for model size, file size and local paths are tested, and GitHub runs all checks for pull requests into `engine-*` branches too
 - The second reader, which learned English only, no longer uncovers names and addresses in other writing systems inside an English text
 - Years of a report or a budget, "3-5 business days", numbers of standards and trouble codes are no longer hidden
