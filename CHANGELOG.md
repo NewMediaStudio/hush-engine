@@ -21,6 +21,8 @@ The next version, after 1.15.0.
 - `python -m evaluation.label_check`: a second count beside the plain one, without labels of a test set that cannot be right. The engine itself does not change
 - Nicknames, badge numbers and staff numbers after a label, under the heading of a column or after "call me" in fourteen languages
 - Passwords that are ordinary words ("the password is marmalade", "admin / letmein", a key on a Wi-Fi card), door codes, and user names without an @: beside the name of a site, after "opened by", in chat lines and in paths of home folders
+- A title or a rank before a hidden name is hidden with it in every language, as in English
+- Short Spanish, French, German, Dutch, Italian and Portuguese texts are no longer covered as if they were English
 
 ### Changed
 - Limits for model size, file size and local paths are tested, and GitHub runs all checks for pull requests into `engine-*` branches too

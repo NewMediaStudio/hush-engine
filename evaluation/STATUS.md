@@ -13,6 +13,11 @@ Aim: leave less showing than GPT-6.2 Sol, which runs online. New: `detectors/kno
 The gap to GPT on the 1,633 is 0.2 points (27 documents against 24), between -0.5 and 0.9, so neither is ahead for certain. These documents were used before, and the kinds of value missed there guided this work: this is an estimate, not a last test.
 Tried without gain: still lower limits, and training the word model for four rounds on all documents. More than half of what is left on the Nemotron practice documents is labelled wrongly.
 
+### Names told by their place alone: not taken, 1 January 2027
+"fwd this to Okonjo", "Room 12 - Fitzwilliam": a rule that takes an unknown word in the place of a name (branch `team-shapes-names`). On our own unread lines it finds 8 more of 24 that still show something, but ordinary
+lines with a find go from 10 to 13 of 81, and nothing changes on the 9,571 practice documents. The gate says no gain. The outside documents are not used to choose between ideas, so they did not decide this. It may come back with
+a net that learned such lines, or with practice documents by others that hold them.
+
 ### Wrong labels in the practice sets (`evaluation/label_check.py`), 1 January 2027
 A second count beside the plain one, never instead of it. One rule reads the label, the value and the text, not what an engine found, and lets go of labels that cannot be right: empty places to fill in,
 names of fields, ordinary words marked as a town, a PIN or a mail address, bare names of cookies. Documents keep their place in the total.
@@ -141,6 +146,32 @@ The labels were written by hand, without the study. A nickname may be any word a
 
 Ordinary text covered did not change in any language. Headings of columns and sentences such as "alle nennen mich Fritzi" are covered too, but changed nothing on the study.
 Left out on purpose: labels that ask how to address somebody (稱呼, 호칭, "Anrede"), because "Mr" or a job title stands there most of the time, and 通称, Italian "detto" and Spanish "alias", which things have as well.
+
+### Titles and ranks before a hidden name (`detectors/titles_beside_names.py`), 1 January 2027
+English hides "Dr. Karen Whitfield" and "Sergeant Whitfield" whole, while "النقيب", "Капитан" and "श्रीमती" stayed before a black bar. They now go with the name. English text takes no part.
+On the outside study, against the branch this one starts from: "read" 63 to 55 of 723 documents still showing something (Arabic 10 to 5), "check" 124 to 123 of 713 (Arabic 20 to 19, only counts seen). Ordinary text covered on "check" 8.44% to 8.46%.
+The kind of miss was seen on "read" and the gain is mostly there, so on new documents expect the small number.
+Tried and dropped: titles after the name (씨, 교수, 先生, さん). No document gained, and ordinary text covered rose by another 0.02 points.
+
+### People beside a role, not merged, 1 January 2027
+Rules for rarer last names beside a role in six languages gained one document of 713 on "check" for 252 lines, which is within chance.
+A list of 34,000 names from Wikidata added nothing there either. The branch is `team-languages-roles`.
+### Short texts that were read as English (`detectors/short_texts.py`), 1 January 2027
+`language_of` needs a few sentences. A chat line in Dutch or a form in French counted as English, and the readers that learned English only covered its ordinary words.
+Texts under 60 words now have their own test, with about 250 small words, form words and jobs for each language, written by hand. English words in the same text count against it. In 9,573 pieces cut from English documents (8, 20 and 45 words) it never answered.
+
+| Ordinary text covered, six languages | Before | After | Documents newly showing something |
+|---|---|---|---|
+| Own invented texts, read half (rules made on these) | 22.4% | 13.4% | 0 |
+| Own invented texts, unread half | 40.4% | 28.6% | 0 |
+| Single lines of the outside study, read (700) | 14.29% | 13.72% | 0 |
+| Single lines of the outside study, check (700, only counts seen) | 14.31% | 13.80% | 0 |
+
+Tried and dropped: switching the English readers off for these texts. Covering fell to 13.0% over all languages of the unread half, but four more of the 80 documents showed something, because those readers know names that no rule finds. They now stay on, and ordinary words are cut from what they find.
+Last names that are words as well ("Inês Casa", "Nom : Ville") were cut at first: 14 of 552 tries became readable. A word with a capital straight after a name now stays with it, and nothing is cut in a name field, after a greeting or thanks, or at the end of a letter. Of the 552 none is lost.
+In seven other sentence forms 64 of 1,372 still are, all of them a last name alone: 60 before the colon of a chat line ("Cajero: ..."), where the word is nearly always the role.
+What is still covered too much in our own French texts did not change on the unread half (60.6%).
+The invented texts are in `evaluation/fresh`, with `python -m evaluation.fresh_documents` to measure on them.
 
 ## 1.15.0: the release test (1 January 2027)
 1,000 more of the held-back Nemotron-PII documents that nobody had used, one run each of 1.13.1 and of the code to be released, with the rules fixed before it: 58.1% (54.9 to 61.0) still showing something before,
