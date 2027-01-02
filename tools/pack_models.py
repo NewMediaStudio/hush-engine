@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Make the files of the learned models small: hush_engine/detectors/packed_table.py says how.
 
-    python tools/pack_models.py TRAIN.jsonl WHOLE PACKED [--documents 99999] [--words 2] [--page 0.025]
+    python tools/pack_models.py TRAIN.jsonl WHOLE PACKED [--documents 99999] [--words 1] [--page 0.025]
 
-WHOLE is a folder with what tools/train_word_model.py, train_second_reader.py and train_page_reader.py wrote (after
-`page_reader.pack`), PACKED the folder for the small files. TRAIN.jsonl is the file the models learned from. It is read only to count
+WHOLE is a folder with weights.npz as tools/train_word_model.py wrote it, and page.npz from `page_reader.pack`. PACKED is
+the folder for the small files. TRAIN.jsonl is the file the models learned from. It is read only to count
 how often each row is met and which mixtures answer: a row that is met four times less often gets steps that are a
 quarter coarser, a row that is never met and a mixture that never answers are left out. --words and --page are the
 steps of the rows met most. The same files and settings give the same packed tables. Nothing is downloaded or sent.
@@ -38,9 +38,9 @@ def steps(first):
     return first[None] * COARSER ** np.arange(GROUPS)[:, None]
 
 
-def look(lines, models):
-    """How often each row of the two kinds of tables is met, and the share of words each mixture answers to."""
-    words, pages, answers, seen = np.zeros(1 << BITS, np.int64), np.zeros(ROWS, np.int64), {n: 0 for n in models}, 0
+def look(lines, model):
+    """How often each row of the two tables is met, and the share of words each mixture answers to."""
+    words, pages, answers, seen = np.zeros(1 << BITS, np.int64), np.zeros(ROWS, np.int64), 0, 0
     for line in lines:
         text = json.loads(line)["text"]
         page = describe(text)
@@ -48,9 +48,8 @@ def look(lines, models):
             words += np.bincount(page.rows.ravel(), minlength=len(words))
             pages += np.bincount((describe_page(text, page.places).astype(np.int64) + HALF).ravel(), minlength=len(pages))
             seen += len(page.places)
-            for n, model in models.items():
-                answers[n] = answers[n] + (model.parts(page)[1] > 0).sum(0)
-    return words, pages, {n: a / seen for n, a in answers.items()}
+            answers = answers + (model.parts(page)[1] > 0).sum(0)
+    return words, pages, answers / seen
 
 
 def pack_words(path, model, count, answers, step):
@@ -80,17 +79,17 @@ def main():
     ap.add_argument("whole", type=Path)
     ap.add_argument("packed", type=Path)
     ap.add_argument("--documents", type=int, default=99999)
-    ap.add_argument("--words", type=float, default=2.0)
+    ap.add_argument("--words", type=float, default=1.0)
     ap.add_argument("--page", type=float, default=0.025)
     args = ap.parse_args()
-    models = {n: WordModel(args.whole / f"{n}.npz") for n in ("weights", "half0", "half1")}
+    model = WordModel(args.whole / "weights.npz")
     if args.packed.resolve() == args.whole.resolve():
         ap.error("keep the whole files: PACKED has to be another folder")
     args.packed.mkdir(parents=True, exist_ok=True)
     with open(args.train, encoding="utf-8") as f:
-        words, pages, answers = look(itertools.islice(f, args.documents), models)
-    done = {n: pack_words(args.packed / f"{n}.npz", m, words, answers[n], args.words) for n, m in models.items()}
-    done["page"] = pack_page(args.packed / "page.npz", args.whole / "page.npz", pages, args.page)
+        words, pages, answers = look(itertools.islice(f, args.documents), model)
+    done = {"weights": pack_words(args.packed / "weights.npz", model, words, answers, args.words),
+            "page": pack_page(args.packed / "page.npz", args.whole / "page.npz", pages, args.page)}
     for n, (before, after) in done.items():
         lost = ((before.astype(float) - after) ** 2).sum() / (before.astype(float) ** 2).sum()
         print(f"{n}: {(args.packed / f'{n}.npz').stat().st_size / 1e6:.2f} MB, {after.shape[1]} columns, {(~after.any(1)).mean():.0%} of the rows empty, {lost:.1%} of the squares lost")

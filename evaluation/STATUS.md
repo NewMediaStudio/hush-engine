@@ -17,8 +17,6 @@ Tried without gain: still lower limits, and training the word model for four rou
 A user name, code, number or last name that was hidden once is hidden again where it stands without its label. New shapes: nicknames, extensions, "LAST NAME ... FIRST NAME ...". Years of reports and budgets, and "3-5 business days", stay readable.
 On the 534 harder documents, 57 show something instead of 59 (GPT: 38). In 12 of the 57 only words of a label are left. Qwen has fewer false alarms (0.52). Without amounts of money, which we hide on purpose, we have 0.51 and Qwen 0.31; many of ours are dates, sample names and numbers that the test set does not mark.
 
-While listing the columns of REDACT, the list of its general patterns came up (such as "no separator"). No document was read, but the set is a slightly less clean check for work after 1 January 2027.
-
 ### The second reader (`detectors/second_reader.py`)
 The same documents before and after, each row with the real engine. None of them was used to train it. Its limits were chosen on 8,000 other Nemotron documents and on the 2,500 by Gretel; the last three rows were not used for that.
 
@@ -42,38 +40,27 @@ A small net that sees the whole page counts half, beside the two nets that see s
 Four documents fixed, none newly showing on these. The limit of 1.0 was chosen on them after reading what was missed, so they flatter it.
 A second net from another start, and the mean of both, gave 47 to 49 documents instead of 47: no gain, so there is one. Many of the documents left are empty form labels ("STATE OF", "[STATE]") that count as private in the set.
 
-### Smaller model files (`detectors/packed_table.py`), 1 January 2027
-40.0 MB to 16.1 MB. What counted as a gain: under 20 MB, no practice document newly showing something, no slower. Where the room was:
-- 12 or 13 of the 32 mixtures of each word model stopped answering early in training and still hold their starting noise. They answer to fewer than 1 word in 2,000, so they are left out. This alone changes nothing measurable.
-- A third of the rows of the page reader's table were never met in training and hold starting noise as well. They read as zeros now.
-- Rows met less often get coarser steps: 1.23 times for every four times rarer. How often was counted on the training texts.
+### One net in place of three, 1 January 2027
+The page reader now does the second reading alone. The two nets that see single words, with a word model each (18 MB), are gone. Nothing was trained for this; the page reader is the same file.
+Counted as a gain before the first run: at least 10 MB less, in no row more documents newly showing than fixed, ordinary text at most +0.05 points, false alarms at most +0.02.
 
-On the real engine, 9,571 practice documents. The step was chosen on these, so they flatter it a little.
+| | Still showing something | Fixed / newly showing | Ordinary text covered | False alarms per document |
+|---|---|---|---|---|
+| 3,071 Nemotron-PII, practice | 1.53% to 1.50% | 2 / 1 | 0.87% to 0.87% | 0.638 to 0.637 |
+| 4,000 Nemotron-PII, practice | 1.25% to 1.25% | 1 / 1 | 0.93% to 0.93% | 0.722 to 0.721 |
+| 2,500 practice documents by Gretel | 0.40% to 0.32% | 3 / 1 | 4.86% to 4.85% | 0.596 to 0.606 |
+| 4,521 single lines of 12 to 29 words from them | 0.51% to 0.31% | not paired | | |
 
-| Files | Nemotron, 3,071 | Gretel, 2,500 | Nemotron, 4,000 |
-|---|---|---|---|
-| Whole, 40.0 MB | 47 show something | 10 | 50 |
-| 4 bits for every value, 18.9 MB | 46 | 12 | 52 |
-| 3 bits for every value, 14.8 MB | 48 | 14 | 50 |
-| Packed, steps 3 and 0.04, 14.0 MB | 47 | 10 | 51 |
-| **Packed, steps 2 and 0.025, 16.1 MB** | 47 | 10 | 49 |
+Model files 40.0 to 21.8 MB. The differences in the first three rows are too small to call it more accurate: it is as good, and smaller. The first 3,071 were used to choose limits of the page reader before.
 
-Other ways, by the second reading alone on 1,960 of the documents (loss: lower is better; changed: words that would be hidden now and not before, or the other way round):
+The page reader may not take back people: alone it uncovered 135 of 1,603 invented people called Glen, Price or Long, which the documents did not show. Its scores and those of the word model do not tell
+these from real mistakes at any limit. Now it uncovers none, for about 0.02 more false alarms per document than with it.
+In a line or two it was sure that "Runway 31" and "Reorder Point" are places. There the word model may now object (by 4.5 or more, chosen on the lines above), except to countries.
 
-| | Size of the tables | Loss | Changed |
-|---|---|---|---|
-| Whole files | 39.6 MB | 41.2 | |
-| Packed as above | 15.7 MB | 40.5 | 11 |
-| One half left out | 12.9 MB | 40.8 to 41.5 | 47 |
-| The page reader left out | 8.7 MB | 43.6 | 436 |
-| The two halves share their mean | 12.9 MB | 40.9 | 12 |
-| The halves replaced by the first word model | 10.1 MB | 39.8 | 59 |
-| Half the rows, folded | | 76.0 | 123 |
-| The smallest 25% / 50% of rows dropped | | 41.2 / 41.3 | 7 / 13 |
-| A book of 256 entries for every 2 / 4 columns | 25.9 / 14.5 MB before zip | 40.9 / 38.2 | 36 / 88 |
-| The page reader's starting noise taken out everywhere | | page reader alone 48.6 to 70.6 | 579 |
-
-To train again, or to pack again with other steps, take the whole files from the commit before the packed ones. Starting the tables at zero instead of noise in the next training would save this room from the start.
+Tried without gain on the page reader (scripts on the branch `reader-harder`):
+- Cleaner labels by rule: only 139 of 95,482 labels in 12,000 training documents are on empty fields or ordinary words. Too few to train again for. They matter in the count of what is left, not in the teaching.
+- Harder texts (one case, no line breaks, no labels, misread letters, parts of a page), 80,804 of them, three rounds from two starts. On practice documents made harder the same way the net told private words apart much better
+  (at 500 ordinary words taken it missed 1,133 private ones instead of 1,669), but the engine hardly gained: 181 of 3,071 documents showed something instead of 183, and on the documents as they are 49 instead of 46. The aim was 10% fewer. What is left there is probably not for this net to solve.
 
 ### Rare shapes (`detectors/rare_misses.py`) and plain mistakes (`detectors/tidy_finds.py`)
 Rules for web addresses with a space, coordinates without a comma, short numbers to call, user names after a role, half-hidden codes and a few more. Metres taken for an age, CAS numbers, "TBD" and the like are no longer hidden.

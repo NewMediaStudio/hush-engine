@@ -10,8 +10,11 @@ from typing import Sequence, Tuple
 import numpy as np
 
 from .packed_table import read_table
-from .second_reader import _FLAGS, _GROUP, _REST, _WEAK
 from .word_model import _hash, _labels, _word
+
+_GROUP = {"PERSON": 0, "LOCATION": 1, "ADDRESS": 1, "COORDINATES": 1, "USERNAME": 2, "CREDENTIAL": 3, "DATE_TIME": 4, "AGE": 4, "COMPANY": 5,
+          "EMAIL_ADDRESS": 6, "PHONE_NUMBER": 6, "URL": 6, "IP_ADDRESS": 6}
+_REST, _WEAK, _FLAGS = 7, 8, 9
 
 SLOTS = 17                  # descriptions of each word
 ROWS = 1 << 17
@@ -40,7 +43,7 @@ def describe_page(text: str, places: Sequence[Tuple[int, int]]) -> np.ndarray:
 
 
 def hidden_by_rules(places: Sequence[Tuple[int, int]], found: Sequence[Tuple[int, int, str, bool]]) -> np.ndarray:
-    """[word, group]: as the flags of `second_reader.facts`."""
+    """[word, group]: hidden by the rules, and whether only a weak guess hid it. `found`: (start, end, type, only a weak guess)."""
     flags = np.zeros((len(places), _FLAGS), np.float32)
     starts, ends = np.array(places).T
     for a, b, kind, weak in found:

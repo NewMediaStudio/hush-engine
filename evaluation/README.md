@@ -56,27 +56,6 @@ A goals file maps types or metrics to targets, such as `{"ADDRESS": 0.85, "false
 
 `--history` compares runs only when the set, its size and the number of values per type are the same.
 
-## How the engine gets better
-The aim is the most accurate light engine that works offline. Every change goes round the same loop:
-
-1. Count what is missed and what is hidden without need, by cause. Take the largest cause that is real: many labels in the test sets are wrong.
-2. Write the test first, with ordinary text that must stay readable.
-3. Change one thing.
-4. Run the tests, the practice documents and the languages, before and after. Keep the change only if something gets better and nothing gets worse.
-5. Write the result in `STATUS.md`, also when it failed.
-
-| Measure | 1.15.0 | Goal |
-|---|---|---|
-| Outside documents (1,633) still showing something | 2.8% | under 1.5% |
-| Harder outside documents (534) | 12.0% | under 7% |
-| Other languages, each | 9% to 35% | under 10% |
-| False alarms per document | 0.72 | 0.5, without showing more |
-| Model files | 9 MB | under 20 MB |
-| Typical time per document | 0.02 s | under 0.05 s |
-| Connections to the network | none | none |
-
-The outside documents are only counted, never read, and no limit is chosen on them. They have been used several times, so a claim against another system needs documents that nobody has used.
-
 ## Release gate and changed writing
 
 ```bash
@@ -118,19 +97,19 @@ None of their texts or values are in this repository. `python -m evaluation.stud
 - **No other model's answers** were used, and none of Gretel's documents.
 - **Choices** (size, thresholds) were made on one in thirty documents held out from training, half of them with other values, and on clean texts.
 
-**The second reader** (`hush_engine/detectors/second_reader.py`) reads the text again and sees what the first reading thought of each word and its neighbours, what the rules hid, and where the same word stands elsewhere.
-It hides more words that were missed, and takes back names, firms and places when it is certain that every word of them is ordinary. It never takes back a code, a user name, a number, a date, money, health,
-a country, a word in our lists of names, or a word near "religion", "ethnicity" and the like. Texts of fewer than 12 words are left alone, and below 40 words nothing is taken back.
+**The second reader** (`hush_engine/detectors/second_reader.py`) reads the text again with one small net (`page_reader.py`, 13 MB) that sees up to 512 words together and what the rules hid among them.
+It hides more words that were missed, and takes back firms and places when it is certain that every word of them is ordinary. It never takes back a person, a code, a user name, a number, a date, money, health,
+a country, or a word near "religion", "ethnicity" and the like. Texts of fewer than 12 words are left alone, and below 40 words nothing is taken back.
 
-- It is two small nets, each with a word model of its own that had not seen the documents the net learned from. With the page reader they add 13 MB. `enabled_integrations["second_reader"] = False` switches it off.
+- Before, two nets with a word model each read beside it. Without them the results are the same or better, and the files 18 MB smaller. `enabled_integrations["second_reader"] = False` switches it off.
 - Trained on Nemotron-PII only. Not on student essays: the rules of that Kaggle competition allow no commercial use of its texts. None of Gretel's documents: with them in training the limits looked safer than they were for a kind of document it had not seen.
-- Check `python -m evaluation.names_that_are_words` after any change. The first nets scored well on documents, and uncovered 146 of 1,600 people called Glen, Price or Will Black.
+- Check `python -m evaluation.names_that_are_words` after any change. Nets that may take back people score well on documents, and uncovered 135 to 146 of 1,600 people called Glen, Price or Will Black. The documents do not show that.
 
 ```bash
 python tools/train_word_model.py TRAIN.jsonl --held-out FOLDER      # write the held-out part
 python tools/train_word_model.py TRAIN.jsonl --documents 90000 --mix 0.75 1.0 0.7     # about 20 minutes, 8 GB of disk space for a while
-python tools/train_second_reader.py TRAIN.jsonl                       # both halves, takes an hour or more
-python tools/pack_models.py TRAIN.jsonl WHOLE PACKED                   # from the files that training wrote to the small ones that ship
+python tools/prepare_page_reader.py TRAIN.jsonl FOLDER                # what the page reader learns from, with what the rules find
+python tools/train_page_reader.py FOLDER NET.npz --rounds 3           # needs PyTorch. `page_reader.pack` makes the file that ships
 python -m evaluation.word_model DOCS.jsonl --without-model --save rules.json          # with and without the model
 python -m evaluation.word_model DOCS.jsonl --compare rules.json
 python -m evaluation.needless DOCS.jsonl                            # which rules hide text that protects nobody

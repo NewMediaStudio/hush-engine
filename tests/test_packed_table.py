@@ -87,9 +87,8 @@ def test_rows_met_less_often_get_coarser_steps():
 
 def test_the_shipped_models_are_small_and_whole():
     files = {p.name: p.stat().st_size for p in word_model.FOLDER.glob("*.npz")}
-    assert sum(files.values()) < 20e6, files
+    assert sum(files.values()) < 15e6, files
     page = PageReader(word_model.FOLDER / "page.npz")
     assert page.table.shape == (1 << 17, 96) and page.table.dtype == np.int8
-    for name in ("weights", "half0", "half1"):
-        model = word_model.WordModel(word_model.FOLDER / f"{name}.npz")
-        assert model.rows.shape == (1 << word_model.BITS, KINDS + len(model.live)) and len(model.start) == len(model.mix) == 32
+    model = word_model.WordModel(word_model.FOLDER / "weights.npz")
+    assert model.rows.shape == (1 << word_model.BITS, KINDS + len(model.live)) and len(model.start) == len(model.mix) == 32

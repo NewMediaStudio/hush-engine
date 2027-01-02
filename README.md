@@ -22,7 +22,7 @@ Images (PNG, JPEG, HEIC), PDFs, Excel (.xlsx) and CSV. PDF pages are read at 400
 About 30 types out of the box: names, emails, phone numbers, SSN, credit cards, IBAN, API keys, crypto wallets, passports, medical identifiers, and more. The full table is below.
 
 **Our own word model**
-A 3 MB model, built in and on by default, reads the text word by word. It hides what the rules leave readable, and drops weak guesses in English text. A second reader (13 MB) then goes over the text again with what was found. Both need no other package and no network. See [evaluation](evaluation/README.md#the-word-model).
+A 9 MB model, built in and on by default, reads the text word by word. It hides what the rules leave readable, and drops weak guesses in English text. A second reader (13 MB) then goes over the whole page again with what was found. Both need no other package and no network. See [evaluation](evaluation/README.md#the-word-model).
 
 **NER stack**
 Apple's name finder and our rules come first. A 7,500-name curated database across 54 locales provides fallback coverage. Optional heavyweight models (Flair, Transformers/BERT, GLiNER, OpenAI Privacy Filter) slot into the cascade for workloads where recall matters more than throughput.
