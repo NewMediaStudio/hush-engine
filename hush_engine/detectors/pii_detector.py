@@ -1763,6 +1763,8 @@ class PIIDetector:
                     re.compile(r'\b\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[.,]?\s*\d{2,4}?\b', re.IGNORECASE),
                 ]
 
+                NO_WHOLE_DATE = re.compile(r'[\d:]+\s*(?:[ap]\.?m\.?)?|[a-z]+[.,]?\s+(?:19|20)\d\d', re.IGNORECASE)
+
                 def __init__(self):
                     super().__init__(
                         supported_entities=self.ENTITIES,
@@ -1784,6 +1786,11 @@ class PIIDetector:
 
                             # Skip if we've already processed this span
                             if (start, end) in seen_spans:
+                                continue
+
+                            # A time or a month with a year is never a whole date, and to find that out
+                            # dateparser would try two hundred languages
+                            if self.NO_WHOLE_DATE.fullmatch(candidate):
                                 continue
 
                             # Validate with dateparser
@@ -3700,6 +3707,8 @@ class PIIDetector:
         # Regional phone recognizer using Google's phonenumbers library
         # Provides comprehensive validation for international phone formats
         if PHONENUMBERS_AVAILABLE:
+            # Presidio's own one knows eight of these regions: everything it finds, this one finds
+            self.analyzer.registry.remove_recognizer("PhoneRecognizer")
             regional_phone = PhoneRecognizer(
                 supported_regions=["US", "CA", "GB", "AU", "DE", "FR", "IN", "JP", "BR", "MX",
                                    "IT", "ES", "NL", "BE", "CH", "AT", "PL", "SE", "NO", "DK",

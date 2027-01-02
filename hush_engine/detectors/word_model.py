@@ -104,6 +104,7 @@ def _labels(text: str, places) -> List[Tuple[int, int, int, int]]:
     return out
 
 
+@functools.lru_cache(maxsize=1)      # the second reading asks for the same text again
 def describe(text: str) -> Page:
     places = [m.span() for m in WORD.finditer(text)]
     n = len(places)
