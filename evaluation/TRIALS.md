@@ -10,3 +10,6 @@ The set "practice" is for choosing, "out3k" for the result. Misses of both were 
    (documents showing + 1) / (documents + 1) stays at or under the promise. Chosen on one half of the documents and counted on the other, 200 times.
    A gain: a move for which fewer documents show something on the other set, with no more false alarms or ordinary text covered than today.
    That the promise holds is worth a note, but is no gain by itself.
+
+First results on "practice": trial 1 finds 1 to 3 of 35 documents at 5% flagged, far from half. Second and last try, same measure for a gain:
+only the six kinds that the nets may hide count as a doubt (no firms, dates or contact details, which often stay readable on purpose).

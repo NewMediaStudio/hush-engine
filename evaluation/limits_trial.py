@@ -49,19 +49,19 @@ def _moved(by, call):
             setattr(m, n, x)
 
 
-def _one(text):
+def _one(text, moves=MOVES):
     """The finds at each move, and for each word that stays readable today how much likelier the nets think it private than not."""
-    from hush_engine.detectors.second_reader import read_again
-    from hush_engine.detectors.word_model import _model
+    from hush_engine.detectors.second_reader import SURE, read_again
+    from hush_engine.detectors.word_model import KINDS, _model
     from hush_engine.preprocessing.text_normalizer import normalize_with_offsets
     _asked.clear()
     today = [(e.start, e.end) for e in _detector.analyze_text(text)]
     if len(_asked) != 1:
-        return [today] * len(MOVES), None
+        return [today] * len(moves), None
     asked, entities, rest = _asked[0]
     offsets = normalize_with_offsets(text)[1]
     finds, plain = [], []
-    for by in MOVES:
+    for by in moves:
         found = _moved(by, lambda: _look(_detector, asked, copy.deepcopy(entities), *copy.deepcopy(rest)))
         spans = [(e.start, e.end) for e in found]
         if not by:
@@ -74,8 +74,13 @@ def _one(text):
     hidden = bytearray(len(asked))
     for a, b in plain:
         hidden[a:b] = b"\1" * (b - a)
-    private = (score[:, 1:].max(1) - score[:, 0]) / _model().scale
-    return finds, [round(float(s), 2) for (a, b), s in zip(places, private) if asked[a].isalnum() and not all(hidden[a:b])]
+    hides = [1 + KINDS.index(k) for k in SURE]
+    private, asked_for = ((score[:, kinds].max(1) - score[:, 0]) / _model().scale for kinds in (range(1, len(KINDS) + 1), hides))
+    return finds, [(round(float(s), 2), round(float(t), 2)) for (a, b), s, t in zip(places, private, asked_for) if asked[a].isalnum() and not all(hidden[a:b])]
+
+
+def _today(text):
+    return _one(text, (0.0,))
 
 
 WAYS = {"highest": lambda d: max(d, default=-99), "sum": lambda d: sum(1 / (1 + math.exp(-x)) for x in d),
@@ -96,7 +101,8 @@ def _misses(d, found, skip):
 
 def doubt(args, skip):
     docs, rows, left_out = _load(args.files[0], args.files[1], skip)
-    today = MOVES.index(0)
+    today = MOVES.index(0) if len(rows[0][0]) > 1 else 0
+    rows = [(finds, d and [x[args.hides] for x in d]) for finds, d in rows]
     bad = [_misses(d, r[0][today], left_out(d)) for d, r in zip(docs, rows)]
     print(f"{len(docs)} documents, still showing {sum(a for a, _ in bad)}, beyond doubt {sum(b for _, b in bad)}, without a reading {sum(r[1] is None for r in rows)}")
     for name in [args.way, "length"] if args.way else WAYS:
@@ -168,6 +174,8 @@ def main():
     p.add_argument("files", nargs="+")
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--skip", default="")
+    p.add_argument("--today", action="store_true", help="run: no moves, enough for `doubt`")
+    p.add_argument("--hides", action="store_true", help="doubt: only the kinds that the nets may hide")
     p.add_argument("--way", choices=list(WAYS))
     args = p.parse_args()
     if args.what != "run":
@@ -175,7 +183,7 @@ def main():
     with open(args.files[0], encoding="utf-8") as f:
         texts = [json.loads(x)["text"] for x in f]
     with mp.get_context("spawn").Pool(args.workers, _start) as pool:
-        rows = pool.map(_one, texts, 20)
+        rows = pool.map(_today if args.today else _one, texts, 20)
     with open(args.files[1], "w", encoding="utf-8") as f:
         json.dump(rows, f)
 
