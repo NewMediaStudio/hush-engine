@@ -36,6 +36,12 @@ def test_a_value_written_again_in_another_case_is_unsure():
     assert "unsure" in [part for (a, b, _), part in zip(spans, parts) if text[a:b].lower() == "ferncastle"]
 
 
+def test_places_the_model_made_up_are_unsure_and_ordinary_words_are_not():
+    docs = [{"text": "the timestamp is late", "values": {}}] * 3
+    text, spans, _ = w.fill({"text": "Timestamp: Monday. The van left Maple Drive for Quorrington.", "values": {}}, random.Random(2), ordinary=w.ordinary_words(docs))
+    assert [text[a:b] for a, b, _ in spans] == ["Maple Drive", "Quorrington"]
+
+
 def test_the_prompt_holds_the_values():
     for seed in range(50):
         prompt, values = w.situation(random.Random(seed))

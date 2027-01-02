@@ -16,6 +16,7 @@ import random
 import re
 import sys
 import urllib.request
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -131,11 +132,19 @@ def write(model, out, count, seed, at_once):
 SLOT = re.compile(r"\{\{([\w.]+)\}\}")
 OWN = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|https?://\S+|@\w+|[\w./:#-]*\d[\w./:#-]*\d[\w./#-]*|\b[A-Z][a-z]+(?: [A-Z][a-z]+)*")
 
+ROADS = set("street road avenue drive lane boulevard way court place square park crescent terrace highway bridge bay hill valley river lake".split())
+CALENDAR = set("january february march april may june july august september october november december monday tuesday wednesday thursday friday saturday sunday".split())
 
-def fill(d, r, same=False):
+
+def ordinary_words(docs, often=3):
+    """Words that the documents also write in lower case: with a capital they are no name that the model made up."""
+    count = Counter(w for d in docs for w in set(re.findall(r"\b[a-z]+\b", SLOT.sub(" ", d["text"]))))
+    return {w for w, n in count.items() if n >= often} | CALENDAR
+
+
+def fill(d, r, same=False, ordinary=CALENDAR):
     """(text, spans, parts): one document with values. `same` keeps those it was written with."""
-    _, _, first, last = made._names()
-    known, common = {x.lower() for x in (*first, *last)}, set(made._common_words())
+    common = set(made._common_words())
     again = {w for k, v in d["values"].items() if "." in k for w in v.lower().split() if len(w) > 3 and w not in common}
     own = re.compile("|".join([rf"(?i:\b{re.escape(w)}\b)" for w in sorted(again)] + [OWN.pattern]))
     cast, out, spans, parts, size = {}, [], [], [], 0
@@ -156,7 +165,8 @@ def fill(d, r, same=False):
         else:       # what the model made up itself, and values it wrote again in another case
             for m in own.finditer(piece):
                 words = m[0].lower().split()
-                if any(w in again for w in words) or not m[0][0].isalpha() or any(c.isdigit() or c == "@" for c in m[0]) or any(w in known and w not in common and len(w) > 2 for w in words):
+                name = m[0][0].isalpha() and not any(c.isdigit() or c == "@" for c in m[0])
+                if not name or any(w in again or (len(w) > 2 and w not in common and w not in ordinary) for w in words) or (len(words) > 1 and words[-1] in ROADS):
                     spans.append([size + m.start(), size + m.end(), "unsure"])
                     parts.append("unsure")
         out.append(piece)
@@ -181,10 +191,11 @@ def main():
     if args.what == "write":
         return write(args.model, args.out, args.count, args.seed, args.at_once)
     docs, r = [d for d in map(json.loads, args.templates.open(encoding="utf-8")) if d["text"]], random.Random(args.seed)
+    ordinary = ordinary_words(docs)
     with args.out.open("w", encoding="utf-8") as out:
         for k in range(args.times):
             for d in docs:
-                text, spans, parts = fill(d, r, args.times == 1)
+                text, spans, parts = fill(d, r, args.times == 1, ordinary)
                 if args.times > 1:
                     text, spans = made.other_case(text, spans, r)
                 out.write(json.dumps({"text": text, "spans": spans, "parts": parts}, ensure_ascii=False) + "\n")
