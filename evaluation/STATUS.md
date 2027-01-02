@@ -1,9 +1,17 @@
 # Status of the engine work
 
-## Next version (branch engine-1.16-beat-gpt, 2 January 2027, not released)
-Aim: leave less showing than GPT-6.2 Sol, which runs online. New: `detectors/known_words.py` (countries, regions, cities, known names, values after one label), and the word model decides sooner in texts of 30 words or more.
+## 1.16.0: the release test (2 January 2027)
+One run on the 1,000 documents of 1.15.0's release test, with the same scoring and the rules written down before it: 3.0% still showing something with 1.15.0, 1.4% (0.7 to 2.1) now. 16 documents fixed, none newly showing.
+Values missed: 25 of 5,183 (44 before). Ordinary text covered: 0.82% and 0.77%. False alarms per document: 0.71 and 0.68. It is the second use of these documents; 1,900 of that half stay unused.
+In the other languages, 100 documents each: as many or fewer still show something in all 15, and 0.2 to 1.7 points more ordinary text is covered (most in Hindi and German).
+Counts per document: `results/1.16.0.csv.gz`, read by `python -m evaluation.published`. It also holds the counts of 1.13.1 and 1.15.0.
 
-| | 1.15.0 | Now | GPT-6.2 Sol |
+Known gap, also in 1.15.0: in a spreadsheet, a column of bare staff or badge numbers ("Staff no", "Employee ID") is not hidden. In texts and pictures a label right beside such a number is enough. This comes first after 1.16.0.
+
+## 1.16.0: what it was for
+Aim: leave less showing than GPT-6.2 Sol, which runs online. That is not reached; the owner decided on 2 January to release what there is and to go on from there. New: `detectors/known_words.py` (countries, regions, cities, known names, values after one label), and the word model decides sooner in texts of 30 words or more.
+
+| | 1.15.0 | 1.16.0 | GPT-6.2 Sol |
 |---|---|---|---|
 | 1,633 documents: still showing something | 2.83% | 1.66% | 1.48% |
 | Ordinary text covered | 1.48% | 1.44% | 2.20% |
@@ -43,6 +51,29 @@ All three went on from the net in the engine for two rounds. Try 1 filled each o
 
 The large gain on the documents by Gemma hardly shows on practice documents or languages. Both writing models were given the same kind of instructions, so that test is close to the training.
 **Next, if this is taken up again:** documents that name nobody (menus, labels, report titles with years, log lines) next to those about people, and more different documents in place of more fillings of the same ones.
+
+**A fourth and last try, allowed by the owner on 2 January.** Written before it ran. 1,000 documents by the same model that name nobody (`write --nobody`): labels, forms, reports with years, logs. Everything else is as in try 3: same start, 2 rounds, 3e-4.
+Same goal, same gate, same limits. If it passes, the outside documents are measured once. If not, the idea is dropped.
+
+**Result: passed the gate, not taken.** The gain did not reach the outside documents, so the larger net is not worth its size. The reader that is in the engine stays, and the idea is dropped.
+
+| | Before | Try 4 | Limit |
+|---|---|---|---|
+| 400 documents by Gemma, still showing something | 154 | 44 | 130 |
+| Nicknames missed there (1,397) | 336 | 45 | |
+| Phone numbers missed there (189) | 9 | 14 | |
+| Ordinary text covered there | 1.21% | 1.14% | 1.31% |
+| Practice, Nemotron: newly showing something | | 0 (2 fixed) | 0 |
+| Practice, Gretel: ordinary text covered | 4.86% | 4.89% | 4.91% |
+| Languages, never read (713), showing something | 122 | 121 | 122 |
+| Model files | 10.9 MB | 12.0 MB | 20 MB |
+| **1,633 outside documents** | 27 = 1.66% | 29 = 1.78% | |
+| 1,633 outside documents, without doubtful labels | 22 | 24 | |
+| **534 harder outside documents** | 10.63% | 10.63% | |
+
+- On the harder documents, missed nicknames went from 10 to 4 of 63, but no fewer documents show something. Staff numbers stayed at 18 of 324.
+- The documents that name nobody did what they were for: no single ordinary words or years were covered that made a test fail.
+- The test on documents by Gemma promised far more than came true. A new test set needs to be of another kind than the training documents, and not only written by another model.
 
 ### The round of 1 and 2 January 2027: four times smaller, as accurate
 Five pieces of work at the same time, each measured by one gate against the start of the round.
@@ -267,7 +298,7 @@ The invented texts are in `evaluation/fresh`, with `python -m evaluation.fresh_d
 
 ## 1.15.0: the release test (1 January 2027)
 1,000 more of the held-back Nemotron-PII documents that nobody had used, one run each of 1.13.1 and of the code to be released, with the rules fixed before it: 58.1% (54.9 to 61.0) still showing something before,
-3.0% (2.0 to 4.2) now. 551 documents fixed, one newly showing. Values missed: 44 of 5,183. Counts per document: `results/1.15.0.csv.gz`, read by `python -m evaluation.published`. 1,900 documents of that half stay unused.
+3.0% (2.0 to 4.2) now. 551 documents fixed, one newly showing. Values missed: 44 of 5,183. Counts per document: `results/1.16.0.csv.gz`, read by `python -m evaluation.published`. 1,900 documents of that half stay unused.
 
 ## 1.15.0: the last test (1 January 2027)
 1,633 outside documents that nobody had used, one run, with rules fixed before it: 833 by Gretel and 800 held back from Nemotron-PII. The engine at dd6937f leaves 3.1% of them showing something,

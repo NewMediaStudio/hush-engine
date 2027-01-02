@@ -76,8 +76,9 @@ def run(command, cwd, home, timeout=900, **extra):
     try:
         p = subprocess.run([str(c) for c in command], cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
         return p.returncode, p.stdout + p.stderr
-    except subprocess.TimeoutExpired:
-        return 1, f"stopped after {timeout} s"
+    except subprocess.TimeoutExpired as e:
+        said = b"".join(x if isinstance(x, bytes) else x.encode() for x in (e.stdout, e.stderr) if x).decode(errors="replace")
+        return 1, f"{said}\nstopped after {timeout} s"
 
 
 def main():
@@ -117,7 +118,7 @@ def main():
     wheel = next((work / "dist").glob("*.whl"), None) if (work / "dist").exists() else None
     code, text = run([tools / "bin/twine", "check", "--strict", *(work / "dist").glob("*")], work, home)
     listed = run([tools / "bin/python", "-m", "zipfile", "-l", wheel], work, home)[1] if wheel else ""
-    data = [str(p.relative_to(source)) for p in (source / "hush_engine").rglob("*") if p.suffix in (".json", ".txt") and p.is_file()]
+    data = [str(p.relative_to(source)) for p in (source / "hush_engine").rglob("*") if p.suffix in (".json", ".txt", ".npz") and p.is_file()]
     lost = [p for p in data if p not in listed]
     add("Package", bool(wheel) and code == 0 and not lost, f"builds, accepted by twine, {len(data) - len(lost)} of {len(data)} data files inside")
     if not wheel:
@@ -254,6 +255,9 @@ def finish(version, commit, results, began, work):
     (ROOT / f"qa/{version}.md").write_text(
         f"# QA of {version}: {verdict.lower()}\n\nCommit `{commit}`, {time.strftime('%Y-%m-%d')}, macOS {platform.mac_ver()[0] or '-'}, "
         f"{(time.time() - began) / 60:.0f} minutes. Made by `tools/release_qa.py`.\n\n| Check | Result | Details |\n|---|---|---|\n{rows}\n")
+    if verdict == "Passed":         # 3 GB of installs; the logs stay
+        for folder in [*work.glob("python-*"), work / "tools"]:
+            shutil.rmtree(folder, ignore_errors=True)
     print(f"{verdict}. Results: qa/{version}.md, logs: {work}")
     return int(bool(blocked or missing))
 

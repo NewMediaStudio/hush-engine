@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Varied documents to train and test on, written by a language model on this computer around invented people.
 
-    python tools/write_documents.py write MODEL OUT.jsonl --count 3000 [--seed 1] [--at-once 6]
+    python tools/write_documents.py write MODEL OUT.jsonl --count 3000 [--seed 1] [--at-once 6] [--nobody]
     python tools/write_documents.py fill TEMPLATES.jsonl OUT.jsonl [--times 10] [--seed 1]
 
 `write` invents people, numbers and a situation, and asks a model in Ollama on this computer (nothing leaves it) for a document
 with exactly these values. What comes back is kept with a slot for every value, so it is known what is private and where.
 What the model made up by itself is marked "unsure" and counts neither way. `fill` puts new invented values in the slots.
+With --nobody the documents name no person: menus, labels, reports and the like, where years, times and amounts are ordinary too.
 Use a model whose licence allows this: Gemma 4 and Qwen 3.5 are Apache 2.0. Test on documents by another model than the one trained on.
 """
 
@@ -36,6 +37,12 @@ a farewell speech|a table of staff followed by remarks|a voice message typed out
 TONES = ["plain and businesslike", "very casual, with slang", "hurried, with typing mistakes and hardly any capital letters", "warm and chatty", "stiff and official", "annoyed", "dry and detailed"]
 LENGTHS = [(60, 3), (150, 4), (300, 4), (450, 3), (650, 2)]
 CLIPPED = ["sunny", "bear", "ace", "red", "duke", "bug", "moose", "doc", "skip", "pepper", "smiley", "turbo", "sparky", "birdie", "tank", "coach", "books", "lucky", "ginger", "chip"]
+
+NOBODY = """the cover and contents page of an annual report|the settings screen of an app, as a list of its menus, buttons and labels|a release note with sections for new things, changes and bugs|a system log with times and levels
+an empty form with its field names and instructions|a price list as a table|a user manual page with numbered steps|a glossary of abbreviations|a timetable|a safety sheet with warnings|a risk register as a table with columns such as Likelihood and Severity
+a policy about passwords or data|a recipe card|a product label|a course outline by week|a quarterly summary with figures|an error message and how to solve it|a checklist|a questionnaire with answer options|a terms and conditions section
+a configuration file with comments|an agenda without names|a job advert|a weather bulletin|the rules of a game|a maintenance schedule|a data dictionary that explains the columns of a database|a table of test results|an invoice template with its fields empty
+a frequently asked questions page|signs and notices in a building|a slide with bullet points|a meeting template|a list of medical abbreviations with meanings|a packing list|a product review without a signature|a status page with incidents|a legal definition list""".replace("\n", "|").split("|")
 
 
 def nickname(r, first, last):
@@ -99,6 +106,14 @@ def situation(r):
             "with the same capitals. Not every detail has to be used. Do not invent other names of people or places, numbers, codes, addresses or dates. Give only the document itself, without an introduction or remarks."), values
 
 
+def ordinary_situation(r):
+    """A prompt for a document that names nobody."""
+    words = r.choices([n for n, _ in LENGTHS], [w for _, w in LENGTHS])[0]
+    look = r.choice(("Put short labels of one word on lines of their own.", "Use headings in Title Case.", "Use **bold** labels followed by a colon.", "Use a table with | between the columns.", "Use capitals for abbreviations.", "Write it as plain text without any layout.", "Use bullet points."))
+    return (f"Write {r.choice(NOBODY)} from {r.choice(PLACES)}. About {words} words. {look} Where a year fits, use {r.randint(1985, 2045)}. Name no person, no company and no town or street, and give no phone number, "
+            "address of mail, user name or personal number. Give only the document itself, without an introduction or remarks.")
+
+
 def template(text, values):
     """The text with {{slot}} for every value. Longest first, so that a first name in an address of mail stays there."""
     for slot, value in sorted(values.items(), key=lambda x: -len(x[1])):
@@ -115,23 +130,27 @@ def ask(model, prompt, seed, words=900):
     return answer["message"]["content"].strip() if answer.get("done_reason") == "stop" else ""
 
 
-def write(model, out, count, seed, at_once):
+def write(model, out, count, seed, at_once, nobody=False):
     """Goes on where it stopped."""
     done = {json.loads(x)["n"] for x in out.open(encoding="utf-8")} if out.exists() else set()
 
     def one(n):
+        if nobody:
+            return n, re.sub(r"\A```\w*\n|\n```\Z", "", ask(model, ordinary_situation(random.Random(f"nobody-{seed}-{n}")), seed * 100000 + n)), {}
         prompt, values = situation(random.Random(f"{seed}-{n}"))
         return n, template(re.sub(r"\A```\w*\n|\n```\Z", "", ask(model, prompt, seed * 100000 + n)), values), values
     with ThreadPoolExecutor(at_once) as pool, out.open("a", encoding="utf-8") as f:
         for n, text, values in pool.map(one, (n for n in range(count) if n not in done)):
             used = set(re.findall(r"\{\{([\w.]+)\}\}", text))
-            f.write(json.dumps({"n": n, "text": text if len(used) >= 2 else "", "values": {k: v for k, v in values.items() if k in used}}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"n": n, "text": text if nobody or len(used) >= 2 else "", "values": {k: v for k, v in values.items() if k in used}, **({"nobody": True} if nobody else {})}, ensure_ascii=False) + "\n")
             f.flush()
 
 
 SLOT = re.compile(r"\{\{([\w.]+)\}\}")
 OWN = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|https?://\S+|@\w+|[\w./:#-]*\d[\w./:#-]*\d[\w./#-]*|\b[A-Z][a-z]+(?: [A-Z][a-z]+)*")
 
+# a year, a time, an amount, a share or a number of steps: never private in a document that names nobody
+AMOUNT = re.compile(r"(?:19|20)\d\d(?:[-/](?:19|20)?\d\d)?|[012]?\d:[0-5]\d(?::[0-5]\d)?|\d{1,3}(?:[.,]\d+)*|\d{1,3}[./]\d{1,3}")
 ROADS = set("street road avenue drive lane boulevard way court place square park crescent terrace highway bridge bay hill valley river lake".split())
 CALENDAR = set("january february march april may june july august september october november december monday tuesday wednesday thursday friday saturday sunday".split())
 
@@ -173,6 +192,8 @@ def fill(d, r, same=False, ordinary=CALENDAR):
             piece = value
         else:       # what the model made up itself, and values it wrote again in another case
             for m in own.finditer(piece):
+                if d.get("nobody") and AMOUNT.fullmatch(m[0].rstrip(".:/")):
+                    continue
                 words = m[0].lower().split()
                 name = m[0][0].isalpha() and not any(c.isdigit() or c == "@" for c in m[0])
                 if not name or any(w in again or (len(w) > 2 and w not in common and w not in ordinary) for w in words) or (len(words) > 1 and words[-1] in ROADS):
@@ -191,6 +212,7 @@ def main():
     w.add_argument("out", type=Path)
     w.add_argument("--count", type=int, default=3000)
     w.add_argument("--at-once", type=int, default=6)
+    w.add_argument("--nobody", action="store_true", help="documents that name no person")
     f.add_argument("templates", type=Path)
     f.add_argument("out", type=Path)
     f.add_argument("--times", type=int, default=1, help="1 keeps the values it was written with")
@@ -198,12 +220,14 @@ def main():
         p.add_argument("--seed", type=int, default=1)
     args = ap.parse_args()
     if args.what == "write":
-        return write(args.model, args.out, args.count, args.seed, args.at_once)
+        return write(args.model, args.out, args.count, args.seed, args.at_once, args.nobody)
     docs, r = [d for d in map(json.loads, args.templates.open(encoding="utf-8")) if d["text"]], random.Random(args.seed)
     ordinary = ordinary_words(docs)
     with args.out.open("w", encoding="utf-8") as out:
         for k in range(args.times):
             for d in docs:
+                if k % 2 and d.get("nobody"):       # nothing new comes into these, so half as often
+                    continue
                 text, spans, parts = fill(d, r, args.times == 1, ordinary)
                 if args.times > 1:
                     text, spans = made.other_case(text, spans, r)

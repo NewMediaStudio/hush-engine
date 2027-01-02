@@ -1,7 +1,9 @@
-"""macOS sometimes refuses to read a picture. One refusal is tried again, two stop the scan."""
+"""macOS sometimes refuses to read a picture, or never answers. One failure is tried again, two stop the scan."""
 
 import subprocess
 import sys
+import threading
+import time
 
 import pytest
 from PIL import Image, ImageDraw
@@ -10,10 +12,10 @@ pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="Apple Vision")
 
 
 class Refuses:
-    """Stands in for Vision's handler: refuses the first calls, then passes them on."""
+    """Stands in for Vision's handler: refuses the first calls, or never answers them, then passes them on."""
 
-    def __init__(self, vision, times):
-        self.real, self.left, self.calls = vision.VNImageRequestHandler, times, 0
+    def __init__(self, vision, times, silent=False):
+        self.real, self.left, self.calls, self.silent, self.over = vision.VNImageRequestHandler, times, 0, silent, threading.Event()
 
     def alloc(self):
         return self
@@ -26,6 +28,8 @@ class Refuses:
         self.calls += 1
         if self.left:
             self.left -= 1
+            if self.silent:
+                self.over.wait(60)
             return False, None
         return self.handler.performRequests_error_(requests, error)
 
@@ -37,11 +41,16 @@ def refuse(monkeypatch):
     from hush_engine import vision_request
     monkeypatch.setattr(vision_request, "WAIT", 0)
 
-    def start(times):
-        handler = Refuses(Vision, times)
+    started = []
+
+    def start(times, silent=False):
+        handler = Refuses(Vision, times, silent)
+        started.append(handler)
         monkeypatch.setattr(Vision, "VNImageRequestHandler", handler)
         return handler
-    return start
+    yield start
+    for handler in started:
+        handler.over.set()
 
 
 def page():
@@ -76,6 +85,25 @@ def test_two_refusals_stop_the_scan(tmp_path, refuse):
     with pytest.raises(RuntimeError, match="Text recognition failed"):
         read(tmp_path)
     assert handler.calls == 2
+
+
+def test_no_answer_is_tried_again(tmp_path, refuse, monkeypatch, capfd):
+    from hush_engine import vision_request
+    read(tmp_path)                                      # macOS may have to prepare first
+    monkeypatch.setattr(vision_request, "LIMIT", 10)
+    refuse(1, silent=True)
+    assert "Monday" in read(tmp_path)
+    assert "no answer in 10 seconds" in capfd.readouterr().err
+
+
+def test_no_answer_twice_stops_the_scan(tmp_path, refuse, monkeypatch):
+    from hush_engine import vision_request
+    monkeypatch.setattr(vision_request, "LIMIT", 0.3)
+    refuse(99, silent=True)
+    began = time.time()
+    with pytest.raises(RuntimeError, match="Text recognition failed"):
+        read(tmp_path)
+    assert time.time() - began < 20
 
 
 @pytest.mark.parametrize("which", [0, 1, 2], ids=["faces", "qr", "barcodes"])
