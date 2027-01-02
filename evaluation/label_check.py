@@ -33,6 +33,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Iterable, List, Optional, Sequence, Tuple
 
+import hush_engine
+
 # Words that name a field. One of them has to be there; the words of _BESIDE may stand with it
 _FIELD = frozenset("""name names surname username login email emails mail address addresses street city town state county province region country
 zip postal postcode code phone telephone cell fax number numbers id ids identifier pin password passwords passcode ssn cookie cookies
@@ -49,7 +51,7 @@ _PLACE = frozenset(("state", "county", "city", "country"))
 
 @lru_cache(maxsize=1)
 def _ordinary() -> frozenset:
-    words = Path(__file__).resolve().parent.parent / "hush_engine" / "data" / "common_words.txt"
+    words = Path(hush_engine.__file__).parent / "data" / "common_words.txt"
     return frozenset(w.strip().lower() for w in words.read_text(encoding="utf-8").splitlines() if w.strip() and not w.startswith("#"))
 
 

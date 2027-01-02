@@ -17,6 +17,7 @@ from functools import lru_cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import hush_engine  # noqa: E402
 
 CODES = {"customer_id", "employee_id", "medical_record_number", "health_plan_beneficiary_number", "certificate_license_number",
          "unique_id", "biometric_identifier", "device_identifier", "license_plate", "vehicle_identifier", "account_number"}
@@ -352,7 +353,7 @@ def _word_names(text, spans, r):
 
 @lru_cache(maxsize=1)
 def _common_words():
-    lines = (Path(__file__).resolve().parent.parent / "hush_engine" / "data" / "common_words.txt").read_text(encoding="utf-8").split()
+    lines = (Path(hush_engine.__file__).parent / "data" / "common_words.txt").read_text(encoding="utf-8").split()
     return [w for w in lines if w.isalpha() and 3 <= len(w) <= 10]
 
 
