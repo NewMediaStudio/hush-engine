@@ -18,10 +18,12 @@ from pathlib import Path
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
-import train_second_reader as second  # noqa: E402
 import train_word_model as words  # noqa: E402
+import word_model_texts  # noqa: E402
 
 from hush_engine.detectors import page_reader, word_model  # noqa: E402
+
+PLACES = {"country": "state"}       # the engine hides countries too
 
 
 def _start():
@@ -51,7 +53,7 @@ def _examples(line):
     offsets, kind = normalize_with_offsets(d["text"])[1], np.zeros(len(text) + 1, np.int8)
     for a, b, label in d["spans"]:
         a, b = offsets.to_normalized(a, b) if offsets else (a, b)
-        kind[a:b] = words.KIND.get(second.PLACES.get(label, label), -1)
+        kind[a:b] = words.KIND.get(PLACES.get(label, label), -1)
     return page_reader.describe_page(text, places), page_reader.hidden_by_rules(places, found).astype(np.uint8), kind[[a for a, _ in places]]
 
 
@@ -66,7 +68,7 @@ def main():
     if not args.plain:
         lines = [x for x in lines if not words.held_out(x)]
         other = [json.dumps({"text": t, "spans": s}) for t, s in words.texts(lines, 11, 1.0, 0.3, 0.4)]
-        lines = lines + other + list(second.with_word_names(lines, 12, 9000))
+        lines = lines + other + list(word_model_texts.with_word_names(lines, 12, 9000))
     print(len(lines), "texts", flush=True)
     args.out.mkdir(parents=True, exist_ok=True)
     lengths = []
