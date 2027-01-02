@@ -16,6 +16,7 @@ from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 
 from .address_runs import address_runs
 from .addresses import whole_addresses
+from .bent_values import bent
 from .context_evidence import find_by_context, places_again, rest_of_addresses
 from .free_codes import find_free_codes, rest_of_codes, same_again
 from .known_words import known
@@ -50,9 +51,12 @@ from .rare_misses import rare
 from .same_again import again as said_again
 from .same_person import last_names_alone
 from .second_reader import CERTAIN_KIND, read_again, still_readable, takes_back
+from .secrets_and_handles import secrets_and_handles
+from .short_texts import without_own_words
 from .spoken_values import find_spoken_values
 from .structured import find_structured
 from .tidy_finds import clear_mistake, tidy
+from .titles_beside_names import with_titles
 from .told_addresses import told_addresses
 from .whole_names import whole_names
 from .word_model import find_unseen, mere_guesses, read
@@ -9307,6 +9311,7 @@ class PIIDetector:
                 e.text = text[e.start:e.end]
 
         entities = self._second_look(text, entities, spoken_for, left_alone, lower)
+        with_titles(text, entities, language_of(text))
 
         # Detection ran on normalized text. Report positions in the caller's text,
         # otherwise every redaction after a collapsed space or removed zero-width
@@ -9325,7 +9330,7 @@ class PIIDetector:
         switches = settings.get_enabled_integrations()
         # The model learned English only. In Spanish or German text it takes ordinary words for private ones
         # One Chinese or Korean letter says as much as three Latin ones
-        english = not language_of(text)
+        english = not language_of(text, short=False)
         if english and not text.isascii():
             letters = [1 if ord(c) < 0x250 else -3 if ord(c) > 0x3000 else -1 for c in text if c.isalpha()]
             english = -sum(x for x in letters if x < 0) * 3 <= sum(x for x in letters if x > 0)
@@ -9351,6 +9356,9 @@ class PIIDetector:
         seen = [(e.start, e.end, e.entity_type) for e in entities if not (e.pattern_name or "").startswith("encoded_")]
         found = [*gaps(text, seen), *known(text, seen, english)]
         found += rare(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
+        found += bent(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
+        if english:
+            found += secrets_and_handles(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         found += said_again(text, [*seen, *((m.start, m.end, m.entity_type) for m in found)])
         entities.extend(PIIEntity(entity_type=m.entity_type, text=text[m.start:m.end], start=m.start, end=m.end, confidence=m.score, pattern_name=m.kind,
                                   recognition_metadata={"recognizer_name": "LastGaps"})
@@ -9361,7 +9369,7 @@ class PIIDetector:
             ours = [e for e in entities if self._is_ours(e) and not in_another_script(e.text)]
             back = {id(e) for e, gone in zip(ours, takes_back(text, [(e.start, e.end, e.entity_type) for e in ours], again)) if gone}
             entities = [e for e in entities if id(e) not in back]
-        return entities
+        return without_own_words(text, entities) if english else entities
 
     def _for_the_second_reader(self, entities: List[PIIEntity], spoken_for: List[PIIEntity]) -> List[Tuple[int, int, str, bool]]:
         return [(e.start, e.end, e.entity_type, self._only_a_guess(e, spoken_for)) for e in entities if not (e.pattern_name or "").startswith("encoded_")]

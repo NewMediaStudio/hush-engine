@@ -15,6 +15,7 @@ import hush_engine.data
 
 from .addresses import _everyday
 from .national_numbers import access_cards
+from .short_texts import short_language
 from .structured import Match
 
 _UP = "A-ZÀ-ÖØ-ÞĀĂĄĆČĎĐĒĘĚĞĢĪİĶŁĽĻŃŇŅŌŐŒŘŚŠŞȘŤȚŪŮŰŲŴŶŹŽŻ"
@@ -150,8 +151,10 @@ _ALSO_ENGLISH = frozenset("do no com me on as at an in is it or so to he us we o
 
 
 @lru_cache(maxsize=8)
-def language_of(text: str) -> Optional[Language]:
-    """The language with the most small words, if there are enough different ones. None for English."""
+def language_of(text: str, short: bool = True) -> Optional[Language]:
+    """The language with the most small words, if there are enough different ones. None for English.
+
+    Without `short`, a text under 60 words counts only when its small words settle it."""
     from .name_evidence import _ordinary_words
     english = _ordinary_words()
     words = [w.lower() for w in _TOKEN.findall(text[:20000])]
@@ -165,6 +168,8 @@ def language_of(text: str) -> Optional[Language]:
             small = [w for w in words if w in language.small]
             if len(set(small)) >= 3 and len(small) * 3 >= len(words):
                 best, most = language, len(hits)
+    if short and best is None and len(words) < 60:
+        best = _languages().get(short_language(text))
     return best
 
 
