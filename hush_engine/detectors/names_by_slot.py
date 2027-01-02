@@ -192,7 +192,7 @@ def _lone(text: str) -> Iterator[Span]:
         return
     for m in _LONE.finditer(text):
         word = m["v"]
-        if (len(word) > 2 and not word.isupper() and _unknown(word) and not _misspelt(word.lower()) and not re.match(r" ?[&/]| [A-ZÀ-Þ]|-| (?:for|with)\b", text[m.end():m.end() + 3])
+        if (len(word) > 2 and not word.isupper() and _unknown(word) and not _misspelt(word.lower()) and not re.match(r" ?[&/]| [A-ZÀ-Þ]|-| (?:for|with)\b| \d", text[m.end():m.end() + 3])
                 and not re.search(r"(?:[A-ZÀ-Þ][\w'’.]*|&|\b(?:the|a|an|our|your|new|in|at|near|using|install|open|via)) $", text[max(0, m.start() - 25):m.start()])):
             yield m.span("v")
 

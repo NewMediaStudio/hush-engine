@@ -53,6 +53,7 @@ def test_the_neighbour_of_a_name():
     "Preferred name: optional", "Preferred name will be printed", "Preferred name: Same as above", "Nickname: None", "PREFERRED NAME (OPTIONAL)", "Preferred name Address City", "known as Agile",
     "The patient prefers Tylenol.", "She prefers Friday.", "He prefers French.", "What is your name? Required", "Please call me Monday.", "The U.S. said no.",
     "I've had no issues. No-shows will be charged.", "BioNex has a robust plan", "We had lunch. It has been great.", "Call Sign KXDA",
+    "Cleared for takeoff Runway 31, climb and maintain.",
     "1. Kubernetes runs\n2. Terraform plans\n3. Ansible", "Ward 3: Full\nWard 4: Closed", "3 Bosch drills\n4 Makita saws",
 ])
 def test_ordinary_text_stays(text):

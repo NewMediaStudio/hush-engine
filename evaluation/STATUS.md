@@ -380,7 +380,7 @@ A gain meant: fewer texts of the half of `evaluation.harder` that nobody read sh
 
 | `evaluation.harder`, texts that still show something | Before | Now |
 |---|---|---|
-| lines, read while writing the rules (237) | 64 | 31 |
+| lines, read while writing the rules (237) | 64 | 32 |
 | lines, counts only (187) | 32 | 22 |
 | documents, read (30) | 11 | 8 |
 | documents, counts only (30) | 11 | 10 |
